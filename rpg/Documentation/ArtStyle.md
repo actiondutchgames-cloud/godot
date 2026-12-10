@@ -16,7 +16,7 @@ The overall look of Weros: palette, shading, outlines and the design choices eve
 | NPC variations | Allowed: keep the rules here, change the details | CharacterArt.md |
 | Monsters | Any size and shape; keep the outline and shading rules unless a family gets its own rule | |
 | Tiles and environment art | **TBD** | World.md |
-| UI art, icons, fonts | **TBD** | |
+| UI art, icons, fonts | **TBD**. Placeholder item icons (16×16, outline and left-light shading) and a plain navy inventory screen are in place | Items.md |
 
 ## Look and feel
 

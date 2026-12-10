@@ -61,7 +61,7 @@ func _ready() -> void:
 	_character.process_priority = -1
 	_appearance = default_appearance.duplicate()
 	_character.tile_size = TILE
-	_character.can_enter = func(target: Vector2i) -> bool:
+	_character.can_enter = func(_from: Vector2i, target: Vector2i) -> bool:
 		return Rect2i(Vector2i.ZERO, GRID_SIZE).has_point(target) and not BLOCKED.has(target)
 	_character.place_at(GRID_SIZE / 2)
 	for cell: Vector2i in BLOCKED:

@@ -20,7 +20,7 @@ How Weros is put together. Sections marked **TBD** are open decisions — fill t
 Still open:
 - **How 3D pieces get in** when the first one is needed (for example a `SubViewport`, or 3D particles), and which systems use them.
 - **Camera:** fixed top-down or angled view, and whether it ever rotates. The movement test uses a plain `Camera2D` at 3× zoom.
-- **Elevation:** whether height matters for tactics or line of sight.
+- **Elevation:** height levels exist for movement and drawing (World.md → "Height levels", built in the Gym). Whether height matters for tactics or line of sight is still open.
 - **Physics and collision:** characters currently collide with blocked grid cells through `GridCharacter` itself, not physics bodies. Whether to move to `CharacterBody2D` + physics later is open.
 
 | System / element | 2D or 3D | Notes |
@@ -38,21 +38,31 @@ Still open:
 res://
   scenes/
     npcs/            one .tscn per NPC
-    items/           one .tscn per item
+    items/           item_pickup.tscn: the one scene for any item on the ground (see Items.md)
+    ui/              screens and popups: inventory_screen.tscn
   data/
     characters/      character_options.tres, default_appearance.tres
     npcs/            one .tres per NPC (NpcData)
     items/           one .tres per item (ItemData)
     quests/          one .tres per quest (QuestData)
+  scenes/world/      world entities: door.tscn, gate.tscn
   scenes/tests/      test scenes: gym.tscn (the sandbox, see Gym.md), character_creator_test.tscn, grid_movement_test.tscn (superseded by the Gym)
   scripts/
     resources/       Resource class definitions
-    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter)
+    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView)
+    components/      components shared by many entities, one subfolder per kind
+      interaction/   InteractableComponent, InteractorComponent, OpenableComponent
+      inventory/     InventoryComponent, EquipmentComponent, CollectibleComponent
+      stats/         StatsComponent
+    items/           item entities' scripts (ItemPickup)
+    ui/              screen scripts (InventoryScreen, ItemSlot, ItemTooltip, ItemTooltipGroup)
+    world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView)
     tests/           scripts for test scenes; gym/ = the Gym and gym/mechanics/ = one script per mechanic
   assets/
     sprites/
       characters/    character sprites; base_character.png is the template
         parts/       layered customization parts (animation sheets): body/ hair/ eyes/ tops/ bottoms/ footwear/
+      items/         16×16 item icons (placeholders, built by tools/sprite_gen/build_item_icons.py)
                      (other asset folders, e.g. audio/, fonts/: TBD)
   Documentation/
   tools/             not game content; has a .gdignore so Godot skips it
@@ -78,7 +88,7 @@ Rules:
 | Class | Script | Fields |
 |---|---|---|
 | `NpcData` | `scripts/resources/npc_data.gd` | **TBD** — defined on first `/create-npc` run |
-| `ItemData` | `scripts/resources/item_data.gd` | **TBD** — defined on first `/create-item` run |
+| `ItemData` | `scripts/resources/item_data.gd` | id, display_name, description, icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), stat_bonuses (`Dictionary[Stats.Stat, int]`). See Items.md |
 | `QuestData` | `scripts/resources/quest_data.gd` | **TBD** — defined on first `/create-quest` run |
 | `SpritePalette` | `scripts/resources/sprite_palette.gd` | id, display_name, base, shadow, accent, detail |
 | `AppearancePart` | `scripts/resources/appearance_part.gd` | id, display_name, slot (enum), texture, draw_order, uses_palette |
@@ -92,9 +102,9 @@ Once fields are agreed, list them here so future skill runs stay consistent.
 | Kind | Root node type | Root script | Children |
 |---|---|---|---|
 | NPC | **TBD** (a 2D node; probably `GridCharacter` + `AnimatedSprite2D`) | **TBD** | **TBD** |
-| Item | **TBD** (a 2D node) | **TBD** | **TBD** |
+| Item (on the ground) | `Node2D` | `ItemPickup` (`scripts/items/item_pickup.gd`), `item: ItemData` | `Icon` (Sprite2D), `Interactable`, `Collectible`. One shared scene, `scenes/items/item_pickup.tscn` (Items.md) |
 
-Note: items may need two forms (a world pickup vs. an inventory entry). Decide whether the item scene represents the pickup, the equipped visual, or both.
+Items have two forms: on the ground they're an `ItemPickup` scene; in the inventory and equipment they're just their `ItemData` (no node). How equipped items show on the character is still open (Items.md).
 
 ## Components (composition over inheritance)
 
@@ -130,9 +140,23 @@ These are the intended shapes, not built yet. Names and fields are **TBD** until
 | `MovementComponent` | `IdleMovement` (stands still), `PatrolMovement` (walks a set route), `WanderMovement` (walks randomly inside an area) | NPCs, enemies |
 | `EnemyAiComponent` | Decides what an enemy does in combat; different variants for different enemy styles | Enemies |
 | Custom boss behaviour | A boss gets its own component (or an `EnemyAiComponent` subclass) for its unique phases and moves, instead of special cases in shared code | Bosses |
-| `CollectibleComponent` | Lets the player pick the item up and adds it to the inventory | Items (world pickups) |
 | `LockComponent` | Whether a door is locked or unlocked, and what unlocks it (key item, switch, quest state…) | Doors, chests |
 | `OpenableComponent` | How the door opens once allowed (swing, slide, fade, scene change…) | Doors, chests |
+
+### Built components
+
+| Component | Script | What it does |
+|---|---|---|
+| `ElevationView` | `scripts/characters/elevation_view.gd` | Draws a `GridCharacter` at its height (raise, size, hop) |
+| `InteractableComponent` | `scripts/components/interaction/interactable_component.gd` | Makes its entity usable: has a `prompt`, a ground `area`, a `level`, `is_enabled`, and emits `interacted(actor)`. Joins the `interactables` group. Doesn't know what using it does |
+| `InteractorComponent` | `scripts/components/interaction/interactor_component.gd` | On a character: each frame picks the closest enabled interactable within `reach` (20 px) of its feet, on the same level, as `focus` (`focus_changed`). `interact()` uses it. Input stays outside: the Gym's F key calls it |
+| `OpenableComponent` | `scripts/components/interaction/openable_component.gd` | Open/closed state; animates `open_amount` 0→1 over `open_duration`. Signals: `opening_started`, `opened`, `closing_started`, `closed`, `open_amount_changed`. Draws and blocks nothing itself. Base for later variants (slide, fade, scene change) |
+| `InventoryComponent` | `scripts/components/inventory/inventory_component.gd` | On a character: a bag of `slot_count` (20) slots, each one `ItemData` or empty. `add`, `remove`, `swap`, `get_item`/`set_item`; signal `changed(index)`. No stacking yet |
+| `EquipmentComponent` | `scripts/components/inventory/equipment_component.gd` | On a character: what's worn, one item per `Slot` (main hand, off hand, head, chest, legs, feet, hands, 2 accessories). `equip` checks the item's `equip_type`; signal `changed(slot)`. Doesn't change stats or the sprite yet |
+| `StatsComponent` | `scripts/components/stats/stats_component.gd` | On a character: `base` stats plus the bonuses of what its `equipment` wears (`get_total(stat)`); signal `changed`. Stat list: `Stats.Stat` (`scripts/characters/stats.gd`) |
+| `CollectibleComponent` | `scripts/components/inventory/collectible_component.gd` | On an item pickup: `collect(actor)` puts its `item` in the actor's `InventoryComponent`; signals `collected` / `collect_failed` (bag full) |
+
+`LockComponent` isn't built yet; a lock would set `InteractableComponent.is_enabled` or stop `Openable` from opening.
 
 Example NPC scene:
 
@@ -143,18 +167,23 @@ Guard (GridCharacter)
   Interaction (…)              # TBD: talk / shop component
 ```
 
-Example door scene:
+Door scene as built (`scenes/world/door.tscn`; `gate.tscn` is the same with a `Gate` root and a `GateView`):
 
 ```
-Door (Node2D)
-  Sprite2D
-  Lock (LockComponent)         # locked until the player has the key item
-  Openable (OpenableComponent) # plays the open animation, clears the blocked cell
+Door (Node2D, door.gd)          # root: wires the components together, nothing else
+  View (DoorView)               # draws the door open by open_amount (PassageView base)
+  Interactable (InteractableComponent)  # F next to it -> interacted
+  Openable (OpenableComponent)  # open/closed state and animation
+  # Lock (LockComponent)        # later: locked until the player has the key item
 ```
+
+The root connects `Interactable.interacted` to `Openable.toggle()`, `Openable.open_amount_changed` to the view, and switches the prompt between `open_prompt` and `close_prompt`. It also owns the panel's swing: the panel turns on a hinge (`hinge_inset` in from the side of the opening) up to `open_angle_degrees` (80°). A door swings outward (`outward_swing`, given by the world in `place()`), on the outer edge of its cell. The panel is solid while at rest, fully open or fully shut (`get_solids()`, a row of small boxes along it), and has no collision while it swings. When it comes to rest (`Openable.opened` / `closed`) on someone, `get_rest_push(actor)` says how far to move them out to one side, at right angles to the panel; the world tries the side their feet are on first, then the other. The world applies all of this (`GridCharacter.get_solids`, `GridCharacter.nudge`); `GymMap` also blocks a door's cell from `closing_started` until `opened`. The panel is drawn on its own child of the view, which sorts by the panel's front end (Door and view are y-sorted, so it sorts among the world).
+
+`Gate` (`scripts/world/gate.gd`) extends `Door`: it swings away from whoever opens it (`_choose_swing()`), its panel stands on the fence line through the middle of the cell, and its two posts are always solid.
 
 ### Open questions
 
-- **Folder:** where component scripts live. Proposal: `scripts/components/`, with subfolders per kind (`movement/`, `ai/`, `interaction/`) once there are several. Confirm before the first one is created.
+- **Folder:** the interaction components went into the proposed `scripts/components/interaction/`, and door/gate scenes into `scenes/world/` with their scripts in `scripts/world/` (Claude's working choice, 2026-12-10: confirm or move). `ElevationView` still sits next to `GridCharacter` in `scripts/characters/`; move it to `scripts/components/` if this layout is confirmed.
 - **How `GridCharacter` hands control to a movement component.** Today the player drives it from input; NPC movement components need a public way to set direction and speed.
 - **Player input** as a component too (`PlayerInputComponent`), so the player is just a `GridCharacter` with a different controller? **TBD**.
 - Whether components get their settings from their own Resource classes (e.g. `PatrolRoute`) or from the entity's `NpcData` / `ItemData`.
@@ -227,4 +256,13 @@ For the **player only** (NPCs use hand-made sprites unless decided otherwise).
 | 2026-12-10 | Player moves freely in any direction (analog), sprite faces the nearest of 8 directions. The grid stays for spawning, pathfinding and AoE | Owner's choice |
 | 2026-12-10 | A Gym test scene (`scenes/tests/gym.tscn`) is the sandbox; mechanics are added to it one at a time as `GymMechanic` nodes | Owner asked for a proper Gym to add mechanics to over time |
 | 2026-12-10 | Blocked grid cells act as solid walls; characters slide along them. Walk 128 px/s, run 200 px/s (same speeds as before) | Claude's working assumption, stated to the owner; change if wanted |
+| 2026-12-10 | Height levels: cells have a height; walls are walkable raised blocks; ramps lead up; ledges are one-way drops; taller blocks are drawn as stacked wall segments; camera lifts and the character grows slightly per level | Owner's request, built in the Gym. Rules and draw layers: World.md → "Height levels" |
+| 2026-12-10 | Characters stand on their feet: collision footprint, `cell` and `elevation` use the feet (14 px below the sprite centre), not the centre | Owner's feedback from testing height levels |
+| 2026-12-10 | Height draw order: everything y-sorted by feet; a block's top sorts at its back edge, its face at its front edge (replaces an earlier per-level z_index scheme, which drew tall walls over characters in front of them) | Owner's feedback: walls in front cut off the player's head |
+| 2026-12-10 | Gym see-through circle: walls in front of the player fade in a small soft circle (shader on wall shapes) | Owner's request, so the player never loses sight of their character |
+| 2026-12-10 | Interaction: `InteractableComponent` (on the thing), `InteractorComponent` (on the character that uses it), `OpenableComponent` (doors, gates). Doors and gates are one `Door` scene each, built from these; the world blocks a closed passage's cell | Owner asked for F-to-interact doors and gates; built in the Gym |
+| 2026-12-10 | Buildings in the Gym: walking inside hides the roof and darkens everything outside the building (tint, not lights) | Owner's request. How real levels mark buildings and interiors is still open (World.md) |
+| 2026-12-10 | Inventory and items, first version: `ItemData` resources; `InventoryComponent` (20 slots, placeholder count), `EquipmentComponent` (9 slots), `CollectibleComponent`; one `ItemPickup` scene for items on the ground; inventory screen on I (equipment around the character, bag, placeholder name and stats). Details in Items.md | Owner asked for an inventory and item system; the open choices are listed in Items.md |
+| 2026-12-10 | Items carry stat bonuses as data (`stat_bonuses`); a `StatsComponent` adds worn items' bonuses to the base stats. Stats are Physical and Mental (placeholders). Items that can't be worn have a category: Consumable, Quest Item, Junk or Material. (The one-line item text from this step was replaced the same day by item tooltips, next line) | Owner's request |
+| 2026-12-10 | Item tooltips: a multi-line card (name, kind, stats, flavor text) drawn at screen size, with the worn item's card beside it and the stat changes when it would replace it. Same card over items on the ground and in the inventory. Character sheet laid out with weapons under the character and stats in titled sections. Layout inspired by references the owner shared; the look stays the game's own | Owner's request |
 | 2026-12-10 | Component-based architecture: behaviour is split into child-node components (movement, enemy AI, collectible, lock/open…) that can be swapped per entity. Node composition, not strict ECS | Owner's choice: isolate behaviours and systems, reuse them across NPCs, enemies, items and doors |

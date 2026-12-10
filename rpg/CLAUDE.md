@@ -29,8 +29,9 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/ArtStyle.md` | Making or editing any art: overall style, palette, colour rules |
 | `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, or the sprite generator in `tools/sprite_gen/` |
 | `Documentation/CharacterController.md` | Character movement (free movement, 8-direction sprites, walk/run, `GridCharacter`) |
-| `Documentation/World.md` | The tile grid, levels, terrain, blocking |
+| `Documentation/World.md` | The tile grid, levels, terrain, blocking, height levels (ramps, ledges, stacked walls), buildings, doors, gates, fences |
 | `Documentation/Gym.md` | The Gym test scene: trying out or adding a mechanic, changing the test room |
+| `Documentation/Items.md` | Items, the inventory and equipment: `ItemData`, pickups, the inventory screen, adding an item |
 
 New docs go in `Documentation/` and should be added to this table.
 
@@ -40,21 +41,29 @@ New docs go in `Documentation/` and should be added to this table.
 res://
   scenes/            # .tscn files, grouped by kind
     npcs/
-    items/
+    items/           # item_pickup.tscn (one scene for every item on the ground)
+    ui/              # screens and popups (inventory_screen.tscn)
+    world/           # world entities (door.tscn, gate.tscn)
     tests/           # test scenes (gym.tscn is the main sandbox)
   data/              # .tres data resources, grouped by kind
     characters/      # player customization options + default look
     npcs/
-    items/
+    items/           # one ItemData .tres per item
     quests/
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
-    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter)
+    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, Stats)
+    components/      # Components shared across entities (interaction/: Interactable, Interactor, Openable;
+                     #   inventory/: Inventory, Equipment, Collectible; stats/: Stats)
+    items/           # Item entities' scripts (ItemPickup)
+    ui/              # Screen scripts (InventoryScreen, ItemSlot, ItemTooltip, ItemTooltipGroup)
+    world/           # World entities' scripts (Door, Gate and their views)
     tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
   assets/
     sprites/
       characters/    # Character sprites (base_character.png is the template)
         parts/       # Layered player customization parts: 11×5 animation sheets (grey palette keys)
+      items/         # 16×16 item icons (placeholders from tools/sprite_gen/build_item_icons.py)
   Documentation/     # Design + technical docs (markdown)
   tools/             # Not game content (.gdignore). sprite_gen/ = character sprite generator
   .claude/           # Claude settings and skills (gitignored)
@@ -66,6 +75,7 @@ Full details and rationale live in `Documentation/Architecture.md`.
 ## Core data pattern
 
 - **NPCs and items:** each one is its **own scene** (`scenes/<kind>/<name>.tscn`), and **all of its data lives in a `.tres` resource** (`data/<kind>/<name>.tres`). The scene references the `.tres`; it does not hard-code stats, names, or text.
+  - Exception so far (Claude's working choice, to confirm): items on the ground all use one scene, `scenes/items/item_pickup.tscn`, with the item's `.tres` set on it. An item gets its own scene only once it needs its own look or behaviour. See `Documentation/Items.md`.
 - **Quests:** data only — a `.tres` in `data/quests/`, no scene.
 - Resource classes are typed GDScript classes with `class_name` in `scripts/resources/`.
 - File names are `snake_case`; the same base name is used for an entity's scene and its data (`blacksmith.tscn` ↔ `blacksmith.tres`).
@@ -90,6 +100,6 @@ When adding a new repeatable workflow, create a new skill folder rather than gro
 
 ## Known open questions
 
-- How 3D elements get added later, the camera angle, and elevation are still open — see `Documentation/Architecture.md` → "2.5D approach".
+- How 3D elements get added later and the camera angle are still open — see `Documentation/Architecture.md` → "2.5D approach". Height levels exist for movement (`Documentation/World.md` → "Height levels"); whether height matters in combat is open.
 - `project.godot` uses the Forward+ renderer and Jolt 3D physics (project defaults). Confirm and record the choice before relying on them. Don't change `project.godot` without asking.
 - Game premise and autoload list are not decided yet. The movement test uses 32 px tiles on a 2D grid; the tile size and grid format for real levels are still open.

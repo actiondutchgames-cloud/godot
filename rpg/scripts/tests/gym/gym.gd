@@ -10,13 +10,21 @@ extends Node2D
 
 ## Left-stick values smaller than this are ignored.
 const STICK_DEADZONE: float = 0.2
-const CORE_HELP: String = "Arrows / WASD / left stick: move   Shift: run"
+const CORE_HELP: String = (
+		"Arrows / WASD / left stick: move   Shift: run\n"
+		+ "Ramps lead up onto walls; walk off a gold-edged ledge to drop down"
+)
 
 @export var options: CharacterOptions
 @export var default_appearance: CharacterAppearance
 
 @onready var _map: GymMap = %Map
 @onready var _player: GridCharacter = %Player
+@onready var _player_elevation: ElevationView = %Elevation
+@onready var _player_interactor: InteractorComponent = %Interactor
+@onready var _player_inventory: InventoryComponent = %Inventory
+@onready var _player_equipment: EquipmentComponent = %Equipment
+@onready var _player_stats: StatsComponent = %Stats
 @onready var _camera: Camera2D = %Camera
 @onready var _mechanics: Node = %Mechanics
 @onready var _status: Label = %Status
@@ -29,9 +37,23 @@ func _ready() -> void:
 	# next frame, which isn't noticeable.
 	_player.process_priority = -1
 	_player.tile_size = GymMap.TILE
+	_player.feet_offset = GymMap.FEET_OFFSET
 	_player.can_enter = _map.can_enter
+	_player.elevation_at = _map.elevation_at
+	_player.get_solids = _map.get_solids
+	_player_elevation.level_height = _map.level_height
 	_player.place_at(_map.player_start)
-	var context := GymContext.new(_player, _map, options, default_appearance)
+	var context := GymContext.new(
+			_player,
+			_map,
+			_camera,
+			_player_interactor,
+			_player_inventory,
+			_player_equipment,
+			_player_stats,
+			options,
+			default_appearance,
+	)
 	context.rebake_player()
 	var help_lines: Array[String] = [CORE_HELP]
 	for child: Node in _mechanics.get_children():
@@ -54,10 +76,12 @@ func _process(_delta: float) -> void:
 	_player.move_direction = _read_direction()
 	_player.is_running = Input.is_physical_key_pressed(KEY_SHIFT)
 	_camera.position = _player.position
-	_status.text = "FPS %d   position %s   cell %s   facing %s   %s" % [
+	_status.text = "FPS %d   position %s   cell %s   level %d (%.2f)   facing %s   %s" % [
 		Engine.get_frames_per_second(),
 		_player.position.round(),
 		_player.cell,
+		_player.level,
+		_player.elevation,
 		_player.facing,
 		_player.sprite.animation,
 	]

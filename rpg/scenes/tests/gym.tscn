@@ -7,6 +7,31 @@
 [ext_resource type="Script" path="res://scripts/characters/grid_character.gd" id="5_grid_character"]
 [ext_resource type="Script" path="res://scripts/tests/gym/mechanics/look_randomizer.gd" id="6_look_randomizer"]
 [ext_resource type="Script" path="res://scripts/tests/gym/mechanics/grid_overlay.gd" id="7_grid_overlay"]
+[ext_resource type="Script" path="res://scripts/characters/elevation_view.gd" id="8_elevation_view"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/level_camera.gd" id="9_level_camera"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/see_through_circle.gd" id="10_see_through"]
+[ext_resource type="Script" path="res://scripts/components/interaction/interactor_component.gd" id="11_interactor"]
+[ext_resource type="PackedScene" path="res://scenes/world/door.tscn" id="12_door"]
+[ext_resource type="PackedScene" path="res://scenes/world/gate.tscn" id="13_gate"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/interaction.gd" id="14_interaction"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/interior_view.gd" id="15_interior_view"]
+[ext_resource type="Script" path="res://scripts/components/inventory/inventory_component.gd" id="16_inventory"]
+[ext_resource type="Script" path="res://scripts/components/inventory/equipment_component.gd" id="17_equipment"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/inventory.gd" id="18_inventory_mechanic"]
+[ext_resource type="PackedScene" path="res://scenes/items/item_pickup.tscn" id="19_item_pickup"]
+[ext_resource type="Script" path="res://scripts/components/stats/stats_component.gd" id="30_stats"]
+[ext_resource type="Resource" path="res://data/items/book.tres" id="31_book"]
+[ext_resource type="Resource" path="res://data/items/rusty_dagger.tres" id="32_rusty_dagger"]
+[ext_resource type="Resource" path="res://data/items/iron_sword.tres" id="20_iron_sword"]
+[ext_resource type="Resource" path="res://data/items/wooden_shield.tres" id="21_wooden_shield"]
+[ext_resource type="Resource" path="res://data/items/leather_cap.tres" id="22_leather_cap"]
+[ext_resource type="Resource" path="res://data/items/padded_tunic.tres" id="23_padded_tunic"]
+[ext_resource type="Resource" path="res://data/items/cloth_trousers.tres" id="24_cloth_trousers"]
+[ext_resource type="Resource" path="res://data/items/leather_boots.tres" id="25_leather_boots"]
+[ext_resource type="Resource" path="res://data/items/leather_gloves.tres" id="26_leather_gloves"]
+[ext_resource type="Resource" path="res://data/items/copper_ring.tres" id="27_copper_ring"]
+[ext_resource type="Resource" path="res://data/items/bone_amulet.tres" id="28_bone_amulet"]
+[ext_resource type="Resource" path="res://data/items/apple.tres" id="29_apple"]
 
 [node name="Gym" type="Node2D"]
 texture_filter = 1
@@ -18,6 +43,8 @@ default_appearance = ExtResource("3_default")
 unique_name_in_owner = true
 y_sort_enabled = true
 script = ExtResource("4_map")
+door_scene = ExtResource("12_door")
+gate_scene = ExtResource("13_gate")
 
 [node name="Player" type="Node2D" parent="Map" node_paths=PackedStringArray("sprite")]
 unique_name_in_owner = true
@@ -25,6 +52,77 @@ script = ExtResource("5_grid_character")
 sprite = NodePath("Sprite")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Map/Player"]
+
+[node name="Elevation" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
+unique_name_in_owner = true
+script = ExtResource("8_elevation_view")
+character = NodePath("..")
+
+[node name="Interactor" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
+unique_name_in_owner = true
+script = ExtResource("11_interactor")
+character = NodePath("..")
+
+[node name="Inventory" type="Node" parent="Map/Player"]
+unique_name_in_owner = true
+script = ExtResource("16_inventory")
+
+[node name="Equipment" type="Node" parent="Map/Player"]
+unique_name_in_owner = true
+script = ExtResource("17_equipment")
+
+[node name="Stats" type="Node" parent="Map/Player" node_paths=PackedStringArray("equipment")]
+unique_name_in_owner = true
+script = ExtResource("30_stats")
+equipment = NodePath("../Equipment")
+
+[node name="Pickup_IronSword" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(208, 66)
+item = ExtResource("20_iron_sword")
+
+[node name="Pickup_WoodenShield" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(240, 66)
+item = ExtResource("21_wooden_shield")
+
+[node name="Pickup_LeatherCap" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(272, 66)
+item = ExtResource("22_leather_cap")
+
+[node name="Pickup_PaddedTunic" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(304, 66)
+item = ExtResource("23_padded_tunic")
+
+[node name="Pickup_ClothTrousers" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(336, 66)
+item = ExtResource("24_cloth_trousers")
+
+[node name="Pickup_LeatherBoots" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(368, 66)
+item = ExtResource("25_leather_boots")
+
+[node name="Pickup_LeatherGloves" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(400, 66)
+item = ExtResource("26_leather_gloves")
+
+[node name="Pickup_CopperRing" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(432, 66)
+item = ExtResource("27_copper_ring")
+
+[node name="Pickup_BoneAmulet" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(464, 66)
+item = ExtResource("28_bone_amulet")
+
+[node name="Pickup_Apple" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(496, 66)
+item = ExtResource("29_apple")
+
+[node name="Pickup_Book" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(528, 66)
+item = ExtResource("31_book")
+
+[node name="Pickup_RustyDagger" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(560, 66)
+item = ExtResource("32_rusty_dagger")
 
 [node name="Camera" type="Camera2D" parent="."]
 unique_name_in_owner = true
@@ -38,6 +136,21 @@ script = ExtResource("6_look_randomizer")
 
 [node name="GridOverlay" type="Node" parent="Mechanics"]
 script = ExtResource("7_grid_overlay")
+
+[node name="LevelCamera" type="Node" parent="Mechanics"]
+script = ExtResource("9_level_camera")
+
+[node name="SeeThroughCircle" type="Node" parent="Mechanics"]
+script = ExtResource("10_see_through")
+
+[node name="Interaction" type="Node" parent="Mechanics"]
+script = ExtResource("14_interaction")
+
+[node name="InteriorView" type="Node" parent="Mechanics"]
+script = ExtResource("15_interior_view")
+
+[node name="Inventory" type="Node" parent="Mechanics"]
+script = ExtResource("18_inventory_mechanic")
 
 [node name="UI" type="CanvasLayer" parent="."]
 

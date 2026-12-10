@@ -11,8 +11,13 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Part | Script | What it does |
 |---|---|---|
 | Gym (root) | `gym.gd` | Reads movement input, follows the player with the camera, shows the status line and help panel, and sets up every mechanic |
-| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, a placeholder floor, and walls with connection-based edges (World.md → "Wall shapes"). Y-sorted, so walls and characters draw by their feet. |
+| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, with height levels: raised blocks, stacked walls, ramps and one-way ledges (World.md → "Height levels"), plus buildings, fences, doors and gates (World.md → "Buildings, doors and fences"). Everything is y-sorted by the feet. Roofs (`gym_roof.gd`) and fence cells (`gym_fence.gd`) are small drawing nodes it creates. |
+| Doors and gates | `scenes/world/door.tscn`, `gate.tscn` | Placed by the map on `D` and `G` cells (Map → Door Scene / Gate Scene). Built from components (Architecture.md → "Components") |
 | Player | `scripts/characters/grid_character.gd` | Free movement (CharacterController.md) |
+| Player/Elevation | `scripts/characters/elevation_view.gd` (`ElevationView`) | Component: draws the player at its height (raise, size, hop) |
+| Player/Interactor | `scripts/components/interaction/interactor_component.gd` (`InteractorComponent`) | Component: finds the door, gate, item or other interactable in reach |
+| Player/Inventory, Player/Equipment, Player/Stats | `scripts/components/inventory/`, `scripts/components/stats/` | Components: the player's bag (20 slots), what they're wearing, and their stats with equipment bonuses (Items.md) |
+| Pickup_* (under Map) | `scenes/items/item_pickup.tscn` | Twelve test items lying in a row east of the player start (row 2, cells 6–17): one for each equipment slot type, two accessories, an apple (consumable), a book (quest item) and a rusty dagger (a second weapon, to try comparisons). Walk up to one to see its tooltip; F picks it up |
 | Mechanics | `gym_mechanic.gd` (`GymMechanic`) | Base for each optional mechanic |
 
 ### Controls
@@ -23,6 +28,11 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Shift | Run | core |
 | R / T | Random look / reset look | `LookRandomizer` |
 | G | Toggle the grid overlay (cell lines and the player's cell) | `GridOverlay` |
+| — | Camera lifts with the player's height (no key) | `LevelCamera` |
+| X | Toggle the see-through circle: walls in front of the player, and higher than where they stand, fade in a small soft circle around them. Off while the player is in a building or its doorway | `SeeThroughCircle` |
+| F | Interact with what's in reach: open or close a door or gate, or pick up an item. Over an item, its full tooltip shows (compared with what you wear). A prompt ("F  Open") floats over it while it's in reach. Gates swing away from you; doors swing outward. Panels pass through you while swinging, and if one stops on you, you're moved a bit to one side | `Interaction` |
+| I | Open or close the inventory (Esc also closes). The Gym pauses while it's open. Drag items between slots; right-click or double-click equips a bag item or takes off a worn one. Hover over an item to see its tooltip, side by side with what you wear in that slot | `Inventory` |
+| — | Walking into a building hides its roof and its south wall's top, and darkens everything outside it; walking out brings them back (no key). In the doorway the player disappears into the dark opening | `InteriorView` |
 
 The help panel in the top-left lists the controls of every mechanic that is switched on.
 
@@ -32,11 +42,70 @@ Select the **Map** node and edit **Layout** in the Inspector. One character per 
 
 | Character | Meaning |
 |---|---|
-| `#` | Wall |
-| `P` | Player start |
+| `#` | Wall: a block of height 1 |
+| `1`–`9` | A block of that height (`2` is a wall stacked on a wall) |
+| `^` `v` `<` `>` | Ramp going up toward that direction (north, south, west, east). Its low end must be next to the cell it starts from, its high end next to a cell one level higher. |
+| `n` `s` `w` `e` | Ledge you can drop off toward north, south, west or east. Its height is one more than the cell it drops onto. |
+| `B` | Building wall: a block `building_wall_height` levels high (default 2), in house colours |
+| `,` | Indoor floor. Each connected patch of `,` plus the `B` walls and `D` doors around it is one building, with a roof over its outline |
+| `D` | Door (a `door.tscn`), in a wall. Blocked while closed. The wall above it (lintel) is as high as the walls beside it |
+| `=` | Fence: blocks movement, drawn as a low post-and-rail fence that links to neighbouring fences and gates |
+| `G` | Gate (a `gate.tscn`), in a fence. Blocked while closed |
+| `P` | Player start (floor) |
 | anything else (`.`) | Floor |
 
 Without a `P`, the player starts on the first floor cell and a warning is printed.
+
+The default room (42×16) has: a level-1 platform reached by the `^` ramp, whose front row is south ledges (gold edge); a `>` ramp on the platform leading up to a level-2 area; free-standing stacked walls (`222`, a `2` and a `3` pillar) to show height; a house (6×4 indoor floor, door in the middle of its south wall) on the right; and a fenced field below it with a gate in its north fence.
+
+Buildings are found from the indoor floor, so a building needs at least one `,` cell. Doors and gates work in walls and fences running either way: one in an east–west wall is seen from the front, one in a north–south wall edge-on.
+
+### Tuning height
+
+| Node | Setting | Default | Effect |
+|---|---|---|---|
+| Map | `level_height` | 16 px | How tall one level is on screen (wall segment height, how far tops and characters are raised) |
+| Player/Elevation | `scale_per_level` | 0.05 | Character size change per level |
+| Player/Elevation | `drop_duration`, `hop_height` | 0.22 s, 6 px | The hop off a ledge |
+| Mechanics/LevelCamera | `lift_scale` | 1.0 | How much of the player's rise the camera follows (1 keeps the player centred, 0 = off) |
+| Mechanics/LevelCamera | `follow_speed` | 8 | How quickly the camera catches up |
+| Mechanics/SeeThroughCircle | `radius`, `softness` | 20 px, 10 px | Size of the circle and its soft edge (map pixels, ×3 on screen) |
+| Mechanics/SeeThroughCircle | `see_through_alpha` | 0.2 | How visible walls stay in the middle of the circle (0 = fully clear) |
+
+### Tuning the inventory
+
+| Node | Setting | Default | Effect |
+|---|---|---|---|
+| Player/Inventory | `slot_count` | 20 | Bag size (placeholder) |
+| Mechanics/Inventory | `character_name` | "Adventurer" | Placeholder name shown on the screen |
+| Player/Stats | `base` | Physical 10, Mental 10 | The player's stats before equipment (placeholders) |
+| Pickup_* | `item` | — | Which item lies there (any `.tres` in `data/items/`) |
+
+To add an item to the room, instance `scenes/items/item_pickup.tscn` under **Map**, set its **Item**, and place it at a cell's centre minus 14 px in y (cell (x, y) → position (x·32 + 16, y·32 + 2)). Floor only for now.
+
+### Tuning buildings and interaction
+
+| Node | Setting | Default | Effect |
+|---|---|---|---|
+| Map | `building_wall_height` | 2 | Height of `B` walls, in levels |
+| Map | `door_height` | 26 px | Height of a door's opening; the wall above it is the lintel |
+| Player/Interactor | `reach` | 20 px | How close the feet must be to a door or gate's cell to use it (from the middle of the next cell is 16 px; diagonal cells are out of reach) |
+| Door / Gate scene → Openable | `open_duration` | 0.25 s | How long opening and closing take |
+| Door / Gate scene (root) | `open_angle_degrees` | 80° | How far the panel turns when fully open |
+| Door / Gate scene (root) | `hinge_inset` | 2 px door, 3 px gate | Gap between the side of the opening and the panel (the frame or post) |
+| Door / Gate scene → Openable | `is_open_at_start` | off | Start open |
+| Door / Gate scene (root) | `open_prompt`, `close_prompt` | "Open"/"Close", "Open gate"/"Close gate" | Prompt text |
+| Mechanics/Interaction | `prompt_height` | 28 px | How high over the bottom of the door's cell or item the prompt points (map pixels). The prompt and item tooltips are drawn at screen size on their own layer |
+| Mechanics/InteriorView | `outside_shade` | dark blue-grey (0.25, 0.25, 0.35) | Tint for everything outside the building while inside |
+| Mechanics/InteriorView | `fade_duration` | 0.3 s | How long the roof and the dark take to fade |
+
+A closed door's cell is blocked from the moment it starts closing until it's fully open. Fences and gates don't block whole cells: their posts and rails are thin solids (`GymMap.get_solids()`). Door and gate panels are solid at rest (fully open or fully shut) and have no collision while they swing. If one comes to rest on you, you're moved a little to one side of it. Doors swing outward. Standing in the doorway counts as outside: the roof comes back there.
+
+A gate panel swung toward the camera sorts by its front end, so a character beside it draws behind it. While the player is inside, the building's south corners show an edge on their inner side, so the side walls keep their edge down to the bottom.
+
+"Darkens outside" is a tint (`GymMap.shade_outside()` sets `modulate` on every map node that isn't part of the building), not 2D lights. It can be swapped for `CanvasModulate` + `PointLight2D` later if real lighting is wanted.
+
+The see-through circle is a shader on the wall shapes (`GymMap.set_wall_materials()`, one material per block height). It only fades walls that sort in front of the player and are higher than the ground they stand on, so the floor or platform under the player never fades. The grid overlay's player cell is an outline drawn over everything.
 
 New symbols (for example enemy spawns or hazards) should be added to `GymMap` together with the mechanic that uses them, and listed here.
 
@@ -56,4 +125,7 @@ Keys are read with `Input.is_physical_key_pressed` / key events because `project
 ## Open questions (TBD)
 
 - Make the Gym the project's main scene (needs a `project.godot` change; currently the character creator test).
-- Whether mechanics that prove out move from `scripts/tests/gym/` into real game folders, and when.
+- Whether mechanics that prove out move from `scripts/tests/gym/` into real game folders, and when. Height levels are a candidate: the rules and drawing in `GymMap` would move into the real level format once it's chosen.
+- `gym_map.gd` is now about 800 lines (layout, movement rules, buildings, passages and drawing), well past the 300–400 line guideline. Next step should be splitting it, for example the drawing into its own node and buildings/passages into a helper.
+- Whether interiors stay in the same map (as now) or become their own scenes behind a door (scene change), for bigger buildings.
+- Whether going in should darken or use real lights (see above), and whether NPCs outside should still be visible.

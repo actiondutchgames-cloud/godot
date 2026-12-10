@@ -17,6 +17,10 @@ Anything marked **TBD** is open; ask the owner before deciding it.
 
 Working assumptions (stated to the owner, change if wanted): blocked cells are solid walls the character slides along; walk and run speeds match the old tile steps.
 
+**Height levels (2026-12-10):** the owner asked for one-way ledges (drop down, can't climb), ramps up onto walls, and a camera and character-size change per level. The world decides the rules (World.md → "Height levels"); `GridCharacter` tracks its `elevation` and `level`, and the `ElevationView` component draws it at that height. Working assumption: walking off a ledge hops down automatically (no jump button).
+
+**Feet, not centre (2026-12-10):** the owner asked that the character's feet decide where it stops, not the centre of its sprite. The collision box is a small footprint around the feet, and `cell` and `elevation` are taken at the feet. So the head can overlap a wall behind the character, ramps and ledges trigger where the feet are, and behind a level-1 wall the head still shows while a level-2 wall hides the character completely.
+
 ## `GridCharacter`
 
 `scripts/characters/grid_character.gd`, `class_name GridCharacter`, extends `Node2D`. The name stays because the character still lives on the grid (it always knows its `cell`), even though it no longer steps tile to tile.
@@ -36,21 +40,29 @@ It owns movement, blocking and animation; it does **not** read input. Whatever c
 | `tile_size` | 32 | Pixels per tile |
 | `walk_speed` | 128 px/s | One tile per 0.25 s, the old walk step |
 | `run_speed` | 200 px/s | One tile per 0.16 s, the old run step |
-| `collision_half_size` | (6, 6) | Half the size of the box, centred on the character, that can't overlap blocked cells |
+| `feet_offset` | 14 px | From the node's position (the sprite's centre) down to the feet (row 30 of the frame). Collision, `cell` and `elevation` all use the feet. |
+| `collision_half_size` | (6, 4) | Half the size of the footprint box, centred on the feet, that can't overlap blocked cells |
 
 ### Other members
 
 | Member | Purpose |
 |---|---|
-| `cell: Vector2i` | The cell under the character's centre, updated every frame. Use it for spawning, pathfinding and AoE checks. |
+| `cell: Vector2i` | The cell under the character's feet, updated every frame. Use it for spawning, pathfinding and AoE checks. |
 | `facing: StringName` | `s, se, e, ne, n, nw, w, sw` |
 | `velocity: Vector2` | What the character actually moved last frame (px/s), after blocking |
-| `can_enter: Callable` | `func(cell: Vector2i) -> bool`. Return false for walls and edges. Defaults to always true. |
-| `place_at(cell)` | Teleport to a cell's centre (spawning). Emits `cell_changed` if the cell is different. |
+| `can_enter: Callable` | `func(from_cell: Vector2i, to_cell: Vector2i) -> bool`. May the character, standing in `from_cell`, move into `to_cell`? Taking both cells allows one-way moves (ledges) and ramps. Defaults to always true. |
+| `elevation_at: Callable` | `func(point: Vector2) -> float`. Ground height in levels at a point; fractions part way up a ramp. Defaults to 0 (flat). |
+| `get_solids: Callable` | `func(area: Rect2) -> Array[Rect2]`. Solid rectangles (parent space) near an area, for things thinner than a cell such as fence rails and gates. The footprint stops at them. Defaults to none. |
+| `nudge(offset)` | Moves the character right away by `offset`, still stopping at blocked cells and solids. Used to push it, e.g. out of a gate that closed on it. |
+| `elevation: float` | Ground height under the feet, in levels. Updated every frame. |
+| `level: int` | `elevation` rounded to a whole level |
+| `signal level_changed(old_level, new_level)` | Emitted when `level` changes (walking up a ramp, dropping off a ledge, `place_at`) |
+| `get_feet_position() -> Vector2` | Where the feet are, in the parent's space |
+| `place_at(cell)` | Teleport so the feet are at a cell's centre (spawning). Emits `cell_changed` if the cell is different. |
 | `is_moving() -> bool` | True if the character moved last frame |
 | `cell_to_position(cell) -> Vector2` | Centre of a cell in the parent's space |
 | `position_to_cell(point) -> Vector2i` | The cell containing a point |
-| `signal cell_changed(old_cell, new_cell)` | Emitted when the character's centre moves into another cell, by walking or by `place_at` |
+| `signal cell_changed(old_cell, new_cell)` | Emitted when the character's feet move into another cell, by walking or by `place_at` |
 
 ### Directions
 
@@ -69,9 +81,9 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 
 1. Each frame, if `move_direction` is zero, the character stands idle.
 2. Otherwise `facing` turns to the nearest direction, even if the character is then blocked.
-3. The character moves `direction × speed × delta`, one axis at a time (x, then y). On each axis, if its collision box would overlap a cell where `can_enter` is false, it stops at that cell's edge. Moving the axes separately is what lets it **slide along walls** when moving diagonally into them.
+3. The character moves `direction × speed × delta`, one axis at a time (x, then y). On each axis, if its collision box would newly overlap a cell where `can_enter(feet cell, that cell)` is false, it stops at that cell's edge. Moving the axes separately is what lets it **slide along walls** when moving diagonally into them. Only cells the box is entering are checked, not ones it already overlaps, so a character standing across a ledge or the end of a ramp (which was allowed when it stepped there) is never pushed back. Then the box stops at the first solid from `get_solids` on its path (the whole path is checked, so a fast step can't skip a thin rail). If something moved into it so it already overlaps a solid, it can only move out on the side it's on, never through.
 4. Long moves (a slow frame) are split into pieces of at most half a tile, so nothing can skip through a wall.
-5. `cell` is updated, and `cell_changed` is emitted if it changed.
+5. `cell` is updated, and `cell_changed` is emitted if it changed. `elevation` and `level` are updated from `elevation_at`, and `level_changed` is emitted if the level changed.
 6. If the character didn't move at all (pushing straight into a wall), it plays idle, facing the wall.
 
 ### Animation
@@ -85,11 +97,30 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 
 1. **Nodes:** a `Node2D` with `grid_character.gd`, and an `AnimatedSprite2D` child assigned to `sprite`.
 2. **Sprite frames:** `sprite.sprite_frames = CharacterSpriteBaker.bake_sprite_frames(appearance, options)`. Re-bake only when the look changes.
-3. **Blocking:** set `can_enter` to check the world (see World.md).
-4. **Start position:** call `place_at(start_cell)`. (Without it, the character keeps the position set in the editor; `cell` is worked out from it.)
-5. **Each frame:** set `move_direction` and `is_running` from input or AI. For AI following a path of cells, point `move_direction` at the next cell's centre (`cell_to_position(next) - position`).
-6. **Pixel art:** set **Nearest** texture filtering (the test scene sets it on its root node).
-7. **Camera:** if a camera follows the character from a parent's `_process`, make the character move first (`process_priority = -1` on the character), or the camera lags a frame behind. The Gym does this.
+3. **Blocking and height:** set `can_enter` and `elevation_at` from the world (see World.md). In the Gym these are `GymMap.can_enter` and `GymMap.elevation_at`, plus `GymMap.get_solids` for fences and gates.
+4. **Drawing at height:** add an `ElevationView` child (see below) with `character` pointing at the character, and its `level_height` matching the map. Without it, a character on a raised level is drawn at floor height.
+5. **Start position:** call `place_at(start_cell)`. (Without it, the character keeps the position set in the editor; `cell` is worked out from it.)
+6. **Each frame:** set `move_direction` and `is_running` from input or AI. For AI following a path of cells, point `move_direction` at the next cell's centre (`cell_to_position(next) - get_feet_position()`).
+7. **Pixel art:** set **Nearest** texture filtering (the test scene sets it on its root node).
+8. **Camera:** if a camera follows the character from a parent's `_process`, make the character move first (`process_priority = -1` on the character), or the camera lags a frame behind. The Gym does this.
+
+## `ElevationView` (component)
+
+`scripts/characters/elevation_view.gd`, `class_name ElevationView`, extends `Node`. The first component in the project (Architecture.md → "Components"). It only changes how the character looks; movement is untouched.
+
+- Raises the sprite by `elevation × level_height` pixels.
+- Scales the sprite up a little per level, so lower areas look further away.
+- Turns a sudden drop (stepping off a ledge) into a short hop instead of a jump cut.
+
+| Setting | Default | Notes |
+|---|---|---|
+| `character` | — | The `GridCharacter` to draw |
+| `level_height` | 16 px | Must match the map's `level_height` (the Gym copies it over) |
+| `scale_per_level` | 0.05 | 5% bigger per level. 0 turns it off. At 3× zoom a small non-whole scale can make pixels uneven; try 0 or larger steps if it looks shimmery. |
+| `drop_duration` | 0.22 s | Time for a one-level drop; longer drops take a little longer |
+| `hop_height` | 6 px | Arc above the straight line down |
+
+`shown_elevation` is the height it is drawing at right now (eases during a drop).
 
 ## Test scene
 
@@ -106,6 +137,6 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 - **Input actions** in Project Settings (rebindable keys, a gamepad run button, maybe click-to-move). This needs the owner's OK to edit `project.godot`.
 - **Collision:** keep the grid-based blocking, or move to `CharacterBody2D` and physics shapes (for example once levels use `TileMapLayer` collision, or for non-square obstacles)?
 - **Characters blocking each other:** can characters walk through each other, push, or block?
-- **Collision box size and position:** centred on the sprite for now. Should it sit at the feet instead, so heads can overlap walls above them?
+- **Ledges:** automatic hop when walking off (current), or a jump button? Can NPCs and enemies drop off ledges too?
 - **Combat:** is combat movement free too, or does it snap to cells? How do AoE abilities decide who is inside (centre cell or whole box)?
 - **NPC and AI control:** paths (A* on the grid), schedules, following the player.
