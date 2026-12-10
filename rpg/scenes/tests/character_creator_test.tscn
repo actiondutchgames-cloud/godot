@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/character_creator_test.gd" id="1_script"]
+[ext_resource type="Resource" path="res://data/characters/character_options.tres" id="2_options"]
+[ext_resource type="Resource" path="res://data/characters/default_appearance.tres" id="3_default"]
+
+[node name="CharacterCreatorTest" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+options = ExtResource("2_options")
+default_appearance = ExtResource("3_default")

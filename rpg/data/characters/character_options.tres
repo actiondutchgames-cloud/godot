@@ -1,0 +1,368 @@
+[gd_resource type="Resource" script_class="CharacterOptions" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/character_options.gd" id="1_options"]
+[ext_resource type="Script" path="res://scripts/resources/appearance_part.gd" id="2_part"]
+[ext_resource type="Script" path="res://scripts/resources/sprite_palette.gd" id="3_palette"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/body/body.png" id="4_body_body"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/short.png" id="5_hair_short"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/long.png" id="6_hair_long"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/spiky.png" id="7_hair_spiky"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/plain.png" id="8_eyes_plain"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/lashes.png" id="9_eyes_lashes"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/glint.png" id="10_eyes_glint"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/angry.png" id="11_eyes_angry"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/closed.png" id="12_eyes_closed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/tunic.png" id="13_tops_tunic"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/tee.png" id="14_tops_tee"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/dress_shirt.png" id="15_tops_dress_shirt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/tank_top.png" id="16_tops_tank_top"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/no_shirt.png" id="17_tops_no_shirt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/bottoms/trousers.png" id="18_bottoms_trousers"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/bottoms/skirt.png" id="19_bottoms_skirt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/boots.png" id="20_footwear_boots"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/tall_boots.png" id="21_footwear_tall_boots"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/slippers.png" id="22_footwear_slippers"]
+
+[sub_resource type="Resource" id="part_body_body"]
+script = ExtResource("2_part")
+id = &"body"
+display_name = "Body"
+slot = 0
+texture = ExtResource("4_body_body")
+draw_order = 0
+
+[sub_resource type="Resource" id="part_hair_styles_short"]
+script = ExtResource("2_part")
+id = &"short"
+display_name = "Short"
+slot = 1
+texture = ExtResource("5_hair_short")
+draw_order = 50
+
+[sub_resource type="Resource" id="part_hair_styles_long"]
+script = ExtResource("2_part")
+id = &"long"
+display_name = "Long"
+slot = 1
+texture = ExtResource("6_hair_long")
+draw_order = 50
+
+[sub_resource type="Resource" id="part_hair_styles_spiky"]
+script = ExtResource("2_part")
+id = &"spiky"
+display_name = "Spiky"
+slot = 1
+texture = ExtResource("7_hair_spiky")
+draw_order = 50
+
+[sub_resource type="Resource" id="part_eye_styles_plain"]
+script = ExtResource("2_part")
+id = &"plain"
+display_name = "Plain"
+slot = 2
+texture = ExtResource("8_eyes_plain")
+draw_order = 40
+
+[sub_resource type="Resource" id="part_eye_styles_lashes"]
+script = ExtResource("2_part")
+id = &"lashes"
+display_name = "Lashes"
+slot = 2
+texture = ExtResource("9_eyes_lashes")
+draw_order = 40
+
+[sub_resource type="Resource" id="part_eye_styles_glint"]
+script = ExtResource("2_part")
+id = &"glint"
+display_name = "Glint"
+slot = 2
+texture = ExtResource("10_eyes_glint")
+draw_order = 40
+
+[sub_resource type="Resource" id="part_eye_styles_angry"]
+script = ExtResource("2_part")
+id = &"angry"
+display_name = "Angry"
+slot = 2
+texture = ExtResource("11_eyes_angry")
+draw_order = 40
+
+[sub_resource type="Resource" id="part_eye_styles_closed"]
+script = ExtResource("2_part")
+id = &"closed"
+display_name = "Closed"
+slot = 2
+texture = ExtResource("12_eyes_closed")
+draw_order = 40
+
+[sub_resource type="Resource" id="part_tops_tunic"]
+script = ExtResource("2_part")
+id = &"tunic"
+display_name = "Tunic"
+slot = 3
+texture = ExtResource("13_tops_tunic")
+draw_order = 30
+
+[sub_resource type="Resource" id="part_tops_tee"]
+script = ExtResource("2_part")
+id = &"tee"
+display_name = "Tee"
+slot = 3
+texture = ExtResource("14_tops_tee")
+draw_order = 30
+
+[sub_resource type="Resource" id="part_tops_dress_shirt"]
+script = ExtResource("2_part")
+id = &"dress_shirt"
+display_name = "Dress shirt"
+slot = 3
+texture = ExtResource("15_tops_dress_shirt")
+draw_order = 30
+
+[sub_resource type="Resource" id="part_tops_tank_top"]
+script = ExtResource("2_part")
+id = &"tank_top"
+display_name = "Tank top"
+slot = 3
+texture = ExtResource("16_tops_tank_top")
+draw_order = 30
+
+[sub_resource type="Resource" id="part_tops_no_shirt"]
+script = ExtResource("2_part")
+id = &"no_shirt"
+display_name = "No shirt"
+slot = 3
+texture = ExtResource("17_tops_no_shirt")
+draw_order = 30
+
+[sub_resource type="Resource" id="part_bottoms_trousers"]
+script = ExtResource("2_part")
+id = &"trousers"
+display_name = "Trousers"
+slot = 4
+texture = ExtResource("18_bottoms_trousers")
+draw_order = 10
+
+[sub_resource type="Resource" id="part_bottoms_skirt"]
+script = ExtResource("2_part")
+id = &"skirt"
+display_name = "Skirt"
+slot = 4
+texture = ExtResource("19_bottoms_skirt")
+draw_order = 25
+
+[sub_resource type="Resource" id="part_bottoms_none"]
+script = ExtResource("2_part")
+id = &"none"
+display_name = "None"
+slot = 4
+draw_order = 10
+uses_palette = false
+
+[sub_resource type="Resource" id="part_footwear_boots"]
+script = ExtResource("2_part")
+id = &"boots"
+display_name = "Boots"
+slot = 5
+texture = ExtResource("20_footwear_boots")
+draw_order = 20
+
+[sub_resource type="Resource" id="part_footwear_tall_boots"]
+script = ExtResource("2_part")
+id = &"tall_boots"
+display_name = "Tall boots"
+slot = 5
+texture = ExtResource("21_footwear_tall_boots")
+draw_order = 20
+
+[sub_resource type="Resource" id="part_footwear_slippers"]
+script = ExtResource("2_part")
+id = &"slippers"
+display_name = "Slippers"
+slot = 5
+texture = ExtResource("22_footwear_slippers")
+draw_order = 20
+
+[sub_resource type="Resource" id="pal_hair_brown"]
+script = ExtResource("3_palette")
+id = &"brown"
+display_name = "Brown"
+base = Color(0.4784, 0.2902, 0.1647, 1)
+shadow = Color(0.3333, 0.1882, 0.1098, 1)
+accent = Color(0.6431, 0.4196, 0.2392, 1)
+detail = Color(0.3333, 0.1882, 0.1098, 1)
+
+[sub_resource type="Resource" id="pal_hair_black"]
+script = ExtResource("3_palette")
+id = &"black"
+display_name = "Black"
+base = Color(0.2078, 0.1882, 0.2392, 1)
+shadow = Color(0.1216, 0.1098, 0.149, 1)
+accent = Color(0.3333, 0.3137, 0.3686, 1)
+detail = Color(0.1216, 0.1098, 0.149, 1)
+
+[sub_resource type="Resource" id="pal_hair_blonde"]
+script = ExtResource("3_palette")
+id = &"blonde"
+display_name = "Blonde"
+base = Color(0.8784, 0.7216, 0.3098, 1)
+shadow = Color(0.7059, 0.5412, 0.1961, 1)
+accent = Color(0.9569, 0.8471, 0.5255, 1)
+detail = Color(0.7059, 0.5412, 0.1961, 1)
+
+[sub_resource type="Resource" id="pal_hair_red"]
+script = ExtResource("3_palette")
+id = &"red"
+display_name = "Red"
+base = Color(0.7098, 0.2824, 0.1725, 1)
+shadow = Color(0.5333, 0.1961, 0.1098, 1)
+accent = Color(0.8392, 0.4196, 0.251, 1)
+detail = Color(0.5333, 0.1961, 0.1098, 1)
+
+[sub_resource type="Resource" id="pal_hair_silver"]
+script = ExtResource("3_palette")
+id = &"silver"
+display_name = "Silver"
+base = Color(0.7882, 0.7922, 0.8392, 1)
+shadow = Color(0.6039, 0.6078, 0.6706, 1)
+accent = Color(0.9333, 0.9333, 0.9569, 1)
+detail = Color(0.6039, 0.6078, 0.6706, 1)
+
+[sub_resource type="Resource" id="pal_skin_light"]
+script = ExtResource("3_palette")
+id = &"light"
+display_name = "Light"
+base = Color(0.9569, 0.7804, 0.6314, 1)
+shadow = Color(0.8667, 0.6275, 0.4863, 1)
+accent = Color(0.9451, 0.6118, 0.5804, 1)
+detail = Color(0.7216, 0.3765, 0.3529, 1)
+
+[sub_resource type="Resource" id="pal_skin_tan"]
+script = ExtResource("3_palette")
+id = &"tan"
+display_name = "Tan"
+base = Color(0.851, 0.6353, 0.451, 1)
+shadow = Color(0.7255, 0.5059, 0.3333, 1)
+accent = Color(0.8941, 0.5608, 0.4706, 1)
+detail = Color(0.6196, 0.3294, 0.251, 1)
+
+[sub_resource type="Resource" id="pal_skin_brown"]
+script = ExtResource("3_palette")
+id = &"brown"
+display_name = "Brown"
+base = Color(0.6588, 0.4275, 0.2784, 1)
+shadow = Color(0.5333, 0.3255, 0.1843, 1)
+accent = Color(0.7686, 0.4235, 0.3451, 1)
+detail = Color(0.4314, 0.2039, 0.1529, 1)
+
+[sub_resource type="Resource" id="pal_skin_deep"]
+script = ExtResource("3_palette")
+id = &"deep"
+display_name = "Deep"
+base = Color(0.4314, 0.2706, 0.1725, 1)
+shadow = Color(0.3255, 0.1961, 0.1176, 1)
+accent = Color(0.5608, 0.3137, 0.251, 1)
+detail = Color(0.2431, 0.1255, 0.08235, 1)
+
+[sub_resource type="Resource" id="pal_cloth_green"]
+script = ExtResource("3_palette")
+id = &"green"
+display_name = "Green"
+base = Color(0.2471, 0.6039, 0.3608, 1)
+shadow = Color(0.1686, 0.4314, 0.2627, 1)
+accent = Color(0.3843, 0.7412, 0.4784, 1)
+detail = Color(0.1686, 0.4314, 0.2627, 1)
+
+[sub_resource type="Resource" id="pal_cloth_blue"]
+script = ExtResource("3_palette")
+id = &"blue"
+display_name = "Blue"
+base = Color(0.2392, 0.3529, 0.5412, 1)
+shadow = Color(0.1686, 0.251, 0.4039, 1)
+accent = Color(0.3216, 0.4549, 0.6588, 1)
+detail = Color(0.1686, 0.251, 0.4039, 1)
+
+[sub_resource type="Resource" id="pal_cloth_red"]
+script = ExtResource("3_palette")
+id = &"red"
+display_name = "Red"
+base = Color(0.6588, 0.2353, 0.2353, 1)
+shadow = Color(0.4784, 0.1647, 0.1725, 1)
+accent = Color(0.7882, 0.3529, 0.3216, 1)
+detail = Color(0.4784, 0.1647, 0.1725, 1)
+
+[sub_resource type="Resource" id="pal_cloth_brown"]
+script = ExtResource("3_palette")
+id = &"brown"
+display_name = "Brown"
+base = Color(0.5412, 0.3922, 0.251, 1)
+shadow = Color(0.3922, 0.2745, 0.1569, 1)
+accent = Color(0.6588, 0.502, 0.3098, 1)
+detail = Color(0.3922, 0.2745, 0.1569, 1)
+
+[sub_resource type="Resource" id="pal_cloth_purple"]
+script = ExtResource("3_palette")
+id = &"purple"
+display_name = "Purple"
+base = Color(0.4314, 0.2902, 0.6039, 1)
+shadow = Color(0.3059, 0.2039, 0.4392, 1)
+accent = Color(0.549, 0.4078, 0.7137, 1)
+detail = Color(0.3059, 0.2039, 0.4392, 1)
+
+[sub_resource type="Resource" id="pal_cloth_grey"]
+script = ExtResource("3_palette")
+id = &"grey"
+display_name = "Grey"
+base = Color(0.5412, 0.5608, 0.6, 1)
+shadow = Color(0.3922, 0.4078, 0.4471, 1)
+accent = Color(0.6627, 0.6784, 0.7098, 1)
+detail = Color(0.3922, 0.4078, 0.4471, 1)
+
+[sub_resource type="Resource" id="pal_cloth_pink"]
+script = ExtResource("3_palette")
+id = &"pink"
+display_name = "Pink"
+base = Color(0.9098, 0.5647, 0.6118, 1)
+shadow = Color(0.7412, 0.4078, 0.4706, 1)
+accent = Color(0.9647, 0.7216, 0.7608, 1)
+detail = Color(0.7412, 0.4078, 0.4706, 1)
+
+[sub_resource type="Resource" id="pal_leather_brown"]
+script = ExtResource("3_palette")
+id = &"brown"
+display_name = "Brown"
+base = Color(0.3608, 0.2275, 0.1333, 1)
+shadow = Color(0.2471, 0.149, 0.08627, 1)
+accent = Color(0.4784, 0.3216, 0.2039, 1)
+detail = Color(0.2471, 0.149, 0.08627, 1)
+
+[sub_resource type="Resource" id="pal_leather_black"]
+script = ExtResource("3_palette")
+id = &"black"
+display_name = "Black"
+base = Color(0.1804, 0.1647, 0.2, 1)
+shadow = Color(0.1098, 0.102, 0.1333, 1)
+accent = Color(0.2902, 0.2706, 0.3216, 1)
+detail = Color(0.1098, 0.102, 0.1333, 1)
+
+[sub_resource type="Resource" id="pal_leather_tan"]
+script = ExtResource("3_palette")
+id = &"tan"
+display_name = "Tan"
+base = Color(0.6039, 0.4157, 0.251, 1)
+shadow = Color(0.4549, 0.3137, 0.1725, 1)
+accent = Color(0.7216, 0.5255, 0.3529, 1)
+detail = Color(0.4549, 0.3137, 0.1725, 1)
+
+[resource]
+script = ExtResource("1_options")
+body = SubResource("part_body_body")
+hair_styles = Array[ExtResource("2_part")]([SubResource("part_hair_styles_short"), SubResource("part_hair_styles_long"), SubResource("part_hair_styles_spiky")])
+eye_styles = Array[ExtResource("2_part")]([SubResource("part_eye_styles_plain"), SubResource("part_eye_styles_lashes"), SubResource("part_eye_styles_glint"), SubResource("part_eye_styles_angry"), SubResource("part_eye_styles_closed")])
+tops = Array[ExtResource("2_part")]([SubResource("part_tops_tunic"), SubResource("part_tops_tee"), SubResource("part_tops_dress_shirt"), SubResource("part_tops_tank_top"), SubResource("part_tops_no_shirt")])
+bottoms = Array[ExtResource("2_part")]([SubResource("part_bottoms_trousers"), SubResource("part_bottoms_skirt"), SubResource("part_bottoms_none")])
+footwear = Array[ExtResource("2_part")]([SubResource("part_footwear_boots"), SubResource("part_footwear_tall_boots"), SubResource("part_footwear_slippers")])
+hair_colors = Array[ExtResource("3_palette")]([SubResource("pal_hair_brown"), SubResource("pal_hair_black"), SubResource("pal_hair_blonde"), SubResource("pal_hair_red"), SubResource("pal_hair_silver")])
+skin_tones = Array[ExtResource("3_palette")]([SubResource("pal_skin_light"), SubResource("pal_skin_tan"), SubResource("pal_skin_brown"), SubResource("pal_skin_deep")])
+cloth_colors = Array[ExtResource("3_palette")]([SubResource("pal_cloth_green"), SubResource("pal_cloth_blue"), SubResource("pal_cloth_red"), SubResource("pal_cloth_brown"), SubResource("pal_cloth_purple"), SubResource("pal_cloth_grey"), SubResource("pal_cloth_pink")])
+leather_colors = Array[ExtResource("3_palette")]([SubResource("pal_leather_brown"), SubResource("pal_leather_black"), SubResource("pal_leather_tan")])
