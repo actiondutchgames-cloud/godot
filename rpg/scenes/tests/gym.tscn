@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/gym/gym.gd" id="1_gym"]
+[ext_resource type="Resource" path="res://data/characters/character_options.tres" id="2_options"]
+[ext_resource type="Resource" path="res://data/characters/default_appearance.tres" id="3_default"]
+[ext_resource type="Script" path="res://scripts/tests/gym/gym_map.gd" id="4_map"]
+[ext_resource type="Script" path="res://scripts/characters/grid_character.gd" id="5_grid_character"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/look_randomizer.gd" id="6_look_randomizer"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/grid_overlay.gd" id="7_grid_overlay"]
+
+[node name="Gym" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1_gym")
+options = ExtResource("2_options")
+default_appearance = ExtResource("3_default")
+
+[node name="Map" type="Node2D" parent="."]
+unique_name_in_owner = true
+y_sort_enabled = true
+script = ExtResource("4_map")
+
+[node name="Player" type="Node2D" parent="Map" node_paths=PackedStringArray("sprite")]
+unique_name_in_owner = true
+script = ExtResource("5_grid_character")
+sprite = NodePath("Sprite")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Map/Player"]
+
+[node name="Camera" type="Camera2D" parent="."]
+unique_name_in_owner = true
+zoom = Vector2(3, 3)
+
+[node name="Mechanics" type="Node" parent="."]
+unique_name_in_owner = true
+
+[node name="LookRandomizer" type="Node" parent="Mechanics"]
+script = ExtResource("6_look_randomizer")
+
+[node name="GridOverlay" type="Node" parent="Mechanics"]
+script = ExtResource("7_grid_overlay")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="VBoxContainer" parent="UI"]
+offset_left = 12.0
+offset_top = 8.0
+offset_right = 812.0
+offset_bottom = 120.0
+
+[node name="Status" type="Label" parent="UI/Panel"]
+unique_name_in_owner = true
+
+[node name="Help" type="Label" parent="UI/Panel"]
+unique_name_in_owner = true
