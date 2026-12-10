@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/gate.gd" id="1_door"]
+[ext_resource type="Script" path="res://scripts/world/gate_view.gd" id="2_view"]
+[ext_resource type="Script" path="res://scripts/components/interaction/interactable_component.gd" id="3_interactable"]
+[ext_resource type="Script" path="res://scripts/components/interaction/openable_component.gd" id="4_openable"]
+
+[node name="Gate" type="Node2D" node_paths=PackedStringArray("interactable", "openable", "view")]
+script = ExtResource("1_door")
+open_prompt = "Open gate"
+close_prompt = "Close gate"
+hinge_inset = 3.0
+interactable = NodePath("Interactable")
+openable = NodePath("Openable")
+view = NodePath("View")
+
+[node name="View" type="Node2D" parent="."]
+script = ExtResource("2_view")
+
+[node name="Interactable" type="Node" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("3_interactable")
+target = NodePath("..")
+prompt = "Open gate"
+
+[node name="Openable" type="Node" parent="."]
+script = ExtResource("4_openable")
