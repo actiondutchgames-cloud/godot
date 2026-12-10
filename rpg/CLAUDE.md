@@ -57,9 +57,11 @@ res://
         parts/       # Layered player customization parts: 11×5 animation sheets (grey palette keys)
   Documentation/     # Design + technical docs (markdown)
   tools/             # Not game content (.gdignore). sprite_gen/ = character sprite generator
-  .claude/           # Claude settings and skills
+  .claude/           # Claude settings and skills (gitignored)
 ```
 Full details and rationale live in `Documentation/Architecture.md`.
+
+**Claude files and outputs stay out of git.** `Claude outputs/`, `.claude/` and `CLAUDE.local.md` are gitignored. Previews, comparisons and other scratch output go in `Claude outputs/`. Any art Claude makes that the game actually uses is a real asset: put it under `assets/` in the matching folder (e.g. `assets/sprites/characters/parts/<slot>/`), never in `Claude outputs/`.
 
 ## Core data pattern
 

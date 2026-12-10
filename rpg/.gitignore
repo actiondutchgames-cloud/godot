@@ -1,3 +1,8 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Claude working files (kept local, never committed)
+Claude outputs/
+.claude/
+CLAUDE.local.md
