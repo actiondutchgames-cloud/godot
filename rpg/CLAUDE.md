@@ -1,0 +1,93 @@
+# CLAUDE.md — Weros
+
+Instructions for Claude when working in this repository. Read this first, every session.
+
+## Project at a glance
+
+- **Game:** Weros — an indie RPG (passion project). Premise: _TBD — add a one-line pitch here._
+- **Engine:** Godot 4.7
+- **Language:** GDScript only (no C#).
+- **Dimension:** 2.5D — 2D sprite characters in a 2.5D world, built with 2D nodes to start; layers for depth and 3D elements (such as particles) added later where they help. Details in `Documentation/Architecture.md` → "2.5D approach".
+- **Movement:** free movement in any direction; sprites face the nearest of 8 directions. The grid stays for spawning, pathfinding and AoE.
+- **Combat:** Tactical grid with real-time movement and action.
+
+## Golden rule: ask, don't assume
+
+This is a long-running creative project and the owner wants to make the design calls.
+- If a design, lore, balance, or architecture decision is not written down in this file or in `Documentation/`, **ask before deciding**. Offer 2–4 concrete options when useful.
+- When the owner answers a question that will come up again, offer to record the answer in the right doc in `Documentation/` so it never has to be asked twice.
+- Never invent lore, character names, stats, or numbers silently. Placeholders are fine if clearly marked `TODO`.
+
+## Documentation (read on demand)
+
+Don't load everything up front. Read the relevant doc when the task touches it:
+
+| Doc | Read when… |
+|---|---|
+| `Documentation/Architecture.md` | Creating files/folders, scenes, autoloads, Resource classes, components (behaviour on NPCs, enemies, items, doors), or wiring systems together |
+| `Documentation/CodeStyle.md` | Writing or reviewing any GDScript |
+| `Documentation/ArtStyle.md` | Making or editing any art: overall style, palette, colour rules |
+| `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, or the sprite generator in `tools/sprite_gen/` |
+| `Documentation/CharacterController.md` | Character movement (free movement, 8-direction sprites, walk/run, `GridCharacter`) |
+| `Documentation/World.md` | The tile grid, levels, terrain, blocking |
+| `Documentation/Gym.md` | The Gym test scene: trying out or adding a mechanic, changing the test room |
+
+New docs go in `Documentation/` and should be added to this table.
+
+## Folder layout (by type)
+
+```
+res://
+  scenes/            # .tscn files, grouped by kind
+    npcs/
+    items/
+    tests/           # test scenes (gym.tscn is the main sandbox)
+  data/              # .tres data resources, grouped by kind
+    characters/      # player customization options + default look
+    npcs/
+    items/
+    quests/
+  scripts/
+    resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
+    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter)
+    tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
+  assets/
+    sprites/
+      characters/    # Character sprites (base_character.png is the template)
+        parts/       # Layered player customization parts: 11×5 animation sheets (grey palette keys)
+  Documentation/     # Design + technical docs (markdown)
+  tools/             # Not game content (.gdignore). sprite_gen/ = character sprite generator
+  .claude/           # Claude settings and skills
+```
+Full details and rationale live in `Documentation/Architecture.md`.
+
+## Core data pattern
+
+- **NPCs and items:** each one is its **own scene** (`scenes/<kind>/<name>.tscn`), and **all of its data lives in a `.tres` resource** (`data/<kind>/<name>.tres`). The scene references the `.tres`; it does not hard-code stats, names, or text.
+- **Quests:** data only — a `.tres` in `data/quests/`, no scene.
+- Resource classes are typed GDScript classes with `class_name` in `scripts/resources/`.
+- File names are `snake_case`; the same base name is used for an entity's scene and its data (`blacksmith.tscn` ↔ `blacksmith.tres`).
+
+## Skills (slash commands)
+
+Defined in `.claude/skills/<name>/SKILL.md`:
+- `/create-npc` — new NPC scene + NpcData `.tres`
+- `/create-item` — new item scene + ItemData `.tres`
+- `/create-quest` — new QuestData `.tres`
+
+When adding a new repeatable workflow, create a new skill folder rather than growing this file.
+
+## Godot-specific rules
+
+- **Never touch `.godot/`** — it's the editor's cache and is regenerated.
+- **Don't edit `*.import` or `*.uid` files** — Godot manages them. When hand-writing `.tscn`/`.tres`, reference resources by `path=` and omit `uid=` attributes; Godot will assign UIDs when it next opens the project.
+- **Don't edit `project.godot` by hand** without asking. Settings like input maps and autoloads should be changed through the editor or with explicit approval.
+- Hand-written `.tscn`/`.tres` files must use text format `format=3`.
+- **2D vs 3D nodes:** the game is built with 2D nodes (`Node2D`, `AnimatedSprite2D`, `Camera2D`, 2D grid). Ask before adding any 3D node or 3D physics, and record where 3D is used in `Documentation/Architecture.md` → "2.5D approach".
+- After creating scenes/resources, remind the owner to open/refresh the Godot editor so it imports them, and to report any load errors.
+
+## Known open questions
+
+- How 3D elements get added later, the camera angle, and elevation are still open — see `Documentation/Architecture.md` → "2.5D approach".
+- `project.godot` uses the Forward+ renderer and Jolt 3D physics (project defaults). Confirm and record the choice before relying on them. Don't change `project.godot` without asking.
+- Game premise and autoload list are not decided yet. The movement test uses 32 px tiles on a 2D grid; the tile size and grid format for real levels are still open.
