@@ -52,7 +52,7 @@ func _build_ui() -> void:
 	margin.add_child(layout)
 
 	_preview = TextureRect.new()
-	_preview.custom_minimum_size = Vector2(CharacterSpriteBaker.SIZE * PREVIEW_SCALE, CharacterSpriteBaker.SIZE * PREVIEW_SCALE)
+	_preview.custom_minimum_size = Vector2.ONE * CharacterSpriteBaker.SIZE * PREVIEW_SCALE
 	_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -97,10 +97,7 @@ func _step(property: StringName, list_property: StringName, direction: int) -> v
 
 
 func _randomize() -> void:
-	for row: Array in ROWS:
-		var list: Array = options.get(row[2])
-		if not list.is_empty():
-			_appearance.set(row[1], list.pick_random().id)
+	options.randomize_appearance(_appearance)
 	_refresh()
 
 
@@ -116,7 +113,8 @@ func _is_color_enabled(color_property: StringName) -> bool:
 	if not COLOR_FOR_PART.has(color_property):
 		return true
 	var part_info: Array = COLOR_FOR_PART[color_property]
-	var part: AppearancePart = CharacterOptions.find_part(options.get(part_info[1]), _appearance.get(part_info[0]))
+	var parts: Array[AppearancePart] = options.get(part_info[1])
+	var part := CharacterOptions.find_part(parts, _appearance.get(part_info[0]))
 	return part == null or part.uses_palette
 
 
@@ -131,4 +129,5 @@ func _refresh() -> void:
 		if not enabled or list.is_empty():
 			_value_labels[property].text = "-"
 		else:
-			_value_labels[property].text = list[_index_of(list, _appearance.get(property))].display_name
+			var option: Resource = list[_index_of(list, _appearance.get(property))]
+			_value_labels[property].text = option.get(&"display_name")

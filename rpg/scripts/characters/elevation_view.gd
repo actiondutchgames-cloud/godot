@@ -1,14 +1,18 @@
 class_name ElevationView
-extends Node
+extends CharacterComponent
 ## Component: draws a GridCharacter at its height.
 ##
 ## Raises the character's sprite by its elevation, scales it up slightly on
 ## higher levels, and turns a sudden drop (stepping off a ledge) into a short
 ## hop. Movement and draw order are untouched: the character still sorts by its
 ## feet on the ground (see Documentation/World.md → "Height levels").
+##
+## character (from CharacterComponent) is the character to draw; its sprite is
+## moved and scaled.
 
-## The character to draw. Its sprite is moved and scaled.
-@export var character: GridCharacter
+## Shortest drop, in seconds, so a zero drop_duration can't divide by zero.
+const MIN_DURATION: float = 0.001
+
 ## Pixels one level rises on screen. Must match the map's level height.
 @export var level_height: float = 16.0
 ## Extra sprite size per level above the floor: 0.05 is 5% bigger per level.
@@ -29,9 +33,8 @@ var _drop_progress: float = 1.0
 
 
 func _ready() -> void:
-	if character == null:
-		push_warning("ElevationView: no character set, doing nothing.")
-		set_process(false)
+	super()
+	if not has_character():
 		return
 	shown_elevation = character.elevation
 	_apply(0.0)
@@ -46,7 +49,7 @@ func _process(delta: float) -> void:
 	var arc: float = 0.0
 	if _drop_progress < 1.0:
 		var duration: float = drop_duration * sqrt(maxf(1.0, _drop_from - target))
-		_drop_progress = minf(1.0, _drop_progress + delta / maxf(duration, 0.001))
+		_drop_progress = minf(1.0, _drop_progress + delta / maxf(duration, MIN_DURATION))
 		# Ease in, like falling, plus a small arc at the start of the hop.
 		var fall: float = _drop_progress * _drop_progress
 		shown_elevation = lerpf(_drop_from, target, fall)

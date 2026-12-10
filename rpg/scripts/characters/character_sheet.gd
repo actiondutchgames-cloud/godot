@@ -37,9 +37,25 @@ const ANIMATIONS: Dictionary[StringName, Array] = {
 	RUN: [5, 6, 18.0],
 }
 
+## Animation -> direction -> its name in the baked SpriteFrames. Built once,
+## because characters ask for a name every frame and building a StringName
+## from text each time adds up with many characters.
+static var _names: Dictionary[StringName, Dictionary] = {}
+
+
+static func _static_init() -> void:
+	for animation: StringName in ANIMATIONS:
+		var by_direction: Dictionary[StringName, StringName] = {}
+		for direction: StringName in DIRECTIONS:
+			by_direction[direction] = StringName("%s_%s" % [animation, direction])
+		_names[animation] = by_direction
+
 
 ## Name of an animation in the baked SpriteFrames, e.g. "walk_ne".
 static func animation_name(animation: StringName, direction: StringName) -> StringName:
+	var by_direction: Dictionary = _names.get(animation, {})
+	if by_direction.has(direction):
+		return by_direction[direction]
 	return StringName("%s_%s" % [animation, direction])
 
 

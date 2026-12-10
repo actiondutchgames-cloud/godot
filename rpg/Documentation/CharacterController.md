@@ -58,6 +58,7 @@ It owns movement, blocking and animation; it does **not** read input. Whatever c
 | `level: int` | `elevation` rounded to a whole level |
 | `signal level_changed(old_level, new_level)` | Emitted when `level` changes (walking up a ramp, dropping off a ledge, `place_at`) |
 | `get_feet_position() -> Vector2` | Where the feet are, in the parent's space |
+| `get_global_feet_position() -> Vector2` | Where the feet are, in global coordinates |
 | `place_at(cell)` | Teleport so the feet are at a cell's centre (spawning). Emits `cell_changed` if the cell is different. |
 | `is_moving() -> bool` | True if the character moved last frame |
 | `cell_to_position(cell) -> Vector2` | Centre of a cell in the parent's space |
@@ -106,7 +107,7 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 
 ## `ElevationView` (component)
 
-`scripts/characters/elevation_view.gd`, `class_name ElevationView`, extends `Node`. The first component in the project (Architecture.md → "Components"). It only changes how the character looks; movement is untouched.
+`scripts/characters/elevation_view.gd`, `class_name ElevationView`, extends `CharacterComponent` (the base for components that act on a `GridCharacter`). The first component in the project (Architecture.md → "Components"). It only changes how the character looks; movement is untouched.
 
 - Raises the sprite by `elevation × level_height` pixels.
 - Scales the sprite up a little per level, so lower areas look further away.

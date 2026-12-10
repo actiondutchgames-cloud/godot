@@ -52,12 +52,7 @@ var _items: Dictionary[Slot, ItemData] = {}
 
 ## Returns the equipment component among an entity's children, or null.
 static func find_on(entity: Node) -> EquipmentComponent:
-	if entity == null:
-		return null
-	for child: Node in entity.get_children():
-		if child is EquipmentComponent:
-			return child as EquipmentComponent
-	return null
+	return NodeUtils.find_child_of_type(entity, EquipmentComponent) as EquipmentComponent
 
 
 ## Returns the item worn in a slot, or null.
@@ -76,7 +71,8 @@ func can_hold(slot: Slot, item: ItemData) -> bool:
 ## fit the slot.
 func equip(slot: Slot, item: ItemData) -> ItemData:
 	if not can_hold(slot, item):
-		push_warning("EquipmentComponent: %s can't go in %s." % [item.display_name, SLOT_NAMES[slot]])
+		push_warning("EquipmentComponent: %s can't go in %s."
+				% [item.display_name, SLOT_NAMES[slot]])
 		return item
 	var previous := get_item(slot)
 	if previous == item:
@@ -109,3 +105,21 @@ func find_slot_for(item: ItemData) -> int:
 		if fallback < 0:
 			fallback = slot
 	return fallback
+
+
+## Returns what's worn in the slot item would go in (see find_slot_for()):
+## the item equipping it would replace. Null if that slot is empty or the item
+## can't be worn.
+func get_replaced_by(item: ItemData) -> ItemData:
+	var slot := find_slot_for(item)
+	if slot < 0:
+		return null
+	return get_item(slot as Slot)
+
+
+## Returns the total bonus every worn item gives to a stat.
+func get_bonus(stat: Stats.Stat) -> int:
+	var total: int = 0
+	for item: ItemData in _items.values():
+		total += item.get_bonus(stat)
+	return total

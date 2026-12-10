@@ -19,6 +19,9 @@ signal closed
 ## Emitted every frame while it moves, and once when set up.
 signal open_amount_changed(amount: float)
 
+## Shortest open_duration used, in seconds, so 0 can't divide by zero.
+const MIN_DURATION: float = 0.001
+
 ## Seconds to open or close fully.
 @export var open_duration: float = 0.25
 @export var is_open_at_start: bool = false
@@ -37,8 +40,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var target: float = 1.0 if is_open else 0.0
-	open_amount = move_toward(open_amount, target, delta / maxf(open_duration, 0.001))
+	var target := get_target_amount()
+	open_amount = move_toward(open_amount, target, delta / maxf(open_duration, MIN_DURATION))
 	open_amount_changed.emit(open_amount)
 	if open_amount != target:
 		return
@@ -47,6 +50,16 @@ func _process(delta: float) -> void:
 		opened.emit()
 	else:
 		closed.emit()
+
+
+## Returns the open_amount it's moving toward: 1 while open, 0 while closed.
+func get_target_amount() -> float:
+	return 1.0 if is_open else 0.0
+
+
+## Returns true while it's opening or closing, false at rest.
+func is_moving() -> bool:
+	return open_amount != get_target_amount()
 
 
 ## Starts opening. Does nothing if already open or opening.

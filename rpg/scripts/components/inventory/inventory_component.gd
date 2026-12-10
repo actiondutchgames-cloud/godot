@@ -25,24 +25,19 @@ func _init() -> void:
 
 ## Returns the inventory component among an entity's children, or null.
 static func find_on(entity: Node) -> InventoryComponent:
-	if entity == null:
-		return null
-	for child: Node in entity.get_children():
-		if child is InventoryComponent:
-			return child as InventoryComponent
-	return null
+	return NodeUtils.find_child_of_type(entity, InventoryComponent) as InventoryComponent
 
 
 ## Returns the item in a slot, or null if it's empty (or out of range).
 func get_item(index: int) -> ItemData:
-	if index < 0 or index >= _slots.size():
+	if not _has_slot(index):
 		return null
 	return _slots[index]
 
 
 ## Puts an item (or null, to empty it) in a slot, replacing what was there.
 func set_item(index: int, item: ItemData) -> void:
-	if index < 0 or index >= _slots.size():
+	if not _has_slot(index):
 		push_error("InventoryComponent: no slot %d." % index)
 		return
 	if _slots[index] == item:
@@ -83,3 +78,7 @@ func get_first_empty() -> int:
 ## Returns true if at least one slot is empty.
 func has_space() -> bool:
 	return get_first_empty() >= 0
+
+
+func _has_slot(index: int) -> bool:
+	return index >= 0 and index < _slots.size()

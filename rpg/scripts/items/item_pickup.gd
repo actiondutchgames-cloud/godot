@@ -35,6 +35,10 @@ const FULL_PROMPT_SECONDS: float = 1.5
 @export var collectible: CollectibleComponent
 @export var icon_sprite: Sprite2D
 
+## Counts the times the bag was full, so only the latest "Bag is full" timer
+## puts the prompt back.
+var _full_prompt_count: int = 0
+
 
 func _ready() -> void:
 	if item == null:
@@ -46,12 +50,9 @@ func _ready() -> void:
 	icon_sprite.position = Vector2(0.0, ground_offset - _icon_half_height() - 1.0)
 	collectible.item = item
 	interactable.target = self
-	interactable.prompt = _get_prompt()
+	interactable.prompt = PICK_UP_PROMPT
 	var ground := position + Vector2(0.0, ground_offset)
-	interactable.area = Rect2(
-			ground - Vector2.ONE * pickup_half_size,
-			Vector2.ONE * pickup_half_size * 2.0,
-	)
+	interactable.area = Rect2(ground, Vector2.ZERO).grow(pickup_half_size)
 	interactable.interacted.connect(collectible.collect)
 	collectible.collected.connect(_on_collectible_collected)
 	collectible.collect_failed.connect(_on_collectible_collect_failed)
@@ -60,10 +61,6 @@ func _ready() -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2(0.0, ground_offset), 0.0, SHADOW_SIZE)
 	draw_circle(Vector2.ZERO, 1.0, SHADOW_COLOR)
-
-
-func _get_prompt() -> String:
-	return PICK_UP_PROMPT
 
 
 func _icon_half_height() -> float:
@@ -79,6 +76,14 @@ func _on_collectible_collected(_actor: GridCharacter) -> void:
 
 func _on_collectible_collect_failed(_actor: GridCharacter) -> void:
 	interactable.prompt = FULL_PROMPT
-	await get_tree().create_timer(FULL_PROMPT_SECONDS).timeout
-	if is_instance_valid(self):
-		interactable.prompt = _get_prompt()
+	_full_prompt_count += 1
+	# A connection (not await) so nothing runs if the pickup is freed first.
+	var timer := get_tree().create_timer(FULL_PROMPT_SECONDS)
+	timer.timeout.connect(_on_full_prompt_timeout.bind(_full_prompt_count))
+
+
+## Puts the pick-up prompt back, unless the bag was found full again since
+## (then that later timer does it).
+func _on_full_prompt_timeout(count: int) -> void:
+	if count == _full_prompt_count:
+		interactable.prompt = PICK_UP_PROMPT

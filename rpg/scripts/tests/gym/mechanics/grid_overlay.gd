@@ -23,10 +23,7 @@ var _player_cell: Node2D
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _lines == null or not event is InputEventKey:
-		return
-	var key := event as InputEventKey
-	if key.pressed and not key.echo and key.physical_keycode == KEY_G:
+	if _get_pressed_key(event) == KEY_G:
 		_lines.visible = not _lines.visible
 		_player_cell.visible = _lines.visible
 
@@ -60,10 +57,13 @@ func _on_lines_draw() -> void:
 	var tile := GymMap.TILE
 	var map_size := context.map.size
 	var pixel_size := Vector2(map_size * tile)
+	# One draw call for every line instead of one per line.
+	var points := PackedVector2Array()
 	for x: int in map_size.x + 1:
-		_lines.draw_line(Vector2(x * tile, 0.0), Vector2(x * tile, pixel_size.y), COLOR_LINE)
+		points.append_array([Vector2(x * tile, 0.0), Vector2(x * tile, pixel_size.y)])
 	for y: int in map_size.y + 1:
-		_lines.draw_line(Vector2(0.0, y * tile), Vector2(pixel_size.x, y * tile), COLOR_LINE)
+		points.append_array([Vector2(0.0, y * tile), Vector2(pixel_size.x, y * tile)])
+	_lines.draw_multiline(points, COLOR_LINE)
 
 
 func _on_player_cell_draw() -> void:

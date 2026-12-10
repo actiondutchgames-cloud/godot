@@ -22,7 +22,9 @@ func _draw() -> void:
 	var half_length: float = area.size.dot(along) * 0.5 - POST_WIDTH * 0.5
 	var post_height: float = height + 2.0
 	for post: Vector2 in [center - along * half_length, center + along * half_length]:
-		var post_rect := Rect2(post.x - POST_WIDTH * 0.5, post.y - post_height, POST_WIDTH, post_height)
+		var post_rect := Rect2(
+				post.x - POST_WIDTH * 0.5, post.y - post_height, POST_WIDTH, post_height
+		)
 		draw_rect(post_rect, COLOR_POST)
 
 

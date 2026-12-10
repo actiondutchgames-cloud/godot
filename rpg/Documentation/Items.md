@@ -91,7 +91,7 @@ ItemPickup (Node2D, item_pickup.gd)     # root: item, wiring, shadow
   Collectible (CollectibleComponent)    # puts the item in the actor's bag
 ```
 
-The root connects `Interactable.interacted` to `Collectible.collect(actor)`. The collectible finds the actor's `InventoryComponent` among its children (`InventoryComponent.find_on()`) and adds the item. On `collected` the pickup removes itself; on `collect_failed` (bag full) the prompt says "Bag is full" for a moment. The prompt is the action ("Pick up"); what shows it reads the pickup's `item` to show the full tooltip (see "Item tooltips").
+The root connects `Interactable.interacted` to `Collectible.collect(actor)`. The collectible finds the actor's `InventoryComponent` among its children (`InventoryComponent.find_on()`) and adds the item. On `collected` the pickup removes itself; on `collect_failed` (bag full) the prompt says "Bag is full" for a moment (trying again while it shows restarts the moment). The prompt is the action ("Pick up"); what shows it reads the pickup's `item` to show the full tooltip (see "Item tooltips").
 
 Like a character, a pickup's position is its sort point, 14 px (`ground_offset`) above where it lies, so it y-sorts with characters. In the Gym, cell (x, y) → position (x·32 + 16, y·32 + 2). The item is in reach when the character's feet are within the interactor's `reach` (20 px) of a 16×16 square around that ground point.
 

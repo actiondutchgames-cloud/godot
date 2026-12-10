@@ -6,7 +6,7 @@ How we write GDScript in Weros (Godot 4.7, GDScript only). Read this before writ
 
 **Also consulted:** [GDQuest's GDScript guidelines](https://gdquest.gitbook.io/gdquests-guidelines/godot-gdscript-guidelines). It builds on the official guide; we adopt some of its extra rules and reject others (see "Where the sources disagree" at the bottom).
 
-**Existing code:** scripts written before this doc may not follow every rule. Don't do style-only rewrites of files; bring a file in line when you are already changing it for another reason.
+**Existing code:** all scripts were reviewed against this doc on 2026-12-10, including the reuse and performance rules (§9, §10). Don't do style-only rewrites of files; bring a file in line when you are already changing it for another reason.
 
 ---
 
@@ -103,7 +103,7 @@ Top to bottom, in this order (official guide order):
 - Group `@export` variables with `@export_group("Combat")` once a class has more than about six of them.
 - Declare a member variable only if more than one function needs it; otherwise make it local.
 - Declare local variables close to where they're first used.
-- Keep each script about one thing. If a script grows past roughly 300–400 lines, consider whether it is doing two jobs.
+- Keep each script about one thing. If a script grows past roughly 300–400 lines, consider whether it is doing two jobs, and split it (for example data and rules in one class, building nodes in another, as `GymLayout` / `GymBlockBuilder` / `GymMap`).
 
 ## 4. Formatting
 
@@ -179,14 +179,33 @@ Top to bottom, in this order (official guide order):
 - **`# TODO:`** for unfinished work, so it is searchable. Placeholder numbers or text must have a `TODO` (see CLAUDE.md: never invent stats silently).
 - `#region` / `#endregion` (no space after `#`) are fine for folding long sections, but a script that needs many regions should probably be split.
 
-## 9. Performance habits (cheap ones only)
+## 9. Reuse: write it once (owner's rule, 2026-12-10)
 
-- Don't do work every frame that only needs doing when something changes; use signals or setters instead of polling in `_process`.
-- Turn off processing you don't need (`set_process(false)`).
-- Cache node lookups and resources; don't call `get_node()` or `load()` inside `_process`.
-- Static typing already makes GDScript faster; don't micro-optimize beyond that without measuring with the profiler.
+Make as much code reusable as possible. Before writing something, check whether it already exists; when the same code shows up twice, pull it out.
 
-## 10. Tests and throwaway code
+- **Same function in two classes → share it.** Pick the tool that fits:
+  - **A base class (inheritance)** when the classes are the same kind of thing with variants: `Gate extends Door`, `DoorView`/`GateView extend PassageView`, `ElevationView`/`InteractorComponent extend CharacterComponent`, every Gym mechanic `extends GymMechanic`. Put the shared code in the base, and let variants override a small hook (`_choose_swing()`, `_get_fixed_solids()`, `_draw_panel()`).
+  - **An interface** (a base class whose methods subclasses override, since GDScript has no `interface` keyword; or a documented duck-typed method) when unrelated classes must answer the same question. Callers use the base type.
+  - **A static helper class** for small functions that don't belong to any one object: `ShapeUtils` (rect corners, line boxes, distances), `NodeUtils` (find a child by type, free children, parent-to-global transforms), `MoveInput` (movement keys and stick), `UiStyle` (shared UI colours, labels). Helpers live in `scripts/utils/` (or next to their topic, like `scripts/ui/ui_style.gd`), extend `RefCounted`, have a `class_name`, and contain only `static func` and constants.
+  - **A method on the data or component that owns the data**, when every caller computes the same thing from it: `EquipmentComponent.get_replaced_by(item)`, `EquipmentComponent.get_bonus(stat)`, `CharacterOptions.randomize_appearance()`, `CharacterSpriteBaker.apply_to()`.
+- **Same code twice in one class → make it a function.** If a block of two or more lines (or one long expression) appears twice in a script, give it a name and call it (for example `GridCharacter._move_by()` and `_update_ground()`). Repeated values become constants.
+- **Prefer data over copy-pasted branches.** When several lines differ only by a name or a value, loop over a table (`CharacterSpriteBaker.PART_LAYERS`, `CharacterOptions.APPEARANCE_LISTS`) instead of writing each one out.
+- **Don't over-share.** Two pieces of code that look alike but mean different things (and will change for different reasons) can stay separate. Share when a fix to one would have to be made to the other too.
+- **Components still don't reach into each other** (Architecture.md → "Components"). Reuse through a base class or a helper, not by one component calling into another's internals.
+
+## 10. Performance and scalability (owner's rule, 2026-12-10)
+
+Write code that stays fast as the game grows: more characters, bigger levels, more items. The aim is to avoid costs that grow with the size of the world, not to micro-optimize.
+
+- **Work when something changes, not every frame.** Use signals or setters instead of polling in `_process`. Turn processing off when there's nothing to do (`set_process(false)`), for example a prompt that's hidden or a door at rest.
+- **Cache what's expensive and doesn't change often.** Work out a value when its inputs change and keep it (`Door` caches its panel and solids when it moves; `GymFence` its solids; `CharacterSheet` its animation names). Cache node lookups (`@onready`) and resources (`preload`); never call `get_node()` or `load()` in `_process`.
+- **Look up near, not everything.** A per-frame query should only look at what's nearby (cells around an area, a spatial lookup), not loop over every object in the level. `GymMap.get_solids()` only checks the cells around the area. When a loop over "all of X" runs every frame, mark it with a `# TODO:` saying how it would scale (see `InteractorComponent`).
+- **Pick the right container.** Use a `Dictionary` (or a set as `Dictionary[Key, bool]`) for "is X in here?" checks, not `Array.has()` on a long list. For tight loops over many values (pixels), a packed array lookup beats a `Dictionary` lookup.
+- **Don't rebuild what you can update.** Build UI rows and nodes once, then change their text or colour (`InventoryScreen` stat rows), instead of freeing and recreating them on every change.
+- **Batch drawing.** One `draw_multiline()` call instead of one `draw_line()` per line; build static shapes once rather than redrawing them.
+- **Measure before clever tricks.** Static typing already makes GDScript faster. Anything beyond the rules above (object pools, threads, moving code to C++) needs a profiler measurement first.
+
+## 11. Tests and throwaway code
 
 - Test scenes and their scripts go in `scenes/tests/` and `scripts/tests/`. They follow the same rules, but may be less documented.
 - Debug `print()` calls are removed before committing, unless they're in a test script. Use `print_debug()` or `push_warning()` for messages that should stay.

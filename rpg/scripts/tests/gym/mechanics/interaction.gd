@@ -25,19 +25,7 @@ var _text_prompt: ItemTooltip
 
 
 func _process(_delta: float) -> void:
-	if not is_instance_valid(_shown):
-		return
-	var area := _shown.get_global_area()
-	var anchor := Vector2(area.get_center().x, area.end.y - prompt_height)
-	var screen_point := get_viewport().get_canvas_transform() * anchor
-	var bounds := get_viewport().get_visible_rect()
-	if _item_prompt.visible:
-		_item_prompt.place_above(screen_point, bounds)
-	if _text_prompt.visible:
-		var prompt_size := _text_prompt.get_combined_minimum_size()
-		_text_prompt.position = (
-				screen_point - Vector2(prompt_size.x * 0.5, prompt_size.y)
-		).round()
+	_place_prompt()
 
 
 func _notification(what: int) -> void:
@@ -52,10 +40,7 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if context == null or not event is InputEventKey:
-		return
-	var key := event as InputEventKey
-	if key.pressed and not key.echo and key.physical_keycode == KEY_F:
+	if _get_pressed_key(event) == KEY_F:
 		_interactor.interact()
 
 
@@ -74,33 +59,46 @@ func setup(new_context: GymContext) -> void:
 	_layer.add_child(_text_prompt)
 	_interactor.focus_changed.connect(_on_interactor_focus_changed)
 	context.equipment.changed.connect(_on_equipment_changed)
+	set_process(false)
 
 
 func get_help() -> String:
 	return "F: interact (open and close doors and gates, pick up items)"
 
 
+## Keeps the shown prompt over its interactable as the camera moves.
+func _place_prompt() -> void:
+	if not is_instance_valid(_shown):
+		return
+	var area := _shown.get_global_area()
+	var anchor := Vector2(area.get_center().x, area.end.y - prompt_height)
+	var screen_point := get_viewport().get_canvas_transform() * anchor
+	var bounds := get_viewport().get_visible_rect()
+	if _item_prompt.visible:
+		_item_prompt.place_above(screen_point, bounds)
+	if _text_prompt.visible:
+		var prompt_size := _text_prompt.get_combined_minimum_size()
+		_text_prompt.position = (
+				screen_point - Vector2(prompt_size.x * 0.5, prompt_size.y)
+		).round()
+
+
 func _refresh() -> void:
 	_item_prompt.hide()
 	_text_prompt.hide()
+	# Only follow the camera while a prompt is shown.
+	set_process(is_instance_valid(_shown))
 	if not is_instance_valid(_shown):
 		return
 	var footer := "F  %s" % _shown.prompt
 	var pickup := _shown.target as ItemPickup
 	if pickup != null and pickup.item != null:
-		_item_prompt.show_items(pickup.item, _get_replaced(pickup.item), footer)
+		var replaced := context.equipment.get_replaced_by(pickup.item)
+		_item_prompt.show_items(pickup.item, replaced, footer)
 	else:
 		_text_prompt.show_text(footer)
 		_text_prompt.show()
-	_process(0.0)
-
-
-## Returns what the player wears in the slot item would go in, or null.
-func _get_replaced(item: ItemData) -> ItemData:
-	var slot := context.equipment.find_slot_for(item)
-	if slot < 0:
-		return null
-	return context.equipment.get_item(slot as EquipmentComponent.Slot)
+	_place_prompt()
 
 
 func _on_interactor_focus_changed(new_focus: InteractableComponent) -> void:

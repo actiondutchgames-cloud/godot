@@ -16,15 +16,11 @@ var _screen: InventoryScreen
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if context == null or not event is InputEventKey:
-		return
-	var key := event as InputEventKey
-	if not key.pressed or key.echo:
-		return
-	if key.physical_keycode == KEY_I:
+	var key := _get_pressed_key(event)
+	if key == KEY_I:
 		toggle()
 		get_viewport().set_input_as_handled()
-	elif key.physical_keycode == KEY_ESCAPE and _screen.visible:
+	elif key == KEY_ESCAPE and _screen.visible:
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -55,6 +51,8 @@ func toggle() -> void:
 		open()
 
 
+## Shows the screen with the player's bag, equipment and stats, and pauses the
+## Gym.
 func open() -> void:
 	_screen.set_character_name(character_name)
 	_screen.set_portrait(_get_portrait())
@@ -62,6 +60,7 @@ func open() -> void:
 	get_tree().paused = true
 
 
+## Hides the screen and unpauses the Gym.
 func close() -> void:
 	_screen.hide()
 	get_tree().paused = false

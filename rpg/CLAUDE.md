@@ -25,7 +25,7 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | Doc | Read when… |
 |---|---|
 | `Documentation/Architecture.md` | Creating files/folders, scenes, autoloads, Resource classes, components (behaviour on NPCs, enemies, items, doors), or wiring systems together |
-| `Documentation/CodeStyle.md` | Writing or reviewing any GDScript |
+| `Documentation/CodeStyle.md` | Writing or reviewing any GDScript (includes the reuse / no-duplication and performance rules) |
 | `Documentation/ArtStyle.md` | Making or editing any art: overall style, palette, colour rules |
 | `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, or the sprite generator in `tools/sprite_gen/` |
 | `Documentation/CharacterController.md` | Character movement (free movement, 8-direction sprites, walk/run, `GridCharacter`) |
@@ -53,10 +53,11 @@ res://
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
     characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, Stats)
-    components/      # Components shared across entities (interaction/: Interactable, Interactor, Openable;
+    components/      # Components shared across entities (CharacterComponent base; interaction/: Interactable, Interactor, Openable;
                      #   inventory/: Inventory, Equipment, Collectible; stats/: Stats)
     items/           # Item entities' scripts (ItemPickup)
-    ui/              # Screen scripts (InventoryScreen, ItemSlot, ItemTooltip, ItemTooltipGroup)
+    ui/              # Screen scripts (InventoryScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) + UiStyle
+    utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput)
     world/           # World entities' scripts (Door, Gate and their views)
     tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
   assets/
@@ -88,6 +89,14 @@ Defined in `.claude/skills/<name>/SKILL.md`:
 - `/create-quest` — new QuestData `.tres`
 
 When adding a new repeatable workflow, create a new skill folder rather than growing this file.
+
+## Code principles (always)
+
+Owner's rules for every change (details in `Documentation/CodeStyle.md` §9–10):
+- **Reuse.** If two classes need the same function, share it: a base class, an interface (a base whose methods are overridden), or a static helper in `scripts/utils/`. Check for an existing helper before writing a new one.
+- **No duplicated code within a class.** Code used more than once becomes a function; repeated values become constants.
+- **Performance and scalability.** Don't do per-frame work that only changes now and then; cache it. Per-frame lookups only look nearby, not at every object in the level. Build nodes once and update them.
+- Follow the coding standards in `Documentation/CodeStyle.md`.
 
 ## Godot-specific rules
 

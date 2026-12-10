@@ -30,13 +30,9 @@ func get_base(stat: Stats.Stat) -> int:
 
 ## Returns a stat with equipment bonuses included.
 func get_total(stat: Stats.Stat) -> int:
-	var total: int = base.get(stat, 0)
-	if equipment == null:
-		return total
-	for slot: EquipmentComponent.Slot in EquipmentComponent.SLOT_TYPES:
-		var item := equipment.get_item(slot)
-		if item != null:
-			total += item.get_bonus(stat)
+	var total := get_base(stat)
+	if equipment != null:
+		total += equipment.get_bonus(stat)
 	return total
 
 

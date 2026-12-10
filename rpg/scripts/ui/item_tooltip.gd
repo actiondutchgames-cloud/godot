@@ -13,14 +13,12 @@ const WIDTH: float = 240.0
 const COLOR_BACKGROUND := Color(0.094, 0.094, 0.16, 0.96)
 const COLOR_BORDER := Color("#5a5a80")
 const COLOR_OUTLINE := Color("#23233d")
-const COLOR_TITLE := Color("#fdf6e3")
-const COLOR_HEADER := Color("#8a8aa8")
-const COLOR_KIND := Color("#c3c9d6")
-const COLOR_GAIN := Color("#7fd47f")
-const COLOR_LOSS := Color("#e0605a")
-const COLOR_NEUTRAL := Color("#8a8aa8")
-const COLOR_FLAVOR := Color("#eac45c")
-const COLOR_HINT := Color("#8a8aa8")
+const COLOR_TITLE := UiStyle.COLOR_TEXT
+const COLOR_HEADER := UiStyle.COLOR_TEXT_DIM
+const COLOR_KIND := UiStyle.COLOR_TEXT_PALE
+const COLOR_NEUTRAL := UiStyle.COLOR_TEXT_DIM
+const COLOR_FLAVOR := UiStyle.COLOR_GOLD
+const COLOR_HINT := UiStyle.COLOR_TEXT_DIM
 const COLOR_RULE := Color("#3a3a5c")
 const FONT_SIZE_TITLE: int = 18
 const FONT_SIZE_BODY: int = 14
@@ -71,8 +69,7 @@ func show_item(
 	var has_stats := false
 	for stat: Stats.Stat in Stats.NAMES:
 		if item.stat_bonuses.has(stat):
-			var amount := item.get_bonus(stat)
-			_add_line(Stats.format_bonus(stat, amount), _color_for(amount), FONT_SIZE_BODY)
+			_add_bonus_line(stat, item.get_bonus(stat))
 			has_stats = true
 	if not item.description.is_empty():
 		if has_stats:
@@ -101,24 +98,23 @@ func _add_comparison(item: ItemData, compare_to: ItemData) -> void:
 		var change := item.get_bonus(stat) - compare_to.get_bonus(stat)
 		if change == 0:
 			continue
-		_add_line(Stats.format_bonus(stat, change), _color_for(change), FONT_SIZE_BODY)
+		_add_bonus_line(stat, change)
 		has_change = true
 	if not has_change:
 		_add_line(NO_CHANGE_TEXT, COLOR_NEUTRAL, FONT_SIZE_BODY)
 
 
 func _clear() -> void:
-	for child: Node in _lines.get_children():
-		_lines.remove_child(child)
-		child.queue_free()
+	NodeUtils.free_children(_lines)
+
+
+## Adds a line like "+1 Physical", green for a gain and red for a loss.
+func _add_bonus_line(stat: Stats.Stat, amount: int) -> void:
+	_add_line(Stats.format_bonus(stat, amount), UiStyle.color_for_change(amount), FONT_SIZE_BODY)
 
 
 func _add_line(text: String, color: Color, font_size: int, is_wrapped: bool = true) -> void:
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = MOUSE_FILTER_IGNORE
-	label.add_theme_color_override(&"font_color", color)
-	label.add_theme_font_size_override(&"font_size", font_size)
+	var label := UiStyle.make_label(text, color, font_size)
 	if is_wrapped:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = WIDTH
@@ -137,10 +133,3 @@ func _add_rule() -> void:
 	spacer.add_child(rule)
 	_lines.add_child(spacer)
 
-
-func _color_for(amount: int) -> Color:
-	if amount > 0:
-		return COLOR_GAIN
-	if amount < 0:
-		return COLOR_LOSS
-	return COLOR_NEUTRAL

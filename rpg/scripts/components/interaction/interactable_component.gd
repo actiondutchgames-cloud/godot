@@ -43,12 +43,7 @@ func _enter_tree() -> void:
 
 ## Returns area in global coordinates.
 func get_global_area() -> Rect2:
-	if target == null or target.get_parent() == null:
-		return area
-	var parent := target.get_parent() as CanvasItem
-	if parent == null:
-		return area
-	return parent.get_global_transform() * area
+	return NodeUtils.get_parent_transform(target) * area
 
 
 ## Uses this interactable. Does nothing while it isn't enabled.

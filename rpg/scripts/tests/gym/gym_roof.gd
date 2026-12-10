@@ -15,6 +15,7 @@ const COLOR_RIDGE := Color("#4f1f18")
 const COLOR_EAVE := Color("#55241b")
 const SHINGLE_SPACING: float = 6.0
 const EAVE_HEIGHT: float = 3.0
+const RIDGE_WIDTH: float = 2.0
 
 ## The building's ground footprint, in this node's space.
 var footprint: Rect2 = Rect2()
@@ -30,23 +31,15 @@ func _draw() -> void:
 	var base := footprint.grow(overhang)
 	base.position.y -= lift
 	var ridge_y: float = base.get_center().y - rise
-	var back := PackedVector2Array([
-		base.position,
-		Vector2(base.end.x, base.position.y),
-		Vector2(base.end.x, ridge_y),
-		Vector2(base.position.x, ridge_y),
-	])
-	draw_colored_polygon(back, COLOR_BACK)
-	var front := PackedVector2Array([
-		Vector2(base.position.x, ridge_y),
-		Vector2(base.end.x, ridge_y),
-		base.end,
-		Vector2(base.position.x, base.end.y),
-	])
-	draw_colored_polygon(front, COLOR_FRONT)
+	var back := Rect2(base.position, Vector2(base.size.x, ridge_y - base.position.y))
+	draw_colored_polygon(ShapeUtils.rect_points(back), COLOR_BACK)
+	var front := Rect2(base.position.x, ridge_y, base.size.x, base.end.y - ridge_y)
+	draw_colored_polygon(ShapeUtils.rect_points(front), COLOR_FRONT)
 	var y: float = ridge_y + SHINGLE_SPACING
 	while y < base.end.y - EAVE_HEIGHT:
 		draw_line(Vector2(base.position.x, y), Vector2(base.end.x, y), COLOR_SHINGLE)
 		y += SHINGLE_SPACING
-	draw_rect(Rect2(base.position.x, base.end.y - EAVE_HEIGHT, base.size.x, EAVE_HEIGHT), COLOR_EAVE)
-	draw_line(Vector2(base.position.x, ridge_y), Vector2(base.end.x, ridge_y), COLOR_RIDGE, 2.0)
+	var eave := Rect2(base.position.x, base.end.y - EAVE_HEIGHT, base.size.x, EAVE_HEIGHT)
+	draw_rect(eave, COLOR_EAVE)
+	var ridge_start := Vector2(base.position.x, ridge_y)
+	draw_line(ridge_start, Vector2(base.end.x, ridge_y), COLOR_RIDGE, RIDGE_WIDTH)

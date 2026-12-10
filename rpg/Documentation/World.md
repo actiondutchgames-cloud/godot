@@ -36,7 +36,7 @@ The tile-based world: the grid everything stands on, how cells map to positions,
 
 Built in the Gym (`GymMap`). Every cell has a **height** in whole levels: 0 is the floor. Movement still happens on the flat grid; height only changes which moves are allowed and how things are drawn.
 
-### Rules (`GymMap.can_enter`)
+### Rules (`GymMap.can_enter`, worked out by `GymLayout.can_enter`)
 
 | Move | Allowed? |
 |---|---|
@@ -77,7 +77,7 @@ Built in the Gym (`GymMap`, layout symbols in Gym.md). Placeholder art throughou
 - A **door** sits in a wall cell at floor height. It sorts at the cell's front edge, like a wall face, and so does the **lintel** (the wall above the opening, `door_height` = 26 px up), so a character walking through draws under the lintel. Closed: its cell is blocked. It swings **outward** (away from the indoor floor) on a hinge at its left (or top) jamb, to 80°, on the outer edge of its cell. Like a gate's, its panel is solid at rest and passes through characters while it swings.
 - A **fence** is low (16 px) and sorts at the middle of its cell. It doesn't block its whole cell: its post and rails are thin **solids** on the line through the middle (`GymMap.get_solids`, `GridCharacter.get_solids`), so the player stops at the fence itself and can walk up to it from either side.
 - A **gate** sits in a fence and sorts the same way, except that while its panel is swung toward the camera it sorts by the panel's front end. Its panel swings on its left (or top) post, away from whoever opens it, to 80° (not a full right angle), and swings back the same way when closed. Its posts are always solid; its panel (a row of small boxes along it) is solid only at rest, fully open or fully shut, and has no collision while it swings. If it comes to rest on a character, they're moved out to one side of it (`Door.get_rest_push`, applied with `GridCharacter.nudge`): the side their feet are on, or the other side if that's blocked.
-- Doors and gates are entities (`scenes/world/door.tscn`, `gate.tscn`) made of components: see Architecture.md → "Components". `can_enter` refuses closed door cells before any height rule.
+- Doors and gates are entities (`scenes/world/door.tscn`, `gate.tscn`) made of components: see Architecture.md → "Components". `can_enter` refuses closed door cells before any height rule. Anyone still standing in a door's cell when it shuts is moved out of the cell to the side of the panel their feet are on, normally back inside (`Door.get_area_push`, applied by `GymMap` with `GridCharacter.nudge`), so nobody is left inside a blocked cell.
 - **Going in:** an open door's opening is drawn dark and sorts in front of a character in the doorway, and the roof is still shown there, so the player disappears into the doorway. Once on the indoor floor the roof and the tops of the building's south wall (between the player and the camera) fade out; the south wall's outer face stays, and the south corners show an edge on their inner side so the side walls keep their edge. The see-through circle never shows while the player is in a building or its doorway.
 
 Open: how real levels mark buildings and interiors (tiles, an area node, separate interior scenes), locks and keys, and whether doors that lead to another map (scene change) are an Openable variant.

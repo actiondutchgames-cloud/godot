@@ -50,14 +50,16 @@ res://
   scripts/
     resources/       Resource class definitions
     characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView)
-    components/      components shared by many entities, one subfolder per kind
+    components/      components shared by many entities, one subfolder per kind;
+                     character_component.gd (CharacterComponent) is the base for components that act on a GridCharacter
       interaction/   InteractableComponent, InteractorComponent, OpenableComponent
       inventory/     InventoryComponent, EquipmentComponent, CollectibleComponent
       stats/         StatsComponent
     items/           item entities' scripts (ItemPickup)
-    ui/              screen scripts (InventoryScreen, ItemSlot, ItemTooltip, ItemTooltipGroup)
+    ui/              screen scripts (InventoryScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) and UiStyle (shared UI colours and labels)
+    utils/           static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput); see "Shared code"
     world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView)
-    tests/           scripts for test scenes; gym/ = the Gym and gym/mechanics/ = one script per mechanic
+    tests/           scripts for test scenes; gym/ = the Gym (GymLayout, GymBlockBuilder, GymMap…) and gym/mechanics/ = one script per mechanic
   assets/
     sprites/
       characters/    character sprites; base_character.png is the template
@@ -147,12 +149,13 @@ These are the intended shapes, not built yet. Names and fields are **TBD** until
 
 | Component | Script | What it does |
 |---|---|---|
+| `CharacterComponent` | `scripts/components/character_component.gd` | Base class, not used on its own: a component that acts on a `GridCharacter` (`character` export). Warns and stops processing when no character is set. `ElevationView` and `InteractorComponent` extend it; movement and AI components should too |
 | `ElevationView` | `scripts/characters/elevation_view.gd` | Draws a `GridCharacter` at its height (raise, size, hop) |
 | `InteractableComponent` | `scripts/components/interaction/interactable_component.gd` | Makes its entity usable: has a `prompt`, a ground `area`, a `level`, `is_enabled`, and emits `interacted(actor)`. Joins the `interactables` group. Doesn't know what using it does |
 | `InteractorComponent` | `scripts/components/interaction/interactor_component.gd` | On a character: each frame picks the closest enabled interactable within `reach` (20 px) of its feet, on the same level, as `focus` (`focus_changed`). `interact()` uses it. Input stays outside: the Gym's F key calls it |
 | `OpenableComponent` | `scripts/components/interaction/openable_component.gd` | Open/closed state; animates `open_amount` 0→1 over `open_duration`. Signals: `opening_started`, `opened`, `closing_started`, `closed`, `open_amount_changed`. Draws and blocks nothing itself. Base for later variants (slide, fade, scene change) |
 | `InventoryComponent` | `scripts/components/inventory/inventory_component.gd` | On a character: a bag of `slot_count` (20) slots, each one `ItemData` or empty. `add`, `remove`, `swap`, `get_item`/`set_item`; signal `changed(index)`. No stacking yet |
-| `EquipmentComponent` | `scripts/components/inventory/equipment_component.gd` | On a character: what's worn, one item per `Slot` (main hand, off hand, head, chest, legs, feet, hands, 2 accessories). `equip` checks the item's `equip_type`; signal `changed(slot)`. Doesn't change stats or the sprite yet |
+| `EquipmentComponent` | `scripts/components/inventory/equipment_component.gd` | On a character: what's worn, one item per `Slot` (main hand, off hand, head, chest, legs, feet, hands, 2 accessories). `equip` checks the item's `equip_type`; signal `changed(slot)`. `get_replaced_by(item)` (what equipping would swap out) and `get_bonus(stat)` (worn items' total) are shared by the stats, the tooltips and the inventory screen. Doesn't change the sprite yet |
 | `StatsComponent` | `scripts/components/stats/stats_component.gd` | On a character: `base` stats plus the bonuses of what its `equipment` wears (`get_total(stat)`); signal `changed`. Stat list: `Stats.Stat` (`scripts/characters/stats.gd`) |
 | `CollectibleComponent` | `scripts/components/inventory/collectible_component.gd` | On an item pickup: `collect(actor)` puts its `item` in the actor's `InventoryComponent`; signals `collected` / `collect_failed` (bag full) |
 
@@ -179,7 +182,20 @@ Door (Node2D, door.gd)          # root: wires the components together, nothing e
 
 The root connects `Interactable.interacted` to `Openable.toggle()`, `Openable.open_amount_changed` to the view, and switches the prompt between `open_prompt` and `close_prompt`. It also owns the panel's swing: the panel turns on a hinge (`hinge_inset` in from the side of the opening) up to `open_angle_degrees` (80°). A door swings outward (`outward_swing`, given by the world in `place()`), on the outer edge of its cell. The panel is solid while at rest, fully open or fully shut (`get_solids()`, a row of small boxes along it), and has no collision while it swings. When it comes to rest (`Openable.opened` / `closed`) on someone, `get_rest_push(actor)` says how far to move them out to one side, at right angles to the panel; the world tries the side their feet are on first, then the other. The world applies all of this (`GridCharacter.get_solids`, `GridCharacter.nudge`); `GymMap` also blocks a door's cell from `closing_started` until `opened`. The panel is drawn on its own child of the view, which sorts by the panel's front end (Door and view are y-sorted, so it sorts among the world).
 
-`Gate` (`scripts/world/gate.gd`) extends `Door`: it swings away from whoever opens it (`_choose_swing()`), its panel stands on the fence line through the middle of the cell, and its two posts are always solid.
+`Gate` (`scripts/world/gate.gd`) extends `Door`: it swings away from whoever opens it (`_choose_swing()`), its panel stands on the fence line through the middle of the cell, and its two posts are always solid (`_get_fixed_solids()`). The Door works out its panel and solids once each time the panel moves and keeps them, since characters ask for them every frame.
+
+## Shared code (reuse)
+
+**Decided (2026-12-10, owner):** make as much code reusable as possible, with no duplicated code between classes or within one. The rules are in CodeStyle.md → "Reuse" and "Performance and scalability". Where shared code lives:
+
+| Kind | Where | Examples |
+|---|---|---|
+| Base classes (variants of one kind of thing) | Next to the variants | `CharacterComponent`, `PassageView`, `Door` (base of `Gate`), `GymMechanic`, `OpenableComponent` (base for later slide/fade variants) |
+| Static helper classes (small functions used by unrelated scripts) | `scripts/utils/` | `ShapeUtils` (rect corners, line boxes, point-to-rect distance), `NodeUtils` (find a child component by type, free children, parent-to-global transform), `MoveInput` (movement keys and stick, Shift to run) |
+| Topic helpers | With their topic | `UiStyle` (`scripts/ui/`): UI colours, labels, gain/loss colours. `CharacterSheet` (`scripts/characters/`): sheet layout and animation names |
+| Methods on the owner of the data | The resource or component | `EquipmentComponent.get_replaced_by()` / `get_bonus()`, `CharacterOptions.randomize_appearance()`, `CharacterSpriteBaker.apply_to()` |
+
+Helpers are `class_name` scripts that extend `RefCounted` and hold only `static func` and constants. A new helper goes in `scripts/utils/` unless it clearly belongs to one topic folder.
 
 ### Open questions
 
@@ -265,4 +281,5 @@ For the **player only** (NPCs use hand-made sprites unless decided otherwise).
 | 2026-12-10 | Inventory and items, first version: `ItemData` resources; `InventoryComponent` (20 slots, placeholder count), `EquipmentComponent` (9 slots), `CollectibleComponent`; one `ItemPickup` scene for items on the ground; inventory screen on I (equipment around the character, bag, placeholder name and stats). Details in Items.md | Owner asked for an inventory and item system; the open choices are listed in Items.md |
 | 2026-12-10 | Items carry stat bonuses as data (`stat_bonuses`); a `StatsComponent` adds worn items' bonuses to the base stats. Stats are Physical and Mental (placeholders). Items that can't be worn have a category: Consumable, Quest Item, Junk or Material. (The one-line item text from this step was replaced the same day by item tooltips, next line) | Owner's request |
 | 2026-12-10 | Item tooltips: a multi-line card (name, kind, stats, flavor text) drawn at screen size, with the worn item's card beside it and the stat changes when it would replace it. Same card over items on the ground and in the inventory. Character sheet laid out with weapons under the character and stats in titled sections. Layout inspired by references the owner shared; the look stays the game's own | Owner's request |
+| 2026-12-10 | Reuse and performance rules: shared code goes in base classes, interfaces or static helpers (`scripts/utils/`), repeated code within a class becomes a function, and code should scale (cache, look up nearby only, don't rebuild what can be updated). All code so far reviewed and refactored to match; `GymMap` split into `GymLayout` (rules), `GymBlockBuilder` (walls) and `GymMap` (nodes) | Owner's request. Rules: CodeStyle.md §9–10 |
 | 2026-12-10 | Component-based architecture: behaviour is split into child-node components (movement, enemy AI, collectible, lock/open…) that can be swapped per entity. Node composition, not strict ECS | Owner's choice: isolate behaviours and systems, reuse them across NPCs, enemies, items and doors |

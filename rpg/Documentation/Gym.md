@@ -11,7 +11,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Part | Script | What it does |
 |---|---|---|
 | Gym (root) | `gym.gd` | Reads movement input, follows the player with the camera, shows the status line and help panel, and sets up every mechanic |
-| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, with height levels: raised blocks, stacked walls, ramps and one-way ledges (World.md → "Height levels"), plus buildings, fences, doors and gates (World.md → "Buildings, doors and fences"). Everything is y-sorted by the feet. Roofs (`gym_roof.gd`) and fence cells (`gym_fence.gd`) are small drawing nodes it creates. |
+| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, with height levels: raised blocks, stacked walls, ramps and one-way ledges (World.md → "Height levels"), plus buildings, fences, doors and gates (World.md → "Buildings, doors and fences"). Everything is y-sorted by the feet. Split in three: `gym_layout.gd` (`GymLayout`) reads the layout and holds the rules (heights, ramps, ledges, buildings, `can_enter`), with no nodes; `gym_block_builder.gd` (`GymBlockBuilder`) builds the wall tops, faces, ramps and lintels; `GymMap` builds the rest (floors, fences, doors, gates, roofs) and is what the player and mechanics talk to. Roofs (`gym_roof.gd`) and fence cells (`gym_fence.gd`, which also gives its own solids) are small drawing nodes it creates. |
 | Doors and gates | `scenes/world/door.tscn`, `gate.tscn` | Placed by the map on `D` and `G` cells (Map → Door Scene / Gate Scene). Built from components (Architecture.md → "Components") |
 | Player | `scripts/characters/grid_character.gd` | Free movement (CharacterController.md) |
 | Player/Elevation | `scripts/characters/elevation_view.gd` (`ElevationView`) | Component: draws the player at its height (raise, size, hop) |
@@ -30,7 +30,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | G | Toggle the grid overlay (cell lines and the player's cell) | `GridOverlay` |
 | — | Camera lifts with the player's height (no key) | `LevelCamera` |
 | X | Toggle the see-through circle: walls in front of the player, and higher than where they stand, fade in a small soft circle around them. Off while the player is in a building or its doorway | `SeeThroughCircle` |
-| F | Interact with what's in reach: open or close a door or gate, or pick up an item. Over an item, its full tooltip shows (compared with what you wear). A prompt ("F  Open") floats over it while it's in reach. Gates swing away from you; doors swing outward. Panels pass through you while swinging, and if one stops on you, you're moved a bit to one side | `Interaction` |
+| F | Interact with what's in reach: open or close a door or gate, or pick up an item. Over an item, its full tooltip shows (compared with what you wear). A prompt ("F  Open") floats over it while it's in reach. Gates swing away from you; doors swing outward. Panels pass through you while swinging, and if one stops on you, you're moved a bit to one side; a door that shuts while you're in the doorway moves you out of it | `Interaction` |
 | I | Open or close the inventory (Esc also closes). The Gym pauses while it's open. Drag items between slots; right-click or double-click equips a bag item or takes off a worn one. Hover over an item to see its tooltip, side by side with what you wear in that slot | `Inventory` |
 | — | Walking into a building hides its roof and its south wall's top, and darkens everything outside it; walking out brings them back (no key). In the doorway the player disappears into the dark opening | `InteriorView` |
 
@@ -107,25 +107,24 @@ A gate panel swung toward the camera sorts by its front end, so a character besi
 
 The see-through circle is a shader on the wall shapes (`GymMap.set_wall_materials()`, one material per block height). It only fades walls that sort in front of the player and are higher than the ground they stand on, so the floor or platform under the player never fades. The grid overlay's player cell is an outline drawn over everything.
 
-New symbols (for example enemy spawns or hazards) should be added to `GymMap` together with the mechanic that uses them, and listed here.
+New symbols (for example enemy spawns or hazards) should be added to `GymLayout` (and built in `GymMap` if they need a node) together with the mechanic that uses them, and listed here.
 
 ## Adding a mechanic
 
 1. Write a script in `scripts/tests/gym/mechanics/` that `extends GymMechanic` (no `class_name` needed).
 2. Override `setup(new_context)`, call `super(new_context)` first, then connect signals and create any nodes it needs. `context` gives you the player, the map and the player's look (`GymContext`). If a mechanic needs something more, add a field to `GymContext`.
 3. Override `get_help()` to return its controls, e.g. `"F: fire AoE"`.
-4. Handle its own keys in `_unhandled_input`, guarded with `if context == null: return`.
+4. Handle its own keys in `_unhandled_input` with `_get_pressed_key(event)`, which returns the key of a fresh press (`KEY_NONE` for anything else, and before `setup()`), e.g. `if _get_pressed_key(event) == KEY_G:`.
 5. Add a `Node` under **Mechanics** in `gym.tscn` with the script attached.
 6. Add it to the Controls table above.
 
 To switch a mechanic off, set its node's **Process Mode** to **Disabled**, or remove the node. A disabled mechanic is skipped completely: it isn't set up and its controls aren't listed in the help panel.
 
-Keys are read with `Input.is_physical_key_pressed` / key events because `project.godot` has no input actions yet (CharacterController.md → open questions).
+Keys are read with `Input.is_physical_key_pressed` / key events because `project.godot` has no input actions yet (CharacterController.md → open questions). Movement keys and the stick are read by `MoveInput` (`scripts/utils/move_input.gd`), shared with the old movement test.
 
 ## Open questions (TBD)
 
 - Make the Gym the project's main scene (needs a `project.godot` change; currently the character creator test).
-- Whether mechanics that prove out move from `scripts/tests/gym/` into real game folders, and when. Height levels are a candidate: the rules and drawing in `GymMap` would move into the real level format once it's chosen.
-- `gym_map.gd` is now about 800 lines (layout, movement rules, buildings, passages and drawing), well past the 300–400 line guideline. Next step should be splitting it, for example the drawing into its own node and buildings/passages into a helper.
+- Whether mechanics that prove out move from `scripts/tests/gym/` into real game folders, and when. Height levels are a candidate: the rules (`GymLayout`) and drawing (`GymBlockBuilder`) would move into the real level format once it's chosen.
 - Whether interiors stay in the same map (as now) or become their own scenes behind a door (scene change), for bigger buildings.
 - Whether going in should darken or use real lights (see above), and whether NPCs outside should still be visible.

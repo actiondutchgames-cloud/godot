@@ -6,10 +6,9 @@ extends Node2D
 ## each one adds its own controls and a line in the help panel. See
 ## Documentation/Gym.md for how to add a mechanic.
 ##
-## Input is read directly so project.godot needs no input actions yet.
+## Input is read directly (MoveInput) so project.godot needs no input actions
+## yet.
 
-## Left-stick values smaller than this are ignored.
-const STICK_DEADZONE: float = 0.2
 const CORE_HELP: String = (
 		"Arrows / WASD / left stick: move   Shift: run\n"
 		+ "Ramps lead up onto walls; walk off a gold-edged ledge to drop down"
@@ -21,10 +20,6 @@ const CORE_HELP: String = (
 @onready var _map: GymMap = %Map
 @onready var _player: GridCharacter = %Player
 @onready var _player_elevation: ElevationView = %Elevation
-@onready var _player_interactor: InteractorComponent = %Interactor
-@onready var _player_inventory: InventoryComponent = %Inventory
-@onready var _player_equipment: EquipmentComponent = %Equipment
-@onready var _player_stats: StatsComponent = %Stats
 @onready var _camera: Camera2D = %Camera
 @onready var _mechanics: Node = %Mechanics
 @onready var _status: Label = %Status
@@ -43,18 +38,30 @@ func _ready() -> void:
 	_player.get_solids = _map.get_solids
 	_player_elevation.level_height = _map.level_height
 	_player.place_at(_map.player_start)
-	var context := GymContext.new(
-			_player,
-			_map,
-			_camera,
-			_player_interactor,
-			_player_inventory,
-			_player_equipment,
-			_player_stats,
-			options,
-			default_appearance,
-	)
+	var context := GymContext.new(_player, _map, _camera, options, default_appearance)
 	context.rebake_player()
+	_help.text = "\n".join(_set_up_mechanics(context))
+	_camera.position = _player.position
+
+
+func _process(_delta: float) -> void:
+	_player.move_direction = MoveInput.read_direction()
+	_player.is_running = MoveInput.is_run_held()
+	_camera.position = _player.position
+	_status.text = "FPS %d   position %s   cell %s   level %d (%.2f)   facing %s   %s" % [
+		Engine.get_frames_per_second(),
+		_player.position.round(),
+		_player.cell,
+		_player.level,
+		_player.elevation,
+		_player.facing,
+		_player.sprite.animation,
+	]
+
+
+## Sets up every mechanic that's switched on and returns the help lines: the
+## core controls, then one line per mechanic.
+func _set_up_mechanics(context: GymContext) -> Array[String]:
 	var help_lines: Array[String] = [CORE_HELP]
 	for child: Node in _mechanics.get_children():
 		if not child is GymMechanic:
@@ -68,43 +75,4 @@ func _ready() -> void:
 		var help := mechanic.get_help()
 		if not help.is_empty():
 			help_lines.append(help)
-	_help.text = "\n".join(help_lines)
-	_camera.position = _player.position
-
-
-func _process(_delta: float) -> void:
-	_player.move_direction = _read_direction()
-	_player.is_running = Input.is_physical_key_pressed(KEY_SHIFT)
-	_camera.position = _player.position
-	_status.text = "FPS %d   position %s   cell %s   level %d (%.2f)   facing %s   %s" % [
-		Engine.get_frames_per_second(),
-		_player.position.round(),
-		_player.cell,
-		_player.level,
-		_player.elevation,
-		_player.facing,
-		_player.sprite.animation,
-	]
-
-
-## Returns the move direction: 8 directions from the keyboard, or any angle and
-## speed from the left stick.
-func _read_direction() -> Vector2:
-	var direction := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
-		direction.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
-		direction.x += 1.0
-	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
-		direction.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
-		direction.y += 1.0
-	if direction != Vector2.ZERO:
-		return direction.normalized()
-	var stick := Vector2(
-			Input.get_joy_axis(0, JOY_AXIS_LEFT_X),
-			Input.get_joy_axis(0, JOY_AXIS_LEFT_Y),
-	)
-	if stick.length() < STICK_DEADZONE:
-		return Vector2.ZERO
-	return stick.limit_length(1.0)
+	return help_lines

@@ -53,6 +53,9 @@ var _is_enabled: bool = true
 var _shader: Shader
 ## Block height -> its material. Made as the map asks for them.
 var _materials: Dictionary[int, ShaderMaterial] = {}
+## What the materials were last given: [focus_position, focus_sort_y,
+## focus_elevation, is_enabled]. Unchanged values aren't sent again.
+var _last_parameters: Array = []
 
 
 func _process(_delta: float) -> void:
@@ -62,18 +65,25 @@ func _process(_delta: float) -> void:
 	# Never inside a building or its doorway: there the walls and roof are
 	# meant to hide the player (going in), or are hidden (inside).
 	var is_shown: bool = _is_enabled and not context.map.is_part_of_building(player.cell)
+	var parameters: Array = [
+		player.sprite.global_position,
+		player.global_position.y,
+		player.elevation,
+		is_shown,
+	]
+	# Standing still (most frames) needs no update.
+	if parameters == _last_parameters:
+		return
+	_last_parameters = parameters
 	for material: ShaderMaterial in _materials.values():
-		material.set_shader_parameter(&"focus_position", player.sprite.global_position)
-		material.set_shader_parameter(&"focus_sort_y", player.global_position.y)
-		material.set_shader_parameter(&"focus_elevation", player.elevation)
-		material.set_shader_parameter(&"is_enabled", is_shown)
+		material.set_shader_parameter(&"focus_position", parameters[0])
+		material.set_shader_parameter(&"focus_sort_y", parameters[1])
+		material.set_shader_parameter(&"focus_elevation", parameters[2])
+		material.set_shader_parameter(&"is_enabled", parameters[3])
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if context == null or not event is InputEventKey:
-		return
-	var key := event as InputEventKey
-	if key.pressed and not key.echo and key.physical_keycode == KEY_X:
+	if _get_pressed_key(event) == KEY_X:
 		_is_enabled = not _is_enabled
 
 
@@ -98,4 +108,6 @@ func _get_material(level: int) -> Material:
 		material.set_shader_parameter(&"softness", softness)
 		material.set_shader_parameter(&"see_through_alpha", see_through_alpha)
 		_materials[level] = material
+		# A new material starts without the player's position: send it next frame.
+		_last_parameters.clear()
 	return _materials[level]

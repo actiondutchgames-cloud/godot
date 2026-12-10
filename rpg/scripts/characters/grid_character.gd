@@ -3,8 +3,9 @@ extends Node2D
 ## A character that moves freely, in any direction, over a square grid.
 ##
 ## Something else (player input, AI, a cutscene) sets move_direction and
-## running each frame; this node moves the character, keeps it out of blocked
-## cells and picks the animation. The sprite faces the nearest of 8 directions.
+## is_running each frame; this node moves the character, keeps it out of
+## blocked cells and picks the animation. The sprite faces the nearest of 8
+## directions.
 ##
 ## Movement isn't tied to tiles, but the grid is still there: `cell` is the
 ## cell under the character's feet, for spawning, pathfinding and area effects.
@@ -74,6 +75,7 @@ var cell: Vector2i = Vector2i.ZERO
 var elevation: float = 0.0
 ## elevation rounded to a whole level.
 var level: int = 0
+## The direction the sprite faces, one of CharacterSheet.DIRECTIONS.
 var facing: StringName = &"s"
 ## Speed and direction actually moved last frame, after blocking.
 var velocity: Vector2 = Vector2.ZERO
@@ -94,15 +96,8 @@ func _process(delta: float) -> void:
 		return
 	facing = CharacterSheet.nearest_direction(input)
 	var start: Vector2 = position
-	var motion: Vector2 = input * (run_speed if is_running else walk_speed) * delta
-	# Move in pieces no longer than half a tile, so a slow frame can't skip a wall.
-	var pieces: int = maxi(1, ceili(motion.length() / (tile_size * 0.5)))
-	for i: int in pieces:
-		_move_axis(0, motion.x / pieces)
-		_move_axis(1, motion.y / pieces)
+	_move_by(input * (run_speed if is_running else walk_speed) * delta)
 	velocity = (position - start) / delta
-	_update_cell()
-	_update_elevation()
 	if not is_moving():
 		# Pushing straight into a wall: stand still, facing it.
 		_play(CharacterSheet.IDLE, 1.0)
@@ -115,8 +110,7 @@ func _process(delta: float) -> void:
 func place_at(new_cell: Vector2i) -> void:
 	position = cell_to_position(new_cell) - Vector2(0.0, feet_offset)
 	velocity = Vector2.ZERO
-	_update_cell()
-	_update_elevation()
+	_update_ground()
 	_play(CharacterSheet.IDLE, 1.0)
 
 
@@ -125,12 +119,7 @@ func place_at(new_cell: Vector2i) -> void:
 func nudge(offset: Vector2) -> void:
 	if offset == Vector2.ZERO:
 		return
-	var pieces: int = maxi(1, ceili(offset.length() / (tile_size * 0.5)))
-	for i: int in pieces:
-		_move_axis(0, offset.x / pieces)
-		_move_axis(1, offset.y / pieces)
-	_update_cell()
-	_update_elevation()
+	_move_by(offset)
 
 
 ## Returns true if the character moved last frame (after blocking).
@@ -143,6 +132,16 @@ func get_feet_position() -> Vector2:
 	return position + Vector2(0.0, feet_offset)
 
 
+## Returns where the feet are, in global coordinates.
+func get_global_feet_position() -> Vector2:
+	return NodeUtils.get_parent_transform(self) * get_feet_position()
+
+
+## Returns the collision box around the feet, in the parent's space.
+func get_footprint() -> Rect2:
+	return _get_footprint(get_feet_position())
+
+
 ## Centre of a cell in this node's parent space.
 func cell_to_position(target: Vector2i) -> Vector2:
 	return Vector2(target * tile_size) + Vector2.ONE * tile_size * 0.5
@@ -153,6 +152,17 @@ func position_to_cell(point: Vector2) -> Vector2i:
 	return Vector2i((point / tile_size).floor())
 
 
+## Moves by offset, stopping at blocked cells and solids, then updates the cell
+## and elevation. The move is made in pieces no longer than half a tile, so a
+## slow frame or a long push can't skip a wall.
+func _move_by(offset: Vector2) -> void:
+	var pieces: int = maxi(1, ceili(offset.length() / (tile_size * 0.5)))
+	for i: int in pieces:
+		_move_axis(0, offset.x / pieces)
+		_move_axis(1, offset.y / pieces)
+	_update_ground()
+
+
 ## Moves along one axis (0 = x, 1 = y), stopping at the edge of a blocked cell.
 ## Moving each axis on its own lets the character slide along walls.
 func _move_axis(axis: int, amount: float) -> void:
@@ -161,16 +171,14 @@ func _move_axis(axis: int, amount: float) -> void:
 	var feet: Vector2 = get_feet_position()
 	var next: Vector2 = feet
 	next[axis] += amount
-	var other: int = 1 - axis
-	var leading_edge: float = next[axis] + signf(amount) * collision_half_size[axis]
-	var lead_index: int = floori(leading_edge / tile_size)
-	var old_leading_edge: float = feet[axis] + signf(amount) * collision_half_size[axis]
-	if lead_index == floori(old_leading_edge / tile_size):
+	var lead_index: int = _leading_cell_index(next, axis, amount)
+	if lead_index == _leading_cell_index(feet, axis, amount):
 		# The box only moves further into cells it already overlaps. Only newly
 		# entered cells are checked, so standing across a ledge or ramp edge
 		# (allowed when it was entered) never snaps the character back.
-		position = _stop_at_solids(feet, next, axis, amount) - Vector2(0.0, feet_offset)
+		_set_feet(_stop_at_solids(feet, next, axis, amount))
 		return
+	var other: int = 1 - axis
 	var first: int = floori((next[other] - collision_half_size[other]) / tile_size)
 	var last: int = floori((next[other] + collision_half_size[other] - _EDGE_GAP) / tile_size)
 	# Moves are judged from the cell under the feet, which may have changed
@@ -187,7 +195,13 @@ func _move_axis(axis: int, amount: float) -> void:
 		else:
 			next[axis] = (lead_index + 1) * tile_size + collision_half_size[axis] + _EDGE_GAP
 		break
-	position = _stop_at_solids(feet, next, axis, amount) - Vector2(0.0, feet_offset)
+	_set_feet(_stop_at_solids(feet, next, axis, amount))
+
+
+## Returns the grid index, along axis, of the cell the footprint's leading
+## edge is in when the feet are at feet and moving by amount.
+func _leading_cell_index(feet: Vector2, axis: int, amount: float) -> int:
+	return floori((feet[axis] + signf(amount) * collision_half_size[axis]) / tile_size)
 
 
 ## Returns next (the feet after moving along one axis), pulled back so the
@@ -196,10 +210,10 @@ func _move_axis(axis: int, amount: float) -> void:
 ## solid (something moved into it), it may only move out of it on the side it
 ## is on, never through it.
 func _stop_at_solids(feet: Vector2, next: Vector2, axis: int, amount: float) -> Vector2:
-	var half := collision_half_size
-	var old_box := Rect2(feet - half, half * 2.0)
-	var path := old_box.merge(Rect2(next - half, half * 2.0))
+	var old_box := _get_footprint(feet)
+	var path := old_box.merge(_get_footprint(next))
 	var solids: Array[Rect2] = get_solids.call(path)
+	var reach: float = collision_half_size[axis] + _EDGE_GAP
 	for solid: Rect2 in solids:
 		if not path.intersects(solid):
 			continue
@@ -209,30 +223,37 @@ func _stop_at_solids(feet: Vector2, next: Vector2, axis: int, amount: float) -> 
 				next[axis] = feet[axis]
 			continue
 		if amount > 0.0:
-			next[axis] = minf(next[axis], solid.position[axis] - half[axis] - _EDGE_GAP)
+			next[axis] = minf(next[axis], solid.position[axis] - reach)
 		else:
-			next[axis] = maxf(next[axis], solid.end[axis] + half[axis] + _EDGE_GAP)
-		path = old_box.merge(Rect2(next - half, half * 2.0))
+			next[axis] = maxf(next[axis], solid.end[axis] + reach)
+		path = old_box.merge(_get_footprint(next))
 	return next
 
 
-func _update_cell() -> void:
-	var new_cell: Vector2i = position_to_cell(get_feet_position())
-	if new_cell == cell:
-		return
-	var old_cell: Vector2i = cell
-	cell = new_cell
-	cell_changed.emit(old_cell, new_cell)
+## Returns the collision box for feet at a point.
+func _get_footprint(feet: Vector2) -> Rect2:
+	return Rect2(feet - collision_half_size, collision_half_size * 2.0)
 
 
-func _update_elevation() -> void:
-	elevation = elevation_at.call(get_feet_position())
+func _set_feet(feet: Vector2) -> void:
+	position = feet - Vector2(0.0, feet_offset)
+
+
+## Updates cell and elevation (and level) from where the feet are now,
+## emitting cell_changed and level_changed when they change.
+func _update_ground() -> void:
+	var feet := get_feet_position()
+	var new_cell: Vector2i = position_to_cell(feet)
+	if new_cell != cell:
+		var old_cell: Vector2i = cell
+		cell = new_cell
+		cell_changed.emit(old_cell, new_cell)
+	elevation = elevation_at.call(feet)
 	var new_level: int = roundi(elevation)
-	if new_level == level:
-		return
-	var old_level: int = level
-	level = new_level
-	level_changed.emit(old_level, new_level)
+	if new_level != level:
+		var old_level: int = level
+		level = new_level
+		level_changed.emit(old_level, new_level)
 
 
 ## Plays an animation for the current facing. speed_scale slows the walk or run

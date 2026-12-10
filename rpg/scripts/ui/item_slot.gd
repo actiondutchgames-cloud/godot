@@ -25,10 +25,11 @@ enum Kind {
 }
 
 ## Placeholder look. TODO: UI art is still TBD (ArtStyle.md).
+const BORDER_WIDTH: float = 2.0
 const COLOR_BACKGROUND := Color("#1c1c30")
 const COLOR_BORDER := Color("#4a4a6e")
-const COLOR_BORDER_HOVER := Color("#eac45c")
-const COLOR_LABEL := Color("#8a8aa8")
+const COLOR_BORDER_HOVER := UiStyle.COLOR_GOLD
+const COLOR_LABEL := UiStyle.COLOR_TEXT_DIM
 const LABEL_FONT_SIZE: int = 11
 ## Icons are drawn at this whole-number scale so pixels stay square.
 const ICON_SCALE: int = 3
@@ -61,7 +62,8 @@ func _init() -> void:
 func _draw() -> void:
 	var box := Rect2(Vector2.ZERO, size)
 	draw_rect(box, COLOR_BACKGROUND)
-	draw_rect(box.grow(-1.0), COLOR_BORDER_HOVER if _is_hovered else COLOR_BORDER, false, 2.0)
+	var border_color := COLOR_BORDER_HOVER if _is_hovered else COLOR_BORDER
+	draw_rect(box.grow(-BORDER_WIDTH * 0.5), border_color, false, BORDER_WIDTH)
 	if item != null and item.icon != null:
 		var icon_size := item.icon.get_size() * ICON_SCALE
 		draw_texture_rect(item.icon, Rect2(((size - icon_size) * 0.5).floor(), icon_size), false)
@@ -69,7 +71,9 @@ func _draw() -> void:
 	if label.is_empty():
 		return
 	var font := get_theme_default_font()
-	var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE)
+	var text_size := font.get_string_size(
+			label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE
+	)
 	var baseline := Vector2(0.0, (size.y - text_size.y) * 0.5 + font.get_ascent(LABEL_FONT_SIZE))
 	draw_string(
 			font, baseline, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE, COLOR_LABEL

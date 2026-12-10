@@ -9,25 +9,22 @@ extends Door
 const POST_SIZE: float = 3.0
 
 
-## Returns both posts and the panel, in the parent's space.
-func get_solids() -> Array[Rect2]:
-	var closed_direction := _get_closed_direction()
-	var half_length: float = area.size.dot(closed_direction.abs()) * 0.5
-	var post_offset: Vector2 = closed_direction * (half_length - POST_SIZE * 0.5)
+## Returns both posts, in the parent's space: always solid, even while the
+## panel swings.
+func _get_fixed_solids() -> Array[Rect2]:
+	var post_offset: Vector2 = _get_closed_direction() * (_get_half_length() - POST_SIZE * 0.5)
 	var post_size := Vector2.ONE * POST_SIZE
 	var center := area.get_center()
 	var solids: Array[Rect2] = [
 		Rect2(center - post_offset - post_size * 0.5, post_size),
 		Rect2(center + post_offset - post_size * 0.5, post_size),
 	]
-	solids.append_array(super())
 	return solids
 
 
 ## Swings away from the actor.
 func _choose_swing(actor: GridCharacter) -> int:
-	var open_side := _get_closed_direction().rotated(PI * 0.5)
-	var side: float = (actor.get_feet_position() - area.get_center()).dot(open_side)
+	var side: float = (actor.get_feet_position() - area.get_center()).dot(_get_swing_normal())
 	return -1 if side > 0.0 else 1
 
 

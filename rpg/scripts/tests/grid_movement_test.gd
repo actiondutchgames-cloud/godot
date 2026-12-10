@@ -6,7 +6,8 @@ extends Node2D
 ## block, thin walls, pillars) show how the character slides along them. Each
 ## wall cell draws an edge only on sides that don't touch another wall. Walls
 ## and the character are y-sorted, so a wall lower on screen draws in front.
-## Input is read directly so project.godot needs no input actions yet.
+## Input is read directly (MoveInput) so project.godot needs no input actions
+## yet.
 
 const TILE: int = 32
 const GRID_SIZE := Vector2i(16, 10)
@@ -40,13 +41,13 @@ const BLOCKED: Array[Vector2i] = [
 	# Pillars (single cells).
 	Vector2i(14, 2), Vector2i(4, 7), Vector2i(14, 7),
 ]
-## Left-stick values smaller than this are ignored.
-const STICK_DEADZONE: float = 0.2
 
 @export var options: CharacterOptions
 @export var default_appearance: CharacterAppearance
 
 var _appearance: CharacterAppearance
+## BLOCKED as a set, for quick lookups while moving and building walls.
+var _blocked: Dictionary[Vector2i, bool] = {}
 
 @onready var _world: Node2D = $World
 @onready var _character: GridCharacter = $World/GridCharacter
@@ -61,8 +62,10 @@ func _ready() -> void:
 	_character.process_priority = -1
 	_appearance = default_appearance.duplicate()
 	_character.tile_size = TILE
+	for cell: Vector2i in BLOCKED:
+		_blocked[cell] = true
 	_character.can_enter = func(_from: Vector2i, target: Vector2i) -> bool:
-		return Rect2i(Vector2i.ZERO, GRID_SIZE).has_point(target) and not BLOCKED.has(target)
+		return Rect2i(Vector2i.ZERO, GRID_SIZE).has_point(target) and not _is_wall(target)
 	_character.place_at(GRID_SIZE / 2)
 	for cell: Vector2i in BLOCKED:
 		_world.add_child(_make_wall(cell))
@@ -72,8 +75,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_character.move_direction = _read_direction()
-	_character.is_running = Input.is_physical_key_pressed(KEY_SHIFT)
+	_character.move_direction = MoveInput.read_direction()
+	_character.is_running = MoveInput.is_run_held()
 	_camera.position = _character.position
 	_status.text = "Position %s   cell %s   facing %s   %s" % [
 		_character.position.round(), _character.cell, _character.facing, _sprite.animation]
@@ -85,7 +88,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match key.physical_keycode:
 		KEY_R:
-			_randomize()
+			options.randomize_appearance(_appearance)
+			_rebake()
 		KEY_T:
 			_appearance = default_appearance.duplicate()
 			_rebake()
@@ -101,25 +105,6 @@ func _draw() -> void:
 		draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, size.y), COLOR_LINE)
 	for y: int in GRID_SIZE.y + 1:
 		draw_line(Vector2(0, y * TILE), Vector2(size.x, y * TILE), COLOR_LINE)
-
-
-## Keyboard gives 8 directions; the left stick gives any angle and speed.
-func _read_direction() -> Vector2:
-	var direction := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
-		direction.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
-		direction.x += 1.0
-	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
-		direction.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
-		direction.y += 1.0
-	if direction != Vector2.ZERO:
-		return direction.normalized()
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
-	if stick.length() < STICK_DEADZONE:
-		return Vector2.ZERO
-	return stick.limit_length(1.0)
 
 
 ## A wall block for one cell. Its position is its sort point: the bottom of the
@@ -144,11 +129,14 @@ func _make_wall(cell: Vector2i) -> Node2D:
 
 	wall.add_child(_make_rect(area, COLOR_WALL_TOP))
 	if left_open:
-		wall.add_child(_make_rect(Rect2(area.position.x, area.position.y, edge, TILE), COLOR_WALL_EDGE))
+		var left := Rect2(area.position.x, area.position.y, edge, TILE)
+		wall.add_child(_make_rect(left, COLOR_WALL_EDGE))
 	if right_open:
-		wall.add_child(_make_rect(Rect2(area.end.x - edge, area.position.y, edge, TILE), COLOR_WALL_EDGE))
+		var right := Rect2(area.end.x - edge, area.position.y, edge, TILE)
+		wall.add_child(_make_rect(right, COLOR_WALL_EDGE))
 	if top_open:
-		wall.add_child(_make_rect(Rect2(area.position.x, area.position.y, TILE, edge), COLOR_WALL_EDGE))
+		var top := Rect2(area.position.x, area.position.y, TILE, edge)
+		wall.add_child(_make_rect(top, COLOR_WALL_EDGE))
 	# Inner corners: both neighbours on a corner are walls, but the diagonal isn't.
 	for corner: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 		if not _is_wall(cell + Vector2i(corner.x, 0)) or not _is_wall(cell + Vector2i(0, corner.y)):
@@ -159,43 +147,24 @@ func _make_wall(cell: Vector2i) -> Node2D:
 		var size := Vector2(edge, front if is_bottom else edge)
 		var x: float = area.position.x if corner.x < 0 else area.end.x - size.x
 		var y: float = area.end.y - size.y if is_bottom else area.position.y
-		wall.add_child(_make_rect(Rect2(Vector2(x, y), size), COLOR_WALL_FRONT if is_bottom else COLOR_WALL_EDGE))
+		var color: Color = COLOR_WALL_FRONT if is_bottom else COLOR_WALL_EDGE
+		wall.add_child(_make_rect(Rect2(Vector2(x, y), size), color))
 	if bottom_open:
-		wall.add_child(_make_rect(Rect2(area.position.x, area.end.y - front, TILE, front), COLOR_WALL_FRONT))
+		var bottom := Rect2(area.position.x, area.end.y - front, TILE, front)
+		wall.add_child(_make_rect(bottom, COLOR_WALL_FRONT))
 	return wall
 
 
 func _is_wall(cell: Vector2i) -> bool:
-	return BLOCKED.has(cell)
+	return _blocked.has(cell)
 
 
 func _make_rect(rect: Rect2, color: Color) -> Polygon2D:
 	var polygon := Polygon2D.new()
 	polygon.color = color
-	polygon.polygon = PackedVector2Array([
-		rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y),
-	])
+	polygon.polygon = ShapeUtils.rect_points(rect)
 	return polygon
 
 
 func _rebake() -> void:
-	var animation: StringName = _sprite.animation
-	_sprite.sprite_frames = CharacterSpriteBaker.bake_sprite_frames(_appearance, options)
-	if _sprite.sprite_frames.has_animation(animation):
-		_sprite.play(animation)
-	else:
-		_sprite.play(CharacterSheet.animation_name(CharacterSheet.IDLE, _character.facing))
-
-
-func _randomize() -> void:
-	_appearance.hair = options.hair_styles.pick_random().id
-	_appearance.hair_color = options.hair_colors.pick_random().id
-	_appearance.eyes = options.eye_styles.pick_random().id
-	_appearance.skin = options.skin_tones.pick_random().id
-	_appearance.top = options.tops.pick_random().id
-	_appearance.top_color = options.cloth_colors.pick_random().id
-	_appearance.bottoms = options.bottoms.pick_random().id
-	_appearance.bottoms_color = options.cloth_colors.pick_random().id
-	_appearance.footwear = options.footwear.pick_random().id
-	_appearance.footwear_color = options.leather_colors.pick_random().id
-	_rebake()
+	CharacterSpriteBaker.apply_to(_sprite, _appearance, options, _character.facing)
