@@ -1,0 +1,212 @@
+# GDScript Coding Standards
+
+How we write GDScript in Weros (Godot 4.7, GDScript only). Read this before writing or reviewing any script.
+
+**Baseline:** the official [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html) and [Static typing in GDScript](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/static_typing.html). Where this doc is silent, follow those. Where this doc differs, this doc wins.
+
+**Also consulted:** [GDQuest's GDScript guidelines](https://gdquest.gitbook.io/gdquests-guidelines/godot-gdscript-guidelines). It builds on the official guide; we adopt some of its extra rules and reject others (see "Where the sources disagree" at the bottom).
+
+**Existing code:** scripts written before this doc may not follow every rule. Don't do style-only rewrites of files; bring a file in line when you are already changing it for another reason.
+
+---
+
+## 1. Naming
+
+| Thing | Style | Example |
+|---|---|---|
+| Files (`.gd`, `.tscn`, `.tres`) and folders | snake_case | `grid_character.gd`, `iron_sword.tres` |
+| `class_name`, inner classes | PascalCase | `GridCharacter`, `NpcData` |
+| Script file of a `class_name` | the class name in snake_case | `class_name NpcData` → `npc_data.gd` |
+| Preloaded scripts/scenes held in a constant | PascalCase | `const Arrow = preload("res://scenes/items/arrow.tscn")` |
+| Node names in scenes | PascalCase | `AnimatedSprite2D`, `HitBox` |
+| Functions, variables, parameters | snake_case | `take_damage()`, `max_health` |
+| Private members (functions and variables) | leading underscore | `_elapsed`, `_try_step()` |
+| Constants | CONSTANT_CASE | `MAX_PARTY_SIZE` |
+| Enum names | PascalCase, singular | `enum Element` |
+| Enum members | CONSTANT_CASE | `Element.FIRE` |
+| Signals | snake_case, past tense | `health_changed`, `quest_completed` |
+| Signal callbacks | `_on_<node_name>_<signal_name>` | `_on_hit_box_area_entered()` |
+
+- **Private means "only this script uses it".** Godot doesn't enforce it, so treat a leading `_` as a promise: never touch another object's `_member`.
+- **Booleans** start with `is_`, `has_`, `can_` or a similar verb so conditions read like English: `is_running`, `can_enter`, `has_target`. This applies to new code; existing names like `running` or `uses_palette` are renamed only when that code is next changed.
+- **Signals:** past tense for things that happened (`died`, `item_picked_up`). For the start and end of an action, use `_started` / `_finished` (`step_finished`, `dialogue_started`).
+- **Signal callbacks** follow the Godot 4 editor default. When a node connects to its own signal, drop the node name: `_on_area_entered()`.
+- **Write whole words:** `character_position`, not `char_pos`. Short names (`i`, `e`) are fine only for loop counters or a variable used within a few lines.
+- **Don't repeat the class in member names:** `Inventory.add(item)`, not `Inventory.add_item(item)`; a `Quest` signal is `completed`, not `quest_completed`.
+
+## 2. Static typing
+
+Everything is statically typed: member variables, local variables, parameters, return types (including `-> void`), loop variables, arrays and dictionaries.
+
+```gdscript
+var direction := Vector2(1, 0)           # inferred from the constructor
+var target := _pick_target()             # inferred from the return type
+var max_health: int = 100                # number literal: write the type
+var speed: float = 0.0
+
+func take_damage(amount: int) -> void:
+	pass
+
+for part: AppearancePart in parts:
+	pass
+```
+
+- **Infer whenever possible (`:=`).** Let Godot infer the type from constructors, typed function results, constants and typed variables. Every function has a declared return type, so `var target := _pick_target()` is still fully typed. The editor shows the inferred type on hover.
+- **Write the type explicitly when Godot can't infer the right one:**
+  - Number literals, because `0` would become `int` where `float` may be meant: `var speed: float = 0.0`. (`var speed := 0.0` is also fine; a bare `:= 0` is only OK when an `int` is truly meant.)
+  - Values typed as `Variant`, such as `Array.pop_back()`, `Dictionary.get()`, untyped `Array` elements, or `Callable.call()`: `var text: String = list.pop_back()`.
+  - `null` and empty collections: `var target: Node2D = null`, `var items: Array[ItemData] = []`.
+  - Exported variables, so the Inspector type is obvious at a glance: `@export var tile_size: int = 32`.
+- If `:=` gives a "cannot infer type" error, write the type; don't drop typing.
+- **Typed collections:** `Array[ItemData]`, `Dictionary[StringName, Vector2i]`. Nested typed collections aren't supported; use a Resource or inner class instead of `Array[Array[int]]`.
+- **Nodes from `get_node()` / `$`:** always give the type, because Godot can only infer `Node`:
+  ```gdscript
+  @onready var health_bar: ProgressBar = $UI/HealthBar
+  ```
+- **Casting:** `as` silently gives `null` on a wrong type. Prefer an `is` check when a wrong type would be a bug:
+  ```gdscript
+  if not body is GridCharacter:
+  	push_error("Expected a GridCharacter, got %s" % body)
+  	return
+  ```
+- **Untyped declaration warning:** turn on **Project Settings → Debug → GDScript → Untyped Declaration** as a warning. The owner changes this in the editor; don't edit `project.godot` by hand. `:=` counts as typed for this warning. Leave the separate **Inferred Declaration** warning off, since it flags every `:=` and contradicts our inference rule.
+- **Editor tip:** turn on **Editor Settings → Text Editor → Completion → Add Type Hints** so generated code (signal callbacks, overrides) comes with types.
+
+## 3. Script layout
+
+Top to bottom, in this order (official guide order):
+
+```
+01. @tool, @icon, @static_unload
+02. class_name
+03. extends
+04. ## doc comment
+05. signals
+06. enums
+07. constants
+08. static variables
+09. @export variables
+10. other public variables
+11. private variables (_name)
+12. @onready variables
+13. _static_init()
+14. other static functions
+15. built-in virtual methods, in this order:
+      _init, _enter_tree, _ready, _process, _physics_process,
+      then the rest (_input, _unhandled_input, _exit_tree, _notification…)
+16. public methods
+17. private methods (including signal callbacks)
+18. inner classes
+```
+
+- Within a group, public comes before private.
+- Group `@export` variables with `@export_group("Combat")` once a class has more than about six of them.
+- Declare a member variable only if more than one function needs it; otherwise make it local.
+- Declare local variables close to where they're first used.
+- Keep each script about one thing. If a script grows past roughly 300–400 lines, consider whether it is doing two jobs.
+
+## 4. Formatting
+
+- **Indentation:** tabs (Godot default). Continuation lines get **two** extra indents, except inside arrays, dictionaries and enums, which get one.
+- **Line length:** stay under **100 characters**. Under 80 is nicer for side-by-side diffs but not required.
+- **Blank lines:** two between functions and around inner classes; one inside a function to separate logical steps.
+- **One statement per line.** No `if x: do_thing()` on one line. The ternary `a if cond else b` is fine.
+- **Long conditions:** wrap in parentheses (not backslashes) and start continuation lines with `and` / `or`:
+  ```gdscript
+  if (
+  		position.x > 200 and position.x < 400
+  		and position.y > 300 and position.y < 400
+  ):
+  	pass
+  ```
+- **Multi-line collections and enums:** one item per line and a trailing comma after the last item. Short single-line lists don't get a trailing comma.
+- **Operators:** use `and`, `or`, `not`, never `&&`, `||`, `!`. One space around operators and after commas. No spaces to line things up vertically.
+- **No unneeded parentheses:** `if is_colliding():`, not `if (is_colliding()):`.
+- **Strings:** double quotes, unless single quotes save escaping.
+- **Numbers:** write `0.5` and `13.0`, never `.5` or `13.`. Lowercase hex (`0xfb8c0b`). Underscores in big numbers (`1_000_000`).
+- **StringName / NodePath literals:** use `&"walk"` for StringNames that are compared or used as keys (animation names, ids, directions), as the current code does.
+- **Files:** UTF-8, LF line endings, newline at end of file (Godot's editor does this by default).
+
+## 5. Functions and control flow
+
+- **Guard clauses first.** Check for "nothing to do" at the top and return early, so the main logic isn't nested:
+  ```gdscript
+  func _play(animation: StringName) -> void:
+  	if sprite == null or sprite.sprite_frames == null:
+  		return
+  	...
+  ```
+- A `return` in the middle of a function is allowed when it makes the code simpler, but if a function has several, consider splitting it.
+- Keep functions short and focused. A function that needs a comment per block probably wants to be split into named helpers.
+- Prefer a meaningful default over `null` (`Vector2.ZERO`, an empty array, `&""`). When a function can legitimately return nothing, say so in its doc comment ("Returns null if…").
+- Use `assert()` for programmer mistakes that should never happen in a correct build. Use `push_error()` / `push_warning()` for problems that can happen at runtime (bad data in a `.tres`, missing file) and handle them.
+- No magic numbers. Give a value a named constant, or make it an `@export` (or a field in a data resource) if a designer might tune it.
+
+## 6. Nodes, scenes and signals
+
+- **"Call down, signal up."** A parent may call methods on its children. A child never reaches up to its parent or siblings; it emits a signal and lets the parent decide.
+- **Cache nodes** in typed `@onready` variables instead of repeating `$Path` lookups.
+- **Scene-unique names (`%Name`)** for nodes a script needs deep in its own scene, so moving them around doesn't break paths.
+- **`@export` node references** (like `GridCharacter.sprite`) when the node is supplied from outside or could be anywhere.
+- **Connect signals in code only**, in `_ready()` (or where the node is created), with the Godot 4 syntax:
+  ```gdscript
+  func _ready() -> void:
+  	hit_box.area_entered.connect(_on_hit_box_area_entered)
+  ```
+  Don't connect signals in the editor's Node tab: those connections hide inside `.tscn` files and are easy to miss when reading code.
+  Use `signal_name.emit(args)`, not `emit_signal("signal_name", args)`. Never use string-based `connect()`.
+- **Signal parameters are typed:** `signal step_finished(cell: Vector2i)`.
+- **Components over big scripts.** Put each behaviour in its own component node (a child with a script that does one job) and swap components to change behaviour, rather than adding flags or `match` branches to one script. A component that acts on its entity gets it through an `@export` reference, never `get_parent()`. Full rules: `Documentation/Architecture.md` → "Components".
+- **Autoloads** are for truly global services (save system, event bus). Don't add one without asking; see `Documentation/Architecture.md`.
+- **2D vs 3D:** don't choose node types by default; see `Documentation/Architecture.md` → "2.5D approach".
+
+## 7. Resources and data
+
+- Resource classes live in `scripts/resources/`, have a `class_name`, and use `@export` on every field so they're editable in the Inspector.
+- Scene scripts read stats, names and text from their data resource. Don't hard-code them in scripts or scenes.
+- **Never change a shared `.tres` at runtime.** Every instance shares the loaded resource. If runtime state is needed, `duplicate()` the resource first or keep the state on the node.
+- Use typed arrays of resources (`Array[AppearancePart]`) rather than dictionaries of loose values.
+- Prefer `preload()` for resources known when the script is written; use `load()` only for paths decided at runtime.
+
+## 8. Comments and documentation
+
+- **`##` doc comments** on every `class_name` script (after `extends`), every signal, every public method, and every `@export` whose meaning isn't obvious from its name. Godot shows these in its built-in help and the Inspector.
+  - Describe what it does, not how. Start method docs with a verb ("Puts the character on a cell…"); start return descriptions with "Returns…".
+  - Mention units and ranges: "Seconds to cross one tile", "-1, 0 or 1".
+- **`#` comments** explain *why* something non-obvious is done (an engine workaround, a timing trick), not what the code obviously does.
+- Comments start with a space (`# Like this`); commented-out code doesn't (`#print(x)`). Don't commit commented-out code; delete it.
+- Prefer comments on their own line; inline comments only for a few words.
+- **`# TODO:`** for unfinished work, so it is searchable. Placeholder numbers or text must have a `TODO` (see CLAUDE.md: never invent stats silently).
+- `#region` / `#endregion` (no space after `#`) are fine for folding long sections, but a script that needs many regions should probably be split.
+
+## 9. Performance habits (cheap ones only)
+
+- Don't do work every frame that only needs doing when something changes; use signals or setters instead of polling in `_process`.
+- Turn off processing you don't need (`set_process(false)`).
+- Cache node lookups and resources; don't call `get_node()` or `load()` inside `_process`.
+- Static typing already makes GDScript faster; don't micro-optimize beyond that without measuring with the profiler.
+
+## 10. Tests and throwaway code
+
+- Test scenes and their scripts go in `scenes/tests/` and `scripts/tests/`. They follow the same rules, but may be less documented.
+- Debug `print()` calls are removed before committing, unless they're in a test script. Use `print_debug()` or `push_warning()` for messages that should stay.
+
+---
+
+## Where the sources disagree (and what we chose)
+
+| Topic | Official guide | GDQuest | Weros |
+|---|---|---|---|
+| `:=` inference | Use `:=` only when the type is on the same line | Infer whenever possible, even from function calls | GDQuest: infer whenever possible (owner's choice) |
+| Boolean names | No rule | Always `is_` / `can_` / `has_` | Prefix required for new code (owner's choice) |
+| `return` mid-function | No rule | Only at start (guards) and end | Guards first; mid-function allowed when simpler |
+| Doc comments | Recommended for classes | "Use comments sparingly" | `##` on classes, signals and public methods |
+| `@onready` placement | After private variables | Right before `_init` / `_ready` | Official (they end up adjacent anyway) |
+| Signal callback names | (Godot 4 editor: `_on_node_name_signal`) | `_on_NodeName_signal` (Godot 3 style) | Godot 4 editor default |
+| Signal connections | Not covered | Not covered | Code only (owner's choice) |
+| Untyped code | Not covered | Not covered | Untyped Declaration warning on (owner's choice) |
+| Folder layout | Not covered | Group a scene's script, art and scene together (by feature) | By type, as already decided in CLAUDE.md and Architecture.md |
+
+## Open decisions
+
+- Optional: adopt [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit) (`gdformat` / `gdlint`) to check formatting automatically. Needs Python; not decided.

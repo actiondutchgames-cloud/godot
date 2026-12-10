@@ -1,0 +1,230 @@
+# Architecture
+
+How Weros is put together. Sections marked **TBD** are open decisions — fill them in as they're made (Claude will ask rather than guess).
+
+## Engine & project settings
+
+| Setting | Value | Notes |
+|---|---|---|
+| Godot version | 4.7 | |
+| Language | GDScript | No C# |
+| Dimension | 2.5D | 2D at heart, with 3D elements / 3D space where useful. See "2.5D approach". |
+| Renderer | **TBD** | Currently Forward+ (project default). With a 2D-first game, Compatibility or Mobile would be lighter, but Forward+ keeps the most options open for 3D particles later. |
+| Physics | **TBD** | Gameplay is 2D, so Godot Physics 2D applies if physics is used. Jolt (3D) is set but not needed for now. |
+| Base resolution / stretch | **TBD** | Stretch mode is `canvas_items`, aspect `expand`. Pixel art? Decide viewport size. |
+
+## 2.5D approach
+
+**Decided (2026-12-10):** 2D sprite characters in a 2.5D world, **built in 2D to start**. Characters, the world and the grid use 2D nodes (`Node2D`, `AnimatedSprite2D`, `Camera2D`). Depth comes from layering (draw order, parallax or overlay layers for things like roofs and tree tops), with room to add 3D elements later, such as 3D particles or effects rendered in where they help.
+
+Still open:
+- **How 3D pieces get in** when the first one is needed (for example a `SubViewport`, or 3D particles), and which systems use them.
+- **Camera:** fixed top-down or angled view, and whether it ever rotates. The movement test uses a plain `Camera2D` at 3× zoom.
+- **Elevation:** whether height matters for tactics or line of sight.
+- **Physics and collision:** characters currently collide with blocked grid cells through `GridCharacter` itself, not physics bodies. Whether to move to `CharacterBody2D` + physics later is open.
+
+| System / element | 2D or 3D | Notes |
+|---|---|---|
+| World / levels | 2D | Layered for depth; 3D elements may be added later |
+| Characters (NPCs, player) | 2D | `AnimatedSprite2D` with baked `SpriteFrames`; free movement (see CharacterController.md) |
+| Items (world pickups) | 2D (assumed) | Follows the world; scene template still TBD |
+| Combat grid | 2D | 32 px tiles in the movement test; final tile size for levels still open |
+| Effects / particles | 2D for now | 3D particles allowed later where they help |
+| UI / menus | 2D | Godot UI (`Control`) is always 2D |
+
+## Folder layout (by type)
+
+```
+res://
+  scenes/
+    npcs/            one .tscn per NPC
+    items/           one .tscn per item
+  data/
+    characters/      character_options.tres, default_appearance.tres
+    npcs/            one .tres per NPC (NpcData)
+    items/           one .tres per item (ItemData)
+    quests/          one .tres per quest (QuestData)
+  scenes/tests/      test scenes: gym.tscn (the sandbox, see Gym.md), character_creator_test.tscn, grid_movement_test.tscn (superseded by the Gym)
+  scripts/
+    resources/       Resource class definitions
+    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter)
+    tests/           scripts for test scenes; gym/ = the Gym and gym/mechanics/ = one script per mechanic
+  assets/
+    sprites/
+      characters/    character sprites; base_character.png is the template
+        parts/       layered customization parts (animation sheets): body/ hair/ eyes/ tops/ bottoms/ footwear/
+                     (other asset folders, e.g. audio/, fonts/: TBD)
+  Documentation/
+  tools/             not game content; has a .gdignore so Godot skips it
+    sprite_gen/      Python generator for character part sheets (see CharacterArt.md)
+```
+
+Rules:
+- Scene and data share a base name: `scenes/npcs/blacksmith.tscn` ↔ `data/npcs/blacksmith.tres`.
+- All names are `snake_case`.
+- New top-level folders need a decision recorded here.
+
+## Data pattern
+
+**NPCs and items** = scene + data resource.
+- The scene contains nodes, visuals, collision, and behaviour.
+- The `.tres` contains every piece of data: names, text, stats, prices, IDs, references to other data.
+- The scene's root script exposes `@export var data: <Type>Data` and reads everything from it.
+
+**Quests** = data resource only (`data/quests/*.tres`). Runtime quest state (progress, completion) is **TBD** — likely an autoload, not stored in the `.tres`.
+
+### Resource classes
+
+| Class | Script | Fields |
+|---|---|---|
+| `NpcData` | `scripts/resources/npc_data.gd` | **TBD** — defined on first `/create-npc` run |
+| `ItemData` | `scripts/resources/item_data.gd` | **TBD** — defined on first `/create-item` run |
+| `QuestData` | `scripts/resources/quest_data.gd` | **TBD** — defined on first `/create-quest` run |
+| `SpritePalette` | `scripts/resources/sprite_palette.gd` | id, display_name, base, shadow, accent, detail |
+| `AppearancePart` | `scripts/resources/appearance_part.gd` | id, display_name, slot (enum), texture, draw_order, uses_palette |
+| `CharacterOptions` | `scripts/resources/character_options.gd` | body; hair_styles, eye_styles, tops, bottoms, footwear; hair_colors, skin_tones, cloth_colors, leather_colors |
+| `CharacterAppearance` | `scripts/resources/character_appearance.gd` | option ids: hair, hair_color, eyes, skin, top, top_color, bottoms, bottoms_color, footwear, footwear_color |
+
+Once fields are agreed, list them here so future skill runs stay consistent.
+
+### Scene templates
+
+| Kind | Root node type | Root script | Children |
+|---|---|---|---|
+| NPC | **TBD** (a 2D node; probably `GridCharacter` + `AnimatedSprite2D`) | **TBD** | **TBD** |
+| Item | **TBD** (a 2D node) | **TBD** | **TBD** |
+
+Note: items may need two forms (a world pickup vs. an inventory entry). Decide whether the item scene represents the pickup, the equipped visual, or both.
+
+## Components (composition over inheritance)
+
+**Decided (2026-12-10):** behaviour is split into small, swappable **components** so each one does one job and can be reused across entities. An NPC, enemy, item or door is assembled from components rather than written as one large script or a deep inheritance chain.
+
+### What "ECS" means here
+
+The owner's direction is "use ECS as much as possible to isolate behaviours and systems". Godot isn't a strict ECS engine: in a true ECS, entities are bare IDs, components are plain data, and separate systems loop over all matching components. Godot's model is a **scene tree of nodes**, and the natural fit is **node composition**:
+
+- **Entity** = a scene whose root is the thing in the world (`GridCharacter` for characters, a 2D node for items and doors).
+- **Component** = a child node with its own script that adds one behaviour (moving, attacking, being collected, being locked). Components can hold logic, not just data.
+- **Data** = still lives in `.tres` resources (see "Data pattern"). A component reads its settings from an `@export` resource or exports, never hard-coded values.
+- **Systems** = where many entities must be handled together (quest tracking, inventory, turn order), use a manager node or autoload. Don't force a separate system loop onto behaviour that fits naturally inside a component.
+
+So we take the goals of ECS (isolated, swappable, reusable behaviour) without fighting the engine to get a literal ECS.
+
+### Rules
+
+- **One behaviour per component.** If a component needs "and" to describe it, split it.
+- **Swap behaviour by swapping the component**, not by adding flags to one script. A patrolling guard and a wandering villager differ by which movement component they have.
+- **Variants share a base class.** A base component class (`class_name MovementComponent`) defines the interface; variants extend it (`PatrolMovement`, `IdleMovement`, `WanderMovement`). Anything that talks to "the movement component" uses the base type.
+- **Components talk outward with signals** (`collected`, `opened`, `target_spotted`) and are found by type, not by node path, where possible.
+- **The entity is supplied, not searched for.** A component that acts on its entity has an `@export` reference to it (for example `@export var character: GridCharacter`), set in the scene. This is the one deliberate exception to "call down, signal up" (CodeStyle.md §6): the dependency is explicit and visible in the Inspector instead of a hidden `get_parent()`.
+- **Components don't reach into each other.** If two components must coordinate, connect a signal from one to the other in the entity's root script, or let the root script call down into both.
+- **Node names** are the component's role in PascalCase (`Movement`, `EnemyAi`, `Collectible`, `Lock`), so the scene tree reads like a list of abilities.
+
+### Planned components (examples from the owner)
+
+These are the intended shapes, not built yet. Names and fields are **TBD** until each one is first made.
+
+| Component | Variants / role | Used on |
+|---|---|---|
+| `MovementComponent` | `IdleMovement` (stands still), `PatrolMovement` (walks a set route), `WanderMovement` (walks randomly inside an area) | NPCs, enemies |
+| `EnemyAiComponent` | Decides what an enemy does in combat; different variants for different enemy styles | Enemies |
+| Custom boss behaviour | A boss gets its own component (or an `EnemyAiComponent` subclass) for its unique phases and moves, instead of special cases in shared code | Bosses |
+| `CollectibleComponent` | Lets the player pick the item up and adds it to the inventory | Items (world pickups) |
+| `LockComponent` | Whether a door is locked or unlocked, and what unlocks it (key item, switch, quest state…) | Doors, chests |
+| `OpenableComponent` | How the door opens once allowed (swing, slide, fade, scene change…) | Doors, chests |
+
+Example NPC scene:
+
+```
+Guard (GridCharacter)
+  AnimatedSprite2D
+  Movement (PatrolMovement)    # swap for WanderMovement or IdleMovement
+  Interaction (…)              # TBD: talk / shop component
+```
+
+Example door scene:
+
+```
+Door (Node2D)
+  Sprite2D
+  Lock (LockComponent)         # locked until the player has the key item
+  Openable (OpenableComponent) # plays the open animation, clears the blocked cell
+```
+
+### Open questions
+
+- **Folder:** where component scripts live. Proposal: `scripts/components/`, with subfolders per kind (`movement/`, `ai/`, `interaction/`) once there are several. Confirm before the first one is created.
+- **How `GridCharacter` hands control to a movement component.** Today the player drives it from input; NPC movement components need a public way to set direction and speed.
+- **Player input** as a component too (`PlayerInputComponent`), so the player is just a `GridCharacter` with a different controller? **TBD**.
+- Whether components get their settings from their own Resource classes (e.g. `PatrolRoute`) or from the entity's `NpcData` / `ItemData`.
+
+## Character customization (player)
+
+For the **player only** (NPCs use hand-made sprites unless decided otherwise).
+
+- **Options:** `data/characters/character_options.tres` (`CharacterOptions`) lists every part and palette. Parts and palettes are sub-resources inside that one file.
+- **A player's look:** a `CharacterAppearance` holding option **ids** (e.g. `hair = &"long"`). Ids keep save files small and survive reordering the option lists. Starting look: `data/characters/default_appearance.tres`.
+- **Rendering:** `CharacterSpriteBaker` recolours each part (grey keys → palette) and stacks them by `draw_order`. Bake once when the look changes (a full sheet takes about 20 ms):
+  - `bake_sprite_frames(appearance, options)` → `SpriteFrames` with 24 animations named `<anim>_<dir>`: `idle`, `walk`, `run` × `s, se, e, ne, n, nw, w, sw` (e.g. `run_nw`). Works on an `AnimatedSprite2D` or `AnimatedSprite3D`, so it fits either 2.5D approach.
+  - `bake_sheet_image()` → the full 8-row sheet as an `Image` (west-facing rows mirrored).
+  - `bake()` / `bake_image()` → one idle, south-facing frame (portraits, the creator).
+- **Sheet layout:** `CharacterSheet` (`scripts/characters/character_sheet.gd`) holds the frame size, columns, direction order, mirroring and animation speeds. Art rules and the sprite generator: `Documentation/CharacterArt.md`.
+- **Test scene:** `scenes/tests/character_creator_test.tscn`: cycle through options and see the result. Not the final creator UI.
+- **Colour pickers follow the part:** if the chosen part has `uses_palette = false` (e.g. no trousers), its colour picker is disabled. The chosen colour is kept, so it comes back when the player picks a part that uses colour again. The real creator screen must follow the same rule.
+- Art rules for parts and how to change them: `Documentation/CharacterArt.md`. `character_options.tres` is generated by `tools/sprite_gen/build_options.py`; don't hand-edit it.
+
+**TBD:**
+- The real player-facing character creator screen.
+- Where the player's `CharacterAppearance` is stored at runtime and in save files.
+- More animations (attack, hurt, talk…): add columns to the sheet layout for every part.
+
+## IDs and references
+
+- **TBD:** Do entities get a stable string `id` (e.g. `"npc_blacksmith"`) in their data, or are they referenced by resource path? Quests need to point at NPCs and items, so pick one approach.
+
+## Autoloads (singletons)
+
+**TBD.** Likely candidates to discuss: game state / save system, quest tracker, inventory, event bus, scene transitions.
+
+| Name | Script | Purpose |
+|---|---|---|
+| | | |
+
+## Grid movement and the world
+
+- Movement (`GridCharacter`: free movement in any direction, 8-direction sprites, walk/run, the movement test scene): `Documentation/CharacterController.md`.
+- The grid is kept even though movement is free: it's used for spawning, pathfinding and AoE abilities.
+- The tile grid, its conventions and the open world questions: `Documentation/World.md`.
+
+## Combat: tactical grid, real-time
+
+**TBD.** Open questions:
+- Grid representation for real levels (TileMapLayer? custom grid class?). Tile size is 32 px in the movement test.
+- Movement is free outside the grid; is combat movement free too, or does it snap to cells?
+- How AoE abilities pick cells (shapes, size, whether a character counts as in a cell by its centre or its whole box).
+- How actions/abilities are defined (probably their own Resource class)
+- Turn order vs. cooldowns vs. action timers
+
+## Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-09 | GDScript, tactical grid with real-time movement/action | Project kickoff |
+| 2026-12-09 | Game is 2.5D: 2D at heart, 3D elements / 3D space where applicable | Owner's choice |
+| 2026-12-09 | NPCs/items: one scene each + all data in `.tres`; quests: `.tres` only | Keep data editable in the Inspector, separate from scene logic |
+| 2026-12-09 | Folder layout by type (`scenes/`, `data/`, `scripts/`) | Owner's choice |
+| 2026-12-09 | Art goes in `assets/sprites/…`; characters in `assets/sprites/characters/` | Owner's choice |
+| 2026-12-09 | Character art style locked: 32×32 chunky chibi, navy outline, 2-tone (see ArtStyle.md, CharacterArt.md) | Owner's choice |
+| 2026-12-09 | Player customization: one body + layered parts (hair, eyes, skin, top/bottoms/footwear), palette swap via grey keys, baked to one texture | Owner's choice; baking keeps it independent of the 2D/3D decision |
+| 2026-12-09 | Customization is for the player only | Owner's choice |
+| 2026-12-09 | 8 facing directions: 5 drawn (S, SE, E, NE, N), 3 mirrored | Owner's choice: about 40% less art per part |
+| 2026-12-09 | Animations: idle 1 frame, walk 4, run 6; every part is an 11×5 sheet | Owner's choice |
+| 2026-12-09 | Movement test: 2D grid, 32 px tiles, tile-to-tile in 8 directions, hold Shift to run | Owner's choice; the 2.5D approach itself is still open |
+| 2026-12-09 | New top-level `tools/` folder; `tools/sprite_gen/` holds the character sprite generator | Owner's choice: keep the generator with the project so parts can be rebuilt |
+| 2026-12-09 | Docs split: ArtStyle.md (overall style and palette), CharacterArt.md, CharacterController.md, World.md | Owner's choice |
+| 2026-12-10 | 2.5D approach: 2D sprite characters in a 2.5D world, built with 2D nodes to start; layers for depth, 3D elements (e.g. particles) later | Owner's choice |
+| 2026-12-10 | Player moves freely in any direction (analog), sprite faces the nearest of 8 directions. The grid stays for spawning, pathfinding and AoE | Owner's choice |
+| 2026-12-10 | A Gym test scene (`scenes/tests/gym.tscn`) is the sandbox; mechanics are added to it one at a time as `GymMechanic` nodes | Owner asked for a proper Gym to add mechanics to over time |
+| 2026-12-10 | Blocked grid cells act as solid walls; characters slide along them. Walk 128 px/s, run 200 px/s (same speeds as before) | Claude's working assumption, stated to the owner; change if wanted |
+| 2026-12-10 | Component-based architecture: behaviour is split into child-node components (movement, enemy AI, collectible, lock/open…) that can be swapped per entity. Node composition, not strict ECS | Owner's choice: isolate behaviours and systems, reuse them across NPCs, enemies, items and doors |
