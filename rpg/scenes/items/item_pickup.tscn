@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_pickup.gd" id="1_pickup"]
+[ext_resource type="Script" path="res://scripts/components/interaction/interactable_component.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/components/inventory/collectible_component.gd" id="3_collectible"]
+
+[node name="ItemPickup" type="Node2D" node_paths=PackedStringArray("interactable", "collectible", "icon_sprite")]
+script = ExtResource("1_pickup")
+interactable = NodePath("Interactable")
+collectible = NodePath("Collectible")
+icon_sprite = NodePath("Icon")
+
+[node name="Icon" type="Sprite2D" parent="."]
+
+[node name="Interactable" type="Node" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("2_interactable")
+target = NodePath("..")
+prompt = "Pick up"
+
+[node name="Collectible" type="Node" parent="."]
+script = ExtResource("3_collectible")
