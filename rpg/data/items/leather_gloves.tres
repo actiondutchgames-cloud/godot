@@ -10,4 +10,6 @@ display_name = "Leather gloves"
 description = "Worn soft at the fingers."
 icon = ExtResource("2_icon")
 equip_type = 7
-stat_bonuses = Dictionary[int, int]({0: 1})
+rarity = 4
+armor = 1
+substat_bonuses = Dictionary[int, int]({2: 1})

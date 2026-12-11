@@ -1,6 +1,6 @@
 class_name ItemSlot
 extends Control
-## One slot on the inventory screen: shows an item's icon, or a label when
+## One slot on an item screen (inventory or character): shows an item's icon, or a label when
 ## empty. Hovering asks the screen to show a tooltip (hover_started). Items
 ## can be dragged from one slot to another; right-click or
 ## double-click is the quick action (equip or take off).
@@ -22,6 +22,8 @@ signal hover_ended(slot: ItemSlot)
 enum Kind {
 	INVENTORY,
 	EQUIPMENT,
+	## One of the inventory's container slots (pouches, bags).
+	CONTAINER,
 }
 
 ## Placeholder look. TODO: UI art is still TBD (ArtStyle.md).
@@ -30,14 +32,16 @@ const COLOR_BACKGROUND := Color("#1c1c30")
 const COLOR_BORDER := Color("#4a4a6e")
 const COLOR_BORDER_HOVER := UiStyle.COLOR_GOLD
 const COLOR_LABEL := UiStyle.COLOR_TEXT_DIM
-const LABEL_FONT_SIZE: int = 11
+const LABEL_FONT_SIZE: int = 9
 ## Icons are drawn at this whole-number scale so pixels stay square.
-const ICON_SCALE: int = 3
-const SLOT_SIZE := Vector2(56.0, 56.0)
+const ICON_SCALE: int = 2
+const SLOT_SIZE := Vector2(48.0, 48.0)
+## How faint a dimmed slot's icon is (a search that doesn't match it).
+const DIMMED_ALPHA: float = 0.25
 
-## Whether this is a bag slot or an equipment slot.
+## Whether this is a bag slot, an equipment slot or a container slot.
 var kind: Kind = Kind.INVENTORY
-## Bag slot index, or the EquipmentComponent.Slot.
+## Bag slot index, the EquipmentComponent.Slot, or the container slot index.
 var index: int = 0
 ## Shown when the slot is empty, e.g. "Head". Empty for bag slots.
 var label: String = ""
@@ -47,6 +51,13 @@ var can_accept: Callable = func(_source: ItemSlot, _target: ItemSlot) -> bool: r
 var item: ItemData = null:
 	set(value):
 		item = value
+		queue_redraw()
+## Greys the icon out, e.g. when a search doesn't match the item.
+var is_dimmed: bool = false:
+	set(value):
+		if is_dimmed == value:
+			return
+		is_dimmed = value
 		queue_redraw()
 
 var _is_hovered: bool = false
@@ -66,7 +77,9 @@ func _draw() -> void:
 	draw_rect(box.grow(-BORDER_WIDTH * 0.5), border_color, false, BORDER_WIDTH)
 	if item != null and item.icon != null:
 		var icon_size := item.icon.get_size() * ICON_SCALE
-		draw_texture_rect(item.icon, Rect2(((size - icon_size) * 0.5).floor(), icon_size), false)
+		var tint := Color(1.0, 1.0, 1.0, DIMMED_ALPHA if is_dimmed else 1.0)
+		var icon_rect := Rect2(((size - icon_size) * 0.5).floor(), icon_size)
+		draw_texture_rect(item.icon, icon_rect, false, tint)
 		return
 	if label.is_empty():
 		return

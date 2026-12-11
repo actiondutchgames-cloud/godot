@@ -10,4 +10,5 @@ display_name = "Leather boots"
 description = "Good for long roads."
 icon = ExtResource("2_icon")
 equip_type = 6
-stat_bonuses = Dictionary[int, int]({0: 0})
+armor = 1
+substat_bonuses = Dictionary[int, int]({2: 0})

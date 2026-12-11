@@ -10,4 +10,5 @@ display_name = "Copper ring"
 description = "A copper band with a blue stone."
 icon = ExtResource("2_icon")
 equip_type = 8
-stat_bonuses = Dictionary[int, int]({1: 1})
+rarity = 2
+substat_bonuses = Dictionary[int, int]({4: 1})

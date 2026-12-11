@@ -10,4 +10,6 @@ display_name = "Sword"
 description = "A plain iron blade."
 icon = ExtResource("2_icon")
 equip_type = 1
-stat_bonuses = Dictionary[int, int]({0: 1})
+rarity = 1
+damage = 4
+substat_bonuses = Dictionary[int, int]({0: 1, 2: 1})

@@ -10,4 +10,5 @@ display_name = "Rusty dagger"
 description = "Sharp enough, if you squint."
 icon = ExtResource("2_icon")
 equip_type = 1
-stat_bonuses = Dictionary[int, int]({0: 2, 1: -1})
+damage = 3
+substat_bonuses = Dictionary[int, int]({2: 1})

@@ -3,8 +3,8 @@ extends Node
 ## Component: what a character is wearing, one item per equipment slot.
 ##
 ## Each slot takes items of one ItemData.EquipType (both accessory slots take
-## accessories). It only stores what's worn: equipment doesn't change stats or
-## the character's look yet.
+## accessories). It only stores what's worn; StatsComponent adds up the
+## bonuses. Equipment doesn't change the character's look yet.
 
 ## Emitted when a slot's item changes.
 signal changed(slot: Slot)
@@ -117,9 +117,32 @@ func get_replaced_by(item: ItemData) -> ItemData:
 	return get_item(slot as Slot)
 
 
-## Returns the total bonus every worn item gives to a stat.
-func get_bonus(stat: Stats.Stat) -> int:
+## Returns the armor rating of everything worn.
+func get_armor() -> int:
 	var total: int = 0
 	for item: ItemData in _items.values():
-		total += item.get_bonus(stat)
+		total += item.armor
+	return total
+
+
+## Returns the damage of the weapon in the main hand (0 with none).
+func get_damage() -> int:
+	var weapon := get_item(Slot.MAIN_HAND)
+	return weapon.damage if weapon != null else 0
+
+
+## Returns the total bonus every worn item gives to an attribute (the sum of
+## its substats).
+func get_bonus(stat: Stats.Stat) -> int:
+	var total: int = 0
+	for substat: Stats.Substat in Stats.SUBSTATS[stat]:
+		total += get_substat_bonus(substat)
+	return total
+
+
+## Returns the total bonus every worn item gives to a substat.
+func get_substat_bonus(substat: Stats.Substat) -> int:
+	var total: int = 0
+	for item: ItemData in _items.values():
+		total += item.get_substat_bonus(substat)
 	return total

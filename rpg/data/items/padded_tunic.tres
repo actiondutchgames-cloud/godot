@@ -10,4 +10,5 @@ display_name = "Padded tunic"
 description = "Thick, warm, a little itchy."
 icon = ExtResource("2_icon")
 equip_type = 4
-stat_bonuses = Dictionary[int, int]({0: 1})
+armor = 3
+substat_bonuses = Dictionary[int, int]({1: 1})

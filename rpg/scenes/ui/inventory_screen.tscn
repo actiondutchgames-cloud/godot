@@ -36,104 +36,75 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 script = ExtResource("1_screen")
 
-[node name="Dim" type="ColorRect" parent="."]
+[node name="Window" type="PanelContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 24.0
+offset_right = 24.0
+grow_horizontal = 1
 grow_vertical = 2
-color = Color(0.0627451, 0.0627451, 0.105882, 0.7)
-
-[node name="Center" type="CenterContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="Window" type="PanelContainer" parent="Center"]
-layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_window")
 
-[node name="Columns" type="HBoxContainer" parent="Center/Window"]
+[node name="Layout" type="VBoxContainer" parent="Window"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 8
 
-[node name="CharacterColumn" type="VBoxContainer" parent="Center/Window/Columns"]
-layout_mode = 2
-
-[node name="CharacterName" type="Label" parent="Center/Window/Columns/CharacterColumn"]
-unique_name_in_owner = true
+[node name="Title" type="Label" parent="Window/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
-theme_override_font_sizes/font_size = 18
-horizontal_alignment = 1
-
-[node name="Body" type="PanelContainer" parent="Center/Window/Columns/CharacterColumn"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_inset")
-
-[node name="Layout" type="VBoxContainer" parent="Center/Window/Columns/CharacterColumn/Body"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Row" type="HBoxContainer" parent="Center/Window/Columns/CharacterColumn/Body/Layout"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="LeftSlots" type="VBoxContainer" parent="Center/Window/Columns/CharacterColumn/Body/Layout/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Portrait" type="TextureRect" parent="Center/Window/Columns/CharacterColumn/Body/Layout/Row"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(192, 192)
-layout_mode = 2
-size_flags_vertical = 4
-expand_mode = 1
-stretch_mode = 5
-
-[node name="RightSlots" type="VBoxContainer" parent="Center/Window/Columns/CharacterColumn/Body/Layout/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="BottomSlots" type="HBoxContainer" parent="Center/Window/Columns/CharacterColumn/Body/Layout"]
-unique_name_in_owner = true
-layout_mode = 2
-alignment = 1
-
-[node name="BagColumn" type="VBoxContainer" parent="Center/Window/Columns"]
-layout_mode = 2
-
-[node name="Title" type="Label" parent="Center/Window/Columns/BagColumn"]
-layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Inventory"
 horizontal_alignment = 1
 
-[node name="Bag" type="PanelContainer" parent="Center/Window/Columns/BagColumn"]
+[node name="TopBar" type="HBoxContainer" parent="Window/Layout"]
+layout_mode = 2
+
+[node name="Search" type="LineEdit" parent="Window/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Search"
+clear_button_enabled = true
+
+[node name="Sort" type="Button" parent="Window/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Sort the bag"
+text = "Sort"
+
+[node name="Bag" type="PanelContainer" parent="Window/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_inset")
 
-[node name="Grid" type="GridContainer" parent="Center/Window/Columns/BagColumn/Bag"]
+[node name="Grid" type="GridContainer" parent="Window/Layout/Bag"]
 unique_name_in_owner = true
 layout_mode = 2
 columns = 5
 
-[node name="Stats" type="PanelContainer" parent="Center/Window/Columns/BagColumn"]
+[node name="BottomBar" type="HBoxContainer" parent="Window/Layout"]
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_inset")
 
-[node name="StatList" type="VBoxContainer" parent="Center/Window/Columns/BagColumn/Stats"]
+[node name="BagSlotHolder" type="HBoxContainer" parent="Window/Layout/BottomBar"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 2
+
+[node name="Currency" type="Label" parent="Window/Layout/BottomBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 2
 
 [node name="Tooltips" type="Control" parent="."]
 unique_name_in_owner = true

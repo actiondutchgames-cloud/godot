@@ -21,6 +21,9 @@
 [ext_resource type="PackedScene" path="res://scenes/items/item_pickup.tscn" id="19_item_pickup"]
 [ext_resource type="Script" path="res://scripts/components/stats/stats_component.gd" id="30_stats"]
 [ext_resource type="Resource" path="res://data/items/book.tres" id="31_book"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/stat_training.gd" id="33_stat_training"]
+[ext_resource type="Resource" path="res://data/items/leather_pouch.tres" id="34_leather_pouch"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="35_safe_area"]
 [ext_resource type="Resource" path="res://data/items/rusty_dagger.tres" id="32_rusty_dagger"]
 [ext_resource type="Resource" path="res://data/items/iron_sword.tres" id="20_iron_sword"]
 [ext_resource type="Resource" path="res://data/items/wooden_shield.tres" id="21_wooden_shield"]
@@ -124,9 +127,17 @@ item = ExtResource("31_book")
 position = Vector2(560, 66)
 item = ExtResource("32_rusty_dagger")
 
+[node name="Pickup_LeatherPouch" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(592, 66)
+item = ExtResource("34_leather_pouch")
+
+[node name="Pickup_LeatherPouch2" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(624, 66)
+item = ExtResource("34_leather_pouch")
+
 [node name="Camera" type="Camera2D" parent="."]
 unique_name_in_owner = true
-zoom = Vector2(3, 3)
+zoom = Vector2(4, 4)
 
 [node name="Mechanics" type="Node" parent="."]
 unique_name_in_owner = true
@@ -152,16 +163,24 @@ script = ExtResource("15_interior_view")
 [node name="Inventory" type="Node" parent="Mechanics"]
 script = ExtResource("18_inventory_mechanic")
 
+[node name="StatTraining" type="Node" parent="Mechanics"]
+script = ExtResource("33_stat_training")
+
 [node name="UI" type="CanvasLayer" parent="."]
 
-[node name="Panel" type="VBoxContainer" parent="UI"]
+[node name="SafeArea" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("35_safe_area")
+
+[node name="Panel" type="VBoxContainer" parent="UI/SafeArea"]
 offset_left = 12.0
 offset_top = 8.0
 offset_right = 812.0
 offset_bottom = 120.0
 
-[node name="Status" type="Label" parent="UI/Panel"]
+[node name="Status" type="Label" parent="UI/SafeArea/Panel"]
 unique_name_in_owner = true
 
-[node name="Help" type="Label" parent="UI/Panel"]
+[node name="Help" type="Label" parent="UI/SafeArea/Panel"]
 unique_name_in_owner = true

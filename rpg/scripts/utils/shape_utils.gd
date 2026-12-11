@@ -22,6 +22,15 @@ static func segment_box(start: Vector2, end: Vector2, thickness: float) -> Rect2
 	return Rect2(start, Vector2.ZERO).expand(end).grow(thickness * 0.5)
 
 
+## Returns the top-left corner for a box of box_size that is as close to
+## top_left as possible while staying inside bounds, in whole pixels. A box
+## bigger than bounds sticks to bounds' top-left corner. For pop-ups, tooltips
+## and windows that must stay on screen.
+static func keep_inside(top_left: Vector2, box_size: Vector2, bounds: Rect2) -> Vector2:
+	var high := (bounds.end - box_size).max(bounds.position)
+	return top_left.clamp(bounds.position, high).round()
+
+
 ## Returns how far a point is from a rect: 0 inside it.
 static func distance_to_rect(point: Vector2, rect: Rect2) -> float:
 	return point.distance_to(point.clamp(rect.position, rect.end))

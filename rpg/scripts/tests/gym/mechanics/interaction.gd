@@ -52,6 +52,7 @@ func setup(new_context: GymContext) -> void:
 	_layer.layer = PROMPT_LAYER
 	add_child(_layer)
 	_item_prompt = ItemTooltipGroup.new()
+	_item_prompt.stats = context.stats
 	_item_prompt.hide()
 	_layer.add_child(_item_prompt)
 	_text_prompt = ItemTooltip.new()
@@ -59,6 +60,7 @@ func setup(new_context: GymContext) -> void:
 	_layer.add_child(_text_prompt)
 	_interactor.focus_changed.connect(_on_interactor_focus_changed)
 	context.equipment.changed.connect(_on_equipment_changed)
+	context.stats.unlocked.connect(_on_stats_unlocked)
 	set_process(false)
 
 
@@ -115,4 +117,8 @@ func _on_focus_prompt_changed(_new_prompt: String) -> void:
 
 
 func _on_equipment_changed(_slot: EquipmentComponent.Slot) -> void:
+	_refresh()
+
+
+func _on_stats_unlocked(_stat: Stats.Stat) -> void:
 	_refresh()

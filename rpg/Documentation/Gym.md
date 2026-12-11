@@ -17,7 +17,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Player/Elevation | `scripts/characters/elevation_view.gd` (`ElevationView`) | Component: draws the player at its height (raise, size, hop) |
 | Player/Interactor | `scripts/components/interaction/interactor_component.gd` (`InteractorComponent`) | Component: finds the door, gate, item or other interactable in reach |
 | Player/Inventory, Player/Equipment, Player/Stats | `scripts/components/inventory/`, `scripts/components/stats/` | Components: the player's bag (20 slots), what they're wearing, and their stats with equipment bonuses (Items.md) |
-| Pickup_* (under Map) | `scenes/items/item_pickup.tscn` | Twelve test items lying in a row east of the player start (row 2, cells 6–17): one for each equipment slot type, two accessories, an apple (consumable), a book (quest item) and a rusty dagger (a second weapon, to try comparisons). Walk up to one to see its tooltip; F picks it up |
+| Pickup_* (under Map) | `scenes/items/item_pickup.tscn` | Fourteen test items lying in a row east of the player start (row 2, cells 6–19): one for each equipment slot type, two accessories, an apple (consumable), a book (quest item), a rusty dagger (a second weapon, to try comparisons) and two leather pouches (containers, +5 bag slots each; there's one container slot, so the second is for trying a swap). Walk up to one to see its tooltip; F picks it up |
 | Mechanics | `gym_mechanic.gd` (`GymMechanic`) | Base for each optional mechanic |
 
 ### Controls
@@ -31,7 +31,10 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | — | Camera lifts with the player's height (no key) | `LevelCamera` |
 | X | Toggle the see-through circle: walls in front of the player, and higher than where they stand, fade in a small soft circle around them. Off while the player is in a building or its doorway | `SeeThroughCircle` |
 | F | Interact with what's in reach: open or close a door or gate, or pick up an item. Over an item, its full tooltip shows (compared with what you wear). A prompt ("F  Open") floats over it while it's in reach. Gates swing away from you; doors swing outward. Panels pass through you while swinging, and if one stops on you, you're moved a bit to one side; a door that shuts while you're in the doorway moves you out of it | `Interaction` |
-| I | Open or close the inventory (Esc also closes). The Gym pauses while it's open. Drag items between slots; right-click or double-click equips a bag item or takes off a worn one. Hover over an item to see its tooltip, side by side with what you wear in that slot | `Inventory` |
+| P / M | Debug level-up: the level's points (3 up to level 10, 6 to 30, 9 after) into Physical / Mental, split evenly across its substats (Shift: ten levels). At 100 base the attribute's substats unlock (Stats.md). Works with the character screen open | `StatTraining` |
+| 1–6 | Debug level-up: the level's points straight into Strength, Constitution, Dexterity, Intelligence, Will or Faith, once that attribute is unlocked | `StatTraining` |
+| I or B | Open or close the inventory: bag, search, Sort, container slot, gold. Esc closes both screens. The Gym is dimmed and paused while either is open. Drag items between slots, also from one screen to the other; right-click or double-click equips a bag item or takes off a worn one. Hover over an item to see its tooltip, side by side with what you wear in that slot | `Inventory` |
+| C or Tab | Open or close the character screen: name, equipment and the scrolling stats list. Can be open next to the inventory | `Inventory` |
 | — | Walking into a building hides its roof and its south wall's top, and darkens everything outside it; walking out brings them back (no key). In the doorway the player disappears into the dark opening | `InteriorView` |
 
 The help panel in the top-left lists the controls of every mechanic that is switched on.
@@ -69,16 +72,19 @@ Buildings are found from the indoor floor, so a building needs at least one `,` 
 | Player/Elevation | `drop_duration`, `hop_height` | 0.22 s, 6 px | The hop off a ledge |
 | Mechanics/LevelCamera | `lift_scale` | 1.0 | How much of the player's rise the camera follows (1 keeps the player centred, 0 = off) |
 | Mechanics/LevelCamera | `follow_speed` | 8 | How quickly the camera catches up |
-| Mechanics/SeeThroughCircle | `radius`, `softness` | 20 px, 10 px | Size of the circle and its soft edge (map pixels, ×3 on screen) |
+| Mechanics/SeeThroughCircle | `radius`, `softness` | 20 px, 10 px | Size of the circle and its soft edge (map pixels, ×5 on screen) |
 | Mechanics/SeeThroughCircle | `see_through_alpha` | 0.2 | How visible walls stay in the middle of the circle (0 = fully clear) |
 
 ### Tuning the inventory
 
 | Node | Setting | Default | Effect |
 |---|---|---|---|
-| Player/Inventory | `slot_count` | 20 | Bag size (placeholder) |
-| Mechanics/Inventory | `character_name` | "Adventurer" | Placeholder name shown on the screen |
-| Player/Stats | `base` | Physical 10, Mental 10 | The player's stats before equipment (placeholders) |
+| Player/Inventory | `base_slot_count` | 20 | Bag size without containers (placeholder) |
+| Mechanics/Inventory | `character_name` | "Adventurer" | Placeholder name on the character screen |
+| Mechanics/Inventory | `level_line` | "Level 1" | Placeholder level and class line on the character screen |
+| Player/Inventory | `currency` | 0 | Gold shown at the bottom of the inventory (placeholder) |
+| Player/Stats | `base` | 1 in each substat | The player's substats before equipment (level 1: Physical 3, Mental 3) |
+| Player/Stats | `unlocked_attributes` | none | Tick an attribute to start with its substats visible |
 | Pickup_* | `item` | — | Which item lies there (any `.tres` in `data/items/`) |
 
 To add an item to the room, instance `scenes/items/item_pickup.tscn` under **Map**, set its **Item**, and place it at a cell's centre minus 14 px in y (cell (x, y) → position (x·32 + 16, y·32 + 2)). Floor only for now.

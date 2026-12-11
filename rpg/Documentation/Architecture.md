@@ -11,7 +11,7 @@ How Weros is put together. Sections marked **TBD** are open decisions — fill t
 | Dimension | 2.5D | 2D at heart, with 3D elements / 3D space where useful. See "2.5D approach". |
 | Renderer | **TBD** | Currently Forward+ (project default). With a 2D-first game, Compatibility or Mobile would be lighter, but Forward+ keeps the most options open for 3D particles later. |
 | Physics | **TBD** | Gameplay is 2D, so Godot Physics 2D applies if physics is used. Jolt (3D) is set but not needed for now. |
-| Base resolution / stretch | **TBD** | Stretch mode is `canvas_items`, aspect `expand`. Pixel art? Decide viewport size. |
+| Base resolution / stretch | **1280×720** (owner, 2026-12-11; was 1152×648, then 1920×1080 for a few hours) | The game opens windowed at 1280×720 for testing. Stretch mode `canvas_items`, aspect `expand`: a 1920×1080 window shows the same layout scaled up 1.5×, sharp because it's drawn at the window's real size; a wider or taller window shows more at the edges. **Safe zone:** HUD anchored to screen edges goes under a `SafeArea` (`scripts/ui/safe_area.gd`), which keeps it in the centred 1280×720 area (the Gym's status and help panel do). UI is laid out in 1280×720 units: item slots 48×48 with 2× icons. The Gym camera is at 4× zoom, so pixels stay even at both 1280×720 (4×) and 1920×1080 (6×) |
 
 ## 2.5D approach
 
@@ -19,7 +19,7 @@ How Weros is put together. Sections marked **TBD** are open decisions — fill t
 
 Still open:
 - **How 3D pieces get in** when the first one is needed (for example a `SubViewport`, or 3D particles), and which systems use them.
-- **Camera:** fixed top-down or angled view, and whether it ever rotates. The movement test uses a plain `Camera2D` at 3× zoom.
+- **Camera:** fixed top-down or angled view, and whether it ever rotates. The Gym uses a plain `Camera2D` at 4× zoom (6× on screen at 1920×1080).
 - **Elevation:** height levels exist for movement and drawing (World.md → "Height levels", built in the Gym). Whether height matters for tactics or line of sight is still open.
 - **Physics and collision:** characters currently collide with blocked grid cells through `GridCharacter` itself, not physics bodies. Whether to move to `CharacterBody2D` + physics later is open.
 
@@ -56,7 +56,7 @@ res://
       inventory/     InventoryComponent, EquipmentComponent, CollectibleComponent
       stats/         StatsComponent
     items/           item entities' scripts (ItemPickup)
-    ui/              screen scripts (InventoryScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) and UiStyle (shared UI colours and labels)
+    ui/              screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) and UiStyle (shared UI colours and labels)
     utils/           static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput); see "Shared code"
     world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView)
     tests/           scripts for test scenes; gym/ = the Gym (GymLayout, GymBlockBuilder, GymMap…) and gym/mechanics/ = one script per mechanic
@@ -90,7 +90,7 @@ Rules:
 | Class | Script | Fields |
 |---|---|---|
 | `NpcData` | `scripts/resources/npc_data.gd` | **TBD** — defined on first `/create-npc` run |
-| `ItemData` | `scripts/resources/item_data.gd` | id, display_name, description, icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), stat_bonuses (`Dictionary[Stats.Stat, int]`). See Items.md |
+| `ItemData` | `scripts/resources/item_data.gd` | id, display_name, description, icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), rarity (`Rarity.Tier`), substat_bonuses (`Dictionary[Stats.Substat, int]`; Physical/Mental are their sums). See Items.md, Stats.md |
 | `QuestData` | `scripts/resources/quest_data.gd` | **TBD** — defined on first `/create-quest` run |
 | `SpritePalette` | `scripts/resources/sprite_palette.gd` | id, display_name, base, shadow, accent, detail |
 | `AppearancePart` | `scripts/resources/appearance_part.gd` | id, display_name, slot (enum), texture, draw_order, uses_palette |
@@ -154,9 +154,9 @@ These are the intended shapes, not built yet. Names and fields are **TBD** until
 | `InteractableComponent` | `scripts/components/interaction/interactable_component.gd` | Makes its entity usable: has a `prompt`, a ground `area`, a `level`, `is_enabled`, and emits `interacted(actor)`. Joins the `interactables` group. Doesn't know what using it does |
 | `InteractorComponent` | `scripts/components/interaction/interactor_component.gd` | On a character: each frame picks the closest enabled interactable within `reach` (20 px) of its feet, on the same level, as `focus` (`focus_changed`). `interact()` uses it. Input stays outside: the Gym's F key calls it |
 | `OpenableComponent` | `scripts/components/interaction/openable_component.gd` | Open/closed state; animates `open_amount` 0→1 over `open_duration`. Signals: `opening_started`, `opened`, `closing_started`, `closed`, `open_amount_changed`. Draws and blocks nothing itself. Base for later variants (slide, fade, scene change) |
-| `InventoryComponent` | `scripts/components/inventory/inventory_component.gd` | On a character: a bag of `slot_count` (20) slots, each one `ItemData` or empty. `add`, `remove`, `swap`, `get_item`/`set_item`; signal `changed(index)`. No stacking yet |
+| `InventoryComponent` | `scripts/components/inventory/inventory_component.gd` | On a character: a bag of `base_slot_count` (20) slots plus the slots of the container in its container slot (`CONTAINER_SLOT_COUNT`, 1), each one `ItemData` or empty. `add`, `remove`, `swap`, `get_item`/`set_item`, `get_slot_count`, container methods (Items.md → "Containers"); signals `changed(index)`, `layout_changed`. No stacking yet |
 | `EquipmentComponent` | `scripts/components/inventory/equipment_component.gd` | On a character: what's worn, one item per `Slot` (main hand, off hand, head, chest, legs, feet, hands, 2 accessories). `equip` checks the item's `equip_type`; signal `changed(slot)`. `get_replaced_by(item)` (what equipping would swap out) and `get_bonus(stat)` (worn items' total) are shared by the stats, the tooltips and the inventory screen. Doesn't change the sprite yet |
-| `StatsComponent` | `scripts/components/stats/stats_component.gd` | On a character: `base` stats plus the bonuses of what its `equipment` wears (`get_total(stat)`); signal `changed`. Stat list: `Stats.Stat` (`scripts/characters/stats.gd`) |
+| `StatsComponent` | `scripts/components/stats/stats_component.gd` | On a character: `base` substats plus the bonuses of what its `equipment` wears (`get_total(stat)`, `get_total_substat(substat)`), and which attributes' substats are unlocked (`is_unlocked(stat)`, at 100 base); signals `changed`, `unlocked(stat)`. Stat lists: `Stats.Stat`, `Stats.Substat` (`scripts/characters/stats.gd`). See Stats.md |
 | `CollectibleComponent` | `scripts/components/inventory/collectible_component.gd` | On an item pickup: `collect(actor)` puts its `item` in the actor's `InventoryComponent`; signals `collected` / `collect_failed` (bag full) |
 
 `LockComponent` isn't built yet; a lock would set `InteractableComponent.is_enabled` or stop `Openable` from opening.
@@ -191,7 +191,7 @@ The root connects `Interactable.interacted` to `Openable.toggle()`, `Openable.op
 | Kind | Where | Examples |
 |---|---|---|
 | Base classes (variants of one kind of thing) | Next to the variants | `CharacterComponent`, `PassageView`, `Door` (base of `Gate`), `GymMechanic`, `OpenableComponent` (base for later slide/fade variants) |
-| Static helper classes (small functions used by unrelated scripts) | `scripts/utils/` | `ShapeUtils` (rect corners, line boxes, point-to-rect distance), `NodeUtils` (find a child component by type, free children, parent-to-global transform), `MoveInput` (movement keys and stick, Shift to run) |
+| Static helper classes (small functions used by unrelated scripts) | `scripts/utils/` | `ShapeUtils` (rect corners, line boxes, point-to-rect distance, keeping a box inside the screen for tooltips, pop-outs and draggable windows), `NodeUtils` (find a child component by type, free children, parent-to-global transform), `MoveInput` (movement keys and stick, Shift to run) |
 | Topic helpers | With their topic | `UiStyle` (`scripts/ui/`): UI colours, labels, gain/loss colours. `CharacterSheet` (`scripts/characters/`): sheet layout and animation names |
 | Methods on the owner of the data | The resource or component | `EquipmentComponent.get_replaced_by()` / `get_bonus()`, `CharacterOptions.randomize_appearance()`, `CharacterSpriteBaker.apply_to()` |
 
@@ -282,4 +282,10 @@ For the **player only** (NPCs use hand-made sprites unless decided otherwise).
 | 2026-12-10 | Items carry stat bonuses as data (`stat_bonuses`); a `StatsComponent` adds worn items' bonuses to the base stats. Stats are Physical and Mental (placeholders). Items that can't be worn have a category: Consumable, Quest Item, Junk or Material. (The one-line item text from this step was replaced the same day by item tooltips, next line) | Owner's request |
 | 2026-12-10 | Item tooltips: a multi-line card (name, kind, stats, flavor text) drawn at screen size, with the worn item's card beside it and the stat changes when it would replace it. Same card over items on the ground and in the inventory. Character sheet laid out with weapons under the character and stats in titled sections. Layout inspired by references the owner shared; the look stays the game's own | Owner's request |
 | 2026-12-10 | Reuse and performance rules: shared code goes in base classes, interfaces or static helpers (`scripts/utils/`), repeated code within a class becomes a function, and code should scale (cache, look up nearby only, don't rebuild what can be updated). All code so far reviewed and refactored to match; `GymMap` split into `GymLayout` (rules), `GymBlockBuilder` (walls) and `GymMap` (nodes) | Owner's request. Rules: CodeStyle.md §9–10 |
+| 2026-12-10 | Hidden substats: Physical = Strength + Constitution + Dexterity, Mental = Intelligence + Will + Faith. Items and characters store substats; the attributes are sums. Substats show (character panel and item tooltips) once that attribute's base reaches 100: base only, per attribute, permanent. Level-up points (3 a level) go into Physical or Mental and split evenly; once unlocked, into any substat. Details in Stats.md | Owner's design; unlock rules chosen by the owner |
+| 2026-12-10 | Grades F, D, C, B, A, S, SS (by level: 1, 10, 30, 60, 90, 120, 150) and SSS (quests and feats only), in `Grade`. One rarity scale for items and classes, Common to Mythic (white, green, blue, purple, gold, red), in `Rarity`; items have a `rarity` that colours their name. Details in Stats.md, Items.md | Owner's design |
+| 2026-12-11 | Containers (superseded the same day: one slot, see below): four container slots on the bag; a container (`Category.CONTAINER`, `bag_slots`) in one adds bag slots. Shown sticking out of the inventory's right side. Details in Items.md | Owner's request |
+| 2026-12-11 | Base resolution 1920×1080 (from 1152×648), stretch `canvas_items` / `expand`, `SafeArea` for edge-anchored HUD, Gym camera 5× | Owner's request |
+| 2026-12-11 | Character screen (C) split from the inventory (I). Inventory: bag, search (greys out non-matches), Sort (smart grouping), one container slot whose slots pop out in a box to the right, currency placeholder. Character screen: name, level line, equipment around the character, scrolling stats list (General, Attributes with substat lines once unlocked, Offense, Defense). The substat pop-out is gone. `damage` on weapons, `armor` on armor pieces. Shared base `ItemScreen`, so items drag between the two. Standing rule: windows never resize; new information goes in boxes outside or in room already inside (CLAUDE.md, Items.md) | Owner's request, modelled on a WoW character screen in the game's own look |
+| 2026-12-11 | Base resolution back to 1280×720, with 1920×1080 as the same layout scaled up (replaces the 1920×1080 base). UI resized to fit 1280×720 (slots 48, portrait 128); Gym camera 4×. Inventory and character windows can be dragged around the screen | Owner: keep quality while testing at 1280×720; the pop-ups were too small at 1920×1080 |
 | 2026-12-10 | Component-based architecture: behaviour is split into child-node components (movement, enemy AI, collectible, lock/open…) that can be swapped per entity. Node composition, not strict ECS | Owner's choice: isolate behaviours and systems, reuse them across NPCs, enemies, items and doors |
