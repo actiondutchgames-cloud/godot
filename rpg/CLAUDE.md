@@ -27,7 +27,7 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/Architecture.md` | Creating files/folders, scenes, autoloads, Resource classes, components (behaviour on NPCs, enemies, items, doors), or wiring systems together |
 | `Documentation/CodeStyle.md` | Writing or reviewing any GDScript (includes the reuse / no-duplication and performance rules) |
 | `Documentation/ArtStyle.md` | Making or editing any art: overall style, palette, colour rules |
-| `Documentation/WorldArt.md` | Changing ground tiles (grass, paths, dark grass), stairs, cliffs or trees, the tile generator `tools/sprite_gen/build_tiles.py`, or `TerrainPainter` / `TreeProp` |
+| `Documentation/WorldArt.md` | Changing ground tiles (grass, paths, dark grass, water), stairs, cliffs or trees, the tile generator `tools/sprite_gen/build_tiles.py`, or `TerrainPainter` / `TreeProp` |
 | `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, or the sprite generator in `tools/sprite_gen/` |
 | `Documentation/CharacterController.md` | Character movement (free movement, 8-direction sprites, walk/run, `GridCharacter`) |
 | `Documentation/World.md` | The tile grid, levels, terrain, blocking, height levels (ramps, ledges, stacked walls), buildings, doors, gates, fences |
@@ -72,8 +72,8 @@ res://
         parts/       # Layered player customization parts: 44×5 animation sheets (grey palette keys)
       effects/       # Ground shadow and dust puff (tools/sprite_gen/build_effects.py)
       items/         # 16×16 item icons (placeholders from tools/sprite_gen/build_item_icons.py)
-      tiles/         # Ground tiles + ground_tileset.tres, stairs, cliffs (tools/sprite_gen/build_tiles.py)
-      world/         # World props: trees and their shadow (same script)
+      tiles/         # Ground, water and swaying grass tiles + ground_tileset.tres, stairs, cliffs (tools/sprite_gen/build_tiles.py)
+      world/         # World props: trees and their shadow, houses, fences (same script)
   Documentation/     # Design + technical docs (markdown)
   tools/             # Not game content (.gdignore). sprite_gen/ = sprite generators (characters, items, tiles)
   .claude/           # Claude settings and skills (gitignored)

@@ -11,7 +11,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Part | Script | What it does |
 |---|---|---|
 | Gym (root) | `gym.gd` | Reads movement input, follows the player with the camera, shows the status line and help panel, and sets up every mechanic |
-| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, with ground (grass, dirt paths, dark grass) and trees (World.md → "Ground and trees"), height levels: raised blocks, stacked walls, ramps and one-way ledges (World.md → "Height levels"), plus buildings, fences, doors and gates (World.md → "Buildings, doors and fences"). Everything is y-sorted by the feet. Split in three: `gym_layout.gd` (`GymLayout`) reads the layout and holds the rules (heights, ramps, ledges, buildings, `can_enter`), with no nodes; `gym_block_builder.gd` (`GymBlockBuilder`) builds the wall tops, faces, ramps and lintels; `GymMap` builds the rest (the ground layer, floors, fences, doors, gates, trees, roofs) and is what the player and mechanics talk to. Roofs (`gym_roof.gd`) and fence cells (`gym_fence.gd`, which also gives its own solids) are small drawing nodes it creates. |
+| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, with ground (grass, dirt paths, dark grass, water) and trees (World.md → "Ground and trees"), height levels: raised blocks, stacked walls, ramps and one-way ledges (World.md → "Height levels"), plus buildings, fences, doors and gates (World.md → "Buildings, doors and fences"). Everything is y-sorted by the feet. Split in three: `gym_layout.gd` (`GymLayout`) reads the layout and holds the rules (heights, ramps, ledges, buildings, `can_enter`), with no nodes; `gym_block_builder.gd` (`GymBlockBuilder`) builds the wall tops, faces, ramps and lintels; `GymMap` builds the rest (the ground layer, floors, fences, doors, gates, trees, roofs) and is what the player and mechanics talk to. Roofs (`gym_roof.gd`) and fence cells (`gym_fence.gd`, which also gives its own solids) are small drawing nodes it creates. |
 | Trees | `scenes/world/tree.tscn` (`TreeProp`) | Placed by the map on `T` and `Y` cells (Map → Tree Scene). Solid trunk, walk behind the crown (WorldArt.md → "Trees") |
 | Doors and gates | `scenes/world/door.tscn`, `gate.tscn` | Placed by the map on `D` and `G` cells (Map → Door Scene / Gate Scene). Built from components (Architecture.md → "Components") |
 | Player | `scripts/characters/grid_character.gd` | Free movement (CharacterController.md) |
@@ -19,7 +19,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Player/Shadow, Player/Dust | `scripts/characters/ground_shadow.gd`, `dust_puffs.gd` (`GroundShadow`, `DustPuffs`) | Components: the shadow under the player and the dust when running or landing a hop (CharacterController.md → "Shadow and dust") |
 | Player/Interactor | `scripts/components/interaction/interactor_component.gd` (`InteractorComponent`) | Component: finds the door, gate, item or other interactable in reach |
 | Player/Inventory, Player/Equipment, Player/Stats | `scripts/components/inventory/`, `scripts/components/stats/` | Components: the player's bag (20 slots), what they're wearing, and their stats with equipment bonuses (Items.md) |
-| Pickup_* (under Map) | `scenes/items/item_pickup.tscn` | Fourteen test items lying in a row east of the player start (row 2, cells 6–19): one for each equipment slot type, two accessories, an apple (consumable), a book (quest item), a rusty dagger (a second weapon, to try comparisons) and two leather pouches (containers, +5 bag slots each; there's one container slot, so the second is for trying a swap). Walk up to one to see its tooltip; F picks it up |
+| Pickup_* (under Map) | `scenes/items/item_pickup.tscn` | Fourteen test items lying in a row along the top of the room (row 2, cells 6–19): one for each equipment slot type, two accessories, an apple (consumable), a book (quest item), a rusty dagger (a second weapon, to try comparisons) and two leather pouches (containers, +5 bag slots each; there's one container slot, so the second is for trying a swap). Walk up to one to see its tooltip; F picks it up |
 | Mechanics | `gym_mechanic.gd` (`GymMechanic`) | Base for each optional mechanic |
 
 ### Controls
@@ -53,20 +53,21 @@ Select the **Map** node and edit **Layout** in the Inspector. One character per 
 | `1`–`9` | A block of that height (`2` is a wall stacked on a wall) |
 | `^` `v` `<` `>` | Ramp going up toward that direction (north, south, west, east). Its low end must be next to the cell it starts from, its high end next to a cell one level higher. |
 | `n` `s` `w` `e` | Ledge you can drop off toward north, south, west or east. Its height is one more than the cell it drops onto. |
-| `B` | Building wall: a block `building_wall_height` levels high (default 2), in house colours |
+| `B` | Building wall: a block `building_wall_height` levels high (default 2), half-timbered (WorldArt.md → "Houses") |
 | `,` | Indoor floor. Each connected patch of `,` plus the `B` walls and `D` doors around it is one building, with a roof over its outline |
 | `D` | Door (a `door.tscn`), in a wall. Blocked while closed. The wall above it (lintel) is as high as the walls beside it |
 | `=` | Fence: blocks movement, drawn as a low post-and-rail fence that links to neighbouring fences and gates |
 | `G` | Gate (a `gate.tscn`), in a fence. Blocked while closed |
 | `:` | Dirt path (floor). Edges toward other ground are drawn by themselves |
 | `;` | Dark grass (floor) |
+| `~` | Water: drawn a little below the ground with a ripple, can't be walked into (World.md → "Water") |
 | `T` / `Y` | Leafy tree / pine, on a floor cell. Its trunk is solid; characters walk behind its crown |
 | `P` | Player start (floor) |
 | anything else (`.`) | Floor (grass) |
 
 Without a `P`, the player starts on the first floor cell and a warning is printed.
 
-The default room (42×16) has: a level-1 platform reached by the `^` stairs, whose front row is south ledges (gold edge); a `>` stair on the platform leading up to a level-2 area; free-standing stacked walls (`222`, a `2` and a `3` pillar) to show height; a house (6×4 indoor floor, door in the middle of its south wall) on the right; a fenced field below it with a gate in its north fence, dark grass beds and a path down the middle; a dirt path from the player start past the stairs to the door and the gate; a patch of dark grass bottom left; a small level-1 mound bottom right with stairs on three sides (`v`, `<`, `^`); and six trees (four leafy, two pines) to walk behind.
+The default room (52×16) has: the player start in the middle (cell 24, 7, between the platform and the house, so everything is close by); a level-1 platform reached by the `^` stairs, whose front row is south ledges (grass edge); a `>` stair on the platform leading up to a level-2 area; free-standing stacked walls (`222`, a `2` and a `3` pillar) to show height; a house (6×4 indoor floor, door in the middle of its south wall) on the right; a fenced field below it with a gate in its north fence, dark grass beds and a path down the middle; a dirt path from the top-left corner past the stairs to the door and the gate; a patch of dark grass bottom left; a small level-1 mound bottom right with stairs on three sides (`v`, `<`, `^`); nine trees (six leafy, three pines) to walk behind; and, on the east side, a 3×3 pond and a small river running from the north wall to the south wall, with the dirt path leading up to its bank. The river cuts off a strip of grass along the east wall (there's no bridge yet).
 
 Buildings are found from the indoor floor, so a building needs at least one `,` cell. Doors and gates work in walls and fences running either way: one in an east–west wall is seen from the front, one in a north–south wall edge-on.
 
@@ -77,6 +78,7 @@ Buildings are found from the indoor floor, so a building needs at least one `,` 
 | Map | `tree_scene` | `scenes/world/tree.tscn` | Scene placed on `T` / `Y` cells |
 | Map → Art | `ground_tileset` | `assets/sprites/tiles/ground_tileset.tres` | Ground tiles. Empty: the old placeholder checkerboard |
 | Map → Art | `cliff_texture`, `stairs_texture` | `cliff.png`, `stairs.png` | Block faces and stairs. Empty: placeholder colours. Block tops are grass when `ground_tileset` is set |
+| Map → Art | `house_texture`, `fence_texture` | `house.png`, `fence.png` | Building walls, floors and roofs; fences. Empty: placeholder colours. Doors and gates take theirs from `art` on their scene's `View` node |
 
 How often flowers and strands show is set in the tile set (WorldArt.md → "Decorations").
 

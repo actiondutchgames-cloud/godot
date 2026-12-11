@@ -13,15 +13,15 @@ extends RefCounted
 ##
 ## With art set (set_art()), outdoor block tops are grass tiles, front faces
 ## are earth cliffs (cliff.png, a grassy lip on the top segment) and ramps are
-## stone stairs (stairs.png). Building walls keep their placeholder colours.
+## stone stairs (stairs.png). Building walls are half-timbered plaster on a
+## stone footing, with timber wall tops (house.png).
 ##
 ## It also remembers every shape it made, with the height of its block, so
 ## set_materials() can give them a material per height (the see-through
 ## circle), and the tops over each building's front wall, which
 ## set_inner_walls_alpha() hides while the player is inside.
 
-## Placeholder colours, used where there's no art. TODO: replace the house
-## colours with real building art.
+## Placeholder colours, used where there's no art.
 const COLOR_WALL_TOP := Color("#7d8a66")
 const COLOR_WALL_EDGE := Color("#5f6b4c")
 const COLOR_WALL_FRONT := Color("#4a543b")
@@ -30,43 +30,84 @@ const COLOR_LEDGE_LIP := Color("#d8c27a")
 const COLOR_LEDGE_FRONT := Color("#6b5d3a")
 const COLOR_RAMP := Color("#a39470")
 const COLOR_RAMP_STEP := Color("#8a7c5a")
-const COLOR_HOUSE_TOP := Color("#9b7653")
-const COLOR_HOUSE_EDGE := Color("#7d5c3e")
-const COLOR_HOUSE_FRONT := Color("#b59873")
+const COLOR_HOUSE_TOP := Color("#6b4630")
+const COLOR_HOUSE_FRONT := Color("#e6d9bc")
+## The edges of a house's wall tops, with or without art: dark timber.
+const COLOR_HOUSE_EDGE := Color("#382114")
 ## With art: the seam between stacked cliff segments (the cliff "detail"
-## tone) and the outline down a cliff face's open end (the navy outline,
-## ArtStyle.md).
+## tone).
 const COLOR_CLIFF_SEAM := Color("#4e3a2b")
-const COLOR_OUTLINE := Color("#23233d")
 ## The shadow a cliff casts on the ground to its right (light comes from the
 ## left): see-through navy, this wide per level of drop, in pixels.
 const COLOR_CLIFF_SHADOW := Color(0.137, 0.137, 0.239, 0.28)
 const CLIFF_SHADOW_PER_LEVEL: float = 5.0
 ## The shadows sit on the floor: over the ground, under everything that stands.
 const CLIFF_SHADOW_Z_INDEX: int = GymMap.FLOOR_Z_INDEX + 1
-## Size of one segment of cliff.png. Frames: 0 the top segment (grassy lip),
-## 1 a middle segment, 2 a face only one level high (lip and foot), 3 the
-## bottom segment (its foot is shaded, with grass growing up against it).
+## Size of one segment of cliff.png. Columns (frames): the top segment and a
+## face only one level high (lip and foot), each with a grass lip (a ledge's
+## front: an edge you can jump down from) or a plain earth lip (any other
+## cliff), a middle segment and the bottom segment (its foot is shaded, with
+## grass growing up against it). Rows: which ends of the segment are open
+## (CLIFF_END_BITS), drawn with the navy outline down the end and, on a top
+## segment, the side rim's earth carried round the corner.
 const CLIFF_SEGMENT := Vector2(32, 16)
-const CLIFF_FRAME_NOT_TOP: int = 1
-const CLIFF_FRAME_BOTTOM: int = 2
-## Under the segments, cliff.png has 32x32 overlays for a raised grass top: the
-## rim (outline, earth edge, grass lip) along a side that drops away, and the
-## notch of an inner back corner. Each is drawn over the whole top.
-const CLIFF_RIM_Y: float = 16.0
-const CLIFF_RIMS: Dictionary[Vector2i, int] = {
-	Vector2i.UP: 0,
+const CLIFF_FRAME_MIDDLE: int = 1
+const CLIFF_FRAME_BOTTOM: int = 3
+## [top segment, one-level face] frames for each kind of lip.
+const CLIFF_FRAMES_GRASS_LIP: Array[int] = [0, 2]
+const CLIFF_FRAMES_EARTH_LIP: Array[int] = [4, 5]
+## Bits of the segment row: the face's left and right ends are open.
+const CLIFF_END_BITS: Dictionary[Vector2i, int] = {
 	Vector2i.LEFT: 1,
 	Vector2i.RIGHT: 2,
 }
-const CLIFF_CORNER_RIMS: Dictionary[Vector2i, int] = {
-	Vector2i(-1, -1): 3,
-	Vector2i(1, -1): 4,
+## Under the segments, cliff.png has 32x32 overlays for a raised grass top,
+## each drawn over the whole top. First the rims (outline, earth edge, grass
+## lip) along the sides that drop away, all of them in one frame so their
+## corners join in a curve: the frame is the sum of the bits of those sides.
+## The front rim marks a cliff face you can't jump down (a ledge's front has
+## the grass lip on its face instead).
+## Then the notches of the inner back corners, then a ledge's grass lip on its
+## drop side (back, left, right), which takes the place of the rim there.
+const CLIFF_RIM_Y: float = 64.0
+const CLIFF_RIMS: Dictionary[Vector2i, int] = {
+	Vector2i.UP: 1,
+	Vector2i.LEFT: 2,
+	Vector2i.RIGHT: 4,
+	Vector2i.DOWN: 8,
 }
-## Width of the dark line down the open end of a cliff face, in pixels, and
-## how far above the ground it stops (the grass at the cliff's foot).
-const CLIFF_END_WIDTH: float = 1.0
-const CLIFF_FOOT_HEIGHT: float = 3.0
+const CLIFF_CORNER_RIMS: Dictionary[Vector2i, int] = {
+	Vector2i(-1, -1): 16,
+	Vector2i(1, -1): 17,
+}
+const CLIFF_GRASS_LIPS: Dictionary[Vector2i, int] = {
+	Vector2i.UP: 18,
+	Vector2i.LEFT: 19,
+	Vector2i.RIGHT: 20,
+}
+## Last, the wide curve at an inner front corner, centred on the corner: where
+## a top's front edge meets the side rim of the top in front of it on that
+## side (owner's feedback, 2026-12-11: round these more).
+const CLIFF_FRONT_FILLETS: Dictionary[Vector2i, int] = {
+	Vector2i.LEFT: 21,
+	Vector2i.RIGHT: 22,
+}
+## Radius of that curve, in pixels: FILLET_RADIUS in build_tiles.py. The face
+## under it follows the same curve.
+const CLIFF_FILLET_RADIUS: float = 12.0
+## Grass rows at the bottom of a face segment: CLIFF_FOOT_ROWS in build_tiles.py.
+const CLIFF_FOOT_ROWS: float = 3.0
+## house.png (tools/sprite_gen/build_tiles.py → build_house()): wall face
+## segments the size of CLIFF_SEGMENT, columns the frames below and rows the
+## open ends (CLIFF_END_BITS, as in cliff.png); then the wall top and the two
+## indoor floor tiles.
+const HOUSE_FRAME_TOP: int = 0
+const HOUSE_FRAME_WINDOW: int = 1
+const HOUSE_FRAME_MIDDLE: int = 2
+const HOUSE_FRAME_BOTTOM: int = 3
+const HOUSE_FRAME_SINGLE: int = 4
+const HOUSE_WALL_TOP_REGION := Rect2(0, 64, 32, 32)
+const HOUSE_FLOOR_REGIONS: Array[Rect2] = [Rect2(32, 64, 32, 32), Rect2(64, 64, 32, 32)]
 ## Size of one frame of stairs.png, and the frame for each direction a ramp
 ## goes up toward.
 const STAIRS_FRAME := Vector2(32, 48)
@@ -118,6 +159,7 @@ var _door_height: float
 var _ground: TerrainPainter
 var _cliff_texture: Texture2D
 var _stairs_texture: Texture2D
+var _house_texture: Texture2D
 ## Every shape of every wall, top, ramp and roof -> the height of the block it
 ## belongs to, for set_materials().
 var _shape_levels: Dictionary[CanvasItem, int] = {}
@@ -145,13 +187,20 @@ func _init(map: Node2D, layout: GymLayout, level_height: float, door_height: flo
 	_door_height = door_height
 
 
-## Sets the art outdoor blocks are drawn with: ground gives the grass tiles for
-## block tops, cliff_texture the front faces and stairs_texture the ramps. Any
-## of them may be null. Call before adding blocks.
-func set_art(ground: TerrainPainter, cliff_texture: Texture2D, stairs_texture: Texture2D) -> void:
+## Sets the art blocks are drawn with: ground gives the grass tiles for block
+## tops, cliff_texture the front faces, stairs_texture the ramps and
+## house_texture the building walls. Any of them may be null. Call before
+## adding blocks.
+func set_art(
+		ground: TerrainPainter,
+		cliff_texture: Texture2D,
+		stairs_texture: Texture2D,
+		house_texture: Texture2D,
+) -> void:
 	_ground = ground
 	_cliff_texture = cliff_texture
 	_stairs_texture = stairs_texture
+	_house_texture = house_texture
 
 
 ## Adds a cell's front face, and its top or ramp if it has one. Not for door,
@@ -180,14 +229,19 @@ func add_lintel(cell: Vector2i) -> void:
 	var bottom := float((cell.y + 1) * TILE)
 	var top_area := Rect2(cell.x * TILE, cell.y * TILE - lift, TILE, TILE)
 	var is_house: bool = _layout.is_part_of_building(cell)
-	_add_rect(lintel_top, top_area, COLOR_HOUSE_TOP if is_house else COLOR_WALL_TOP)
+	_add_wall_top(lintel_top, top_area, is_house)
 	if _layout.get_height(cell + Vector2i.UP) < height:
 		var edge := Rect2(top_area.position, Vector2(TILE, WALL_EDGE_WIDTH))
 		_add_rect(lintel_top, edge, _edge_color(is_house))
 	if not _layout.is_horizontal_passage(cell) or lift <= _door_height:
 		return
 	var face := Rect2(cell.x * TILE, bottom - lift, TILE, lift - _door_height)
-	_add_rect(lintel, face, COLOR_HOUSE_FRONT if is_house else COLOR_WALL_FRONT)
+	if is_house and _house_texture != null:
+		# The top of a wall segment: its beam, cut off above the opening.
+		var region := Rect2(HOUSE_FRAME_TOP * CLIFF_SEGMENT.x, 0.0, TILE, face.size.y)
+		_add_rect(lintel, face, Color.WHITE, _house_texture, region)
+	else:
+		_add_rect(lintel, face, COLOR_HOUSE_FRONT if is_house else COLOR_WALL_FRONT)
 
 
 ## Gives a shape made elsewhere (a roof) the material for a block height, now
@@ -227,17 +281,19 @@ func _add_top(cell: Vector2i) -> void:
 	var is_grass: bool = _ground != null and not is_house
 	if is_grass:
 		var full := TerrainPainter.FULL_MASK
-		var coords := _ground.pick_tile(GymLayout.Ground.GRASS, full, cell)
-		_add_rect(top, area, Color.WHITE, _ground.get_texture(), Rect2(_ground.get_region(coords)))
-		if _cliff_texture != null:
-			_add_cliff_rims(top, cell, area)
+		var tile := _ground.pick_tile(GymLayout.Ground.GRASS, full, cell)
+		_add_rect(top, area, Color.WHITE, _ground.get_texture(tile), Rect2(_ground.get_region(tile)))
 	elif is_house:
-		_add_rect(top, area, COLOR_HOUSE_TOP)
+		_add_wall_top(top, area, true)
 	else:
 		_add_rect(top, area, COLOR_WALL_TOP.lightened(TOP_LIGHTEN_PER_LEVEL * (height - 1)))
-	if not is_grass or _cliff_texture == null:
-		_add_edge_strips(top, cell, area, _edge_color(is_house))
 	var drop := _layout.get_ledge_drop(cell)
+	if is_grass and _cliff_texture != null:
+		_add_cliff_rims(top, cell, area, drop)
+		if drop != Vector2i.DOWN:
+			_add_front_fillets(cell, area)
+		return
+	_add_edge_strips(top, cell, area, _edge_color(is_house))
 	if drop != Vector2i.ZERO:
 		_add_rect(top, _get_side_strip(area, drop), COLOR_LEDGE_LIP)
 
@@ -256,17 +312,84 @@ func _add_edge_strips(top: Node2D, cell: Vector2i, area: Rect2, color: Color) ->
 			_add_rect(top, Rect2(x, area.position.y, edge, edge), color)
 
 
-## Adds the cliff rims to a grass top: on each side (not the front) whose
-## neighbour is lower, and in each inner back corner, so the edge reads as a
-## drop and not as flat grass.
-func _add_cliff_rims(top: Node2D, cell: Vector2i, area: Rect2) -> void:
+## Adds the cliff rims to a grass top: along every side (not the front) whose
+## neighbour is lower, as one overlay so the corners join, and in each inner
+## back corner, so the edge reads as a drop and not as flat grass. A ledge's
+## drop side (drop, or Vector2i.ZERO) gets a grass lip instead: the edge you
+## can jump down from (a south drop shows it on the face).
+func _add_cliff_rims(top: Node2D, cell: Vector2i, area: Rect2, drop: Vector2i) -> void:
+	var rim_frame: int = 0
 	for side: Vector2i in CLIFF_RIMS:
-		if _is_lower(cell, side):
-			_add_rect(top, area, Color.WHITE, _cliff_texture, _get_rim_region(CLIFF_RIMS[side]))
+		if _is_lower(cell, side) and side != drop:
+			rim_frame += CLIFF_RIMS[side]
+	if rim_frame > 0:
+		_add_rect(top, area, Color.WHITE, _cliff_texture, _get_rim_region(rim_frame))
+	if CLIFF_GRASS_LIPS.has(drop):
+		_add_rect(top, area, Color.WHITE, _cliff_texture, _get_rim_region(CLIFF_GRASS_LIPS[drop]))
 	for back_corner: Vector2i in CLIFF_CORNER_RIMS:
 		if _is_inner_corner(cell, back_corner):
 			var region := _get_rim_region(CLIFF_CORNER_RIMS[back_corner])
 			_add_rect(top, area, Color.WHITE, _cliff_texture, region)
+
+
+## Adds the wide curve at each inner front corner of a top: its front drops
+## (a cliff face below it), the cell beside it on that side is no lower, and
+## the cell in front of that one is a top of the same height, whose side rim
+## runs on down from the corner. The curve is its own piece centred on the
+## corner, sorting just after that top, so it draws over both tops and the
+## face.
+func _add_front_fillets(cell: Vector2i, area: Rect2) -> void:
+	if not _is_lower(cell, Vector2i.DOWN):
+		return
+	var height := _layout.get_height(cell)
+	for side: Vector2i in CLIFF_FRONT_FILLETS:
+		var beside_front := cell + side + Vector2i.DOWN
+		var is_inner: bool = (
+				not _is_lower(cell, side)
+				and _layout.get_height(beside_front) == height
+				and not _layout.is_ramp(beside_front)
+				and not _layout.is_part_of_building(beside_front)
+		)
+		if not is_inner:
+			continue
+		var fillet_name := "Fillet_%d_%d_%d" % [cell.x, cell.y, side.x]
+		var sort_y := GymMap.get_top_sort_y(beside_front) + 0.5
+		var fillet := _make_piece(fillet_name, cell, sort_y, height)
+		var corner_x: float = area.position.x if side.x < 0 else area.end.x
+		_add_curved_face(fillet, cell, side, corner_x)
+		var rect := Rect2(Vector2(corner_x, area.end.y) - Vector2.ONE * TILE * 0.5, Vector2.ONE * TILE)
+		_add_rect(fillet, rect, Color.WHITE, _cliff_texture, _get_rim_region(CLIFF_FRONT_FILLETS[side]))
+
+
+## Bends the end of a cell's face round an inner front corner, so the wall
+## curves with the rim above it: each pixel column within the curve's radius
+## of the corner is drawn again, moved down to where the curved edge is. The
+## curve's grass covers the face above it. corner_x: the corner, in map space.
+func _add_curved_face(piece: Node2D, cell: Vector2i, side: Vector2i, corner_x: float) -> void:
+	var bottom_height := _layout.get_edge_height(cell + Vector2i.DOWN, Vector2i.UP)
+	var top_height := _layout.get_edge_height(cell, Vector2i.DOWN)
+	var radius := CLIFF_FILLET_RADIUS
+	var bottom := float((cell.y + 1) * TILE)
+	for column: int in int(radius):
+		# How far the curved edge is below the straight one in this column.
+		var from_centre: float = radius - (column + 0.5)
+		var drop: float = ceilf(radius - sqrt(radius * radius - from_centre * from_centre) - 0.5)
+		var x: float = corner_x + column if side.x < 0 else corner_x - column - 1.0
+		var texture_x: float = column if side.x < 0 else TILE - column - 1.0
+		for level: int in range(bottom_height, top_height):
+			var segment_top: float = bottom - (level + 1) * _level_height + drop
+			var region := _get_face_region(cell, level, bottom_height, top_height)
+			region = Rect2(region.position + Vector2(texture_x, 0.0), Vector2(1.0, region.size.y))
+			if level == bottom_height and drop > 0.0:
+				# Keep the foot on the ground: drop the lip, squeeze out middle rows.
+				var body: float = maxf(_level_height - CLIFF_FOOT_ROWS - drop, 0.0)
+				var foot_region := Rect2(region.position + Vector2(0.0, _level_height - CLIFF_FOOT_ROWS), Vector2(1.0, CLIFF_FOOT_ROWS))
+				_add_rect(piece, Rect2(x, segment_top, 1.0, body), Color.WHITE, _cliff_texture, Rect2(region.position, Vector2(1.0, body)))
+				_add_rect(piece, Rect2(x, bottom - CLIFF_FOOT_ROWS, 1.0, CLIFF_FOOT_ROWS), Color.WHITE, _cliff_texture, foot_region)
+			else:
+				_add_rect(piece, Rect2(x, segment_top, 1.0, _level_height), Color.WHITE, _cliff_texture, region)
+			if level > bottom_height:
+				_add_rect(piece, Rect2(x, segment_top + _level_height - 1.0, 1.0, 1.0), COLOR_CLIFF_SEAM)
 
 
 ## Returns the area of cliff.png that holds one rim overlay.
@@ -326,6 +449,7 @@ func _add_faces(cell: Vector2i) -> void:
 	var is_ledge_front: bool = _layout.get_ledge_drop(cell) == Vector2i.DOWN
 	var is_house: bool = _layout.is_part_of_building(cell)
 	var is_cliff: bool = _cliff_texture != null and not is_house
+	var is_timbered: bool = _house_texture != null and is_house
 	var color: Color = COLOR_LEDGE_FRONT if is_ledge_front else COLOR_WALL_FRONT
 	if is_house:
 		color = COLOR_HOUSE_FRONT
@@ -335,29 +459,74 @@ func _add_faces(cell: Vector2i) -> void:
 		var segment_top: float = bottom - (level + 1) * _level_height
 		var area := Rect2(cell.x * TILE, segment_top, TILE, _level_height)
 		if is_cliff:
-			# The top segment has the grass lip hanging over it; the bottom one
-			# stands in the grass.
-			var frame: int = 0
-			if level < top_height - 1:
-				frame += CLIFF_FRAME_NOT_TOP
-			if level == bottom_height:
-				frame += CLIFF_FRAME_BOTTOM
-			var region := Rect2(Vector2(frame * CLIFF_SEGMENT.x, 0.0), CLIFF_SEGMENT)
+			var region := _get_face_region(cell, level, bottom_height, top_height)
 			_add_rect(face, area, Color.WHITE, _cliff_texture, region)
-			for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
-				if not _has_face_at(cell + side, level):
-					var x: float = area.position.x if side.x < 0 else area.end.x - CLIFF_END_WIDTH
-					var line_height: float = area.size.y
-					if level == bottom_height:
-						line_height -= CLIFF_FOOT_HEIGHT
-					var end_line := Rect2(x, area.position.y, CLIFF_END_WIDTH, line_height)
-					_add_rect(face, end_line, COLOR_OUTLINE)
+		elif is_timbered:
+			var region := _get_house_face_region(cell, level, bottom_height, top_height)
+			_add_rect(face, area, Color.WHITE, _house_texture, region)
+			continue
 		else:
 			_add_rect(face, area, color)
 		if level > bottom_height:
 			# A dark seam where this segment sits on the one below.
 			var seam := Rect2(area.position.x, area.end.y - 1.0, TILE, 1.0)
 			_add_rect(face, seam, seam_color)
+
+
+## Returns the part of cliff.png for the segment of a cell's face at a level.
+## The top segment has a lip: grass only on a ledge's front, which you can
+## jump down, earth on any other cliff. The bottom one stands in the grass.
+## Open ends (_is_open_face_end) pick the row.
+func _get_face_region(cell: Vector2i, level: int, bottom_height: int, top_height: int) -> Rect2:
+	var is_bottom: bool = level == bottom_height
+	var frame: int = CLIFF_FRAME_BOTTOM if is_bottom else CLIFF_FRAME_MIDDLE
+	if level == top_height - 1:
+		var is_ledge_front: bool = _layout.get_ledge_drop(cell) == Vector2i.DOWN
+		var lip_frames := CLIFF_FRAMES_GRASS_LIP if is_ledge_front else CLIFF_FRAMES_EARTH_LIP
+		frame = lip_frames[1] if is_bottom else lip_frames[0]
+	var ends: int = 0
+	for side: Vector2i in CLIFF_END_BITS:
+		if _is_open_face_end(cell, side, level):
+			ends += CLIFF_END_BITS[side]
+	return Rect2(Vector2(frame, ends) * CLIFF_SEGMENT, CLIFF_SEGMENT)
+
+
+## Returns the part of house.png for the segment of a house wall's face at a
+## level: a beam along the top segment, a stone footing on the bottom one, and
+## a window in the top segment of every other bay of a building's outside
+## (south) wall, not at its corners. Open ends pick the row, as for cliffs.
+func _get_house_face_region(cell: Vector2i, level: int, bottom_height: int, top_height: int) -> Rect2:
+	var is_top: bool = level == top_height - 1
+	var is_bottom: bool = level == bottom_height
+	var frame: int = HOUSE_FRAME_MIDDLE
+	if is_top and is_bottom:
+		frame = HOUSE_FRAME_SINGLE
+	elif is_bottom:
+		frame = HOUSE_FRAME_BOTTOM
+	elif is_top:
+		frame = HOUSE_FRAME_WINDOW if _has_window(cell) else HOUSE_FRAME_TOP
+	var ends: int = 0
+	for side: Vector2i in CLIFF_END_BITS:
+		if _is_open_face_end(cell, side, level):
+			ends += CLIFF_END_BITS[side]
+	return Rect2(Vector2(frame, ends) * CLIFF_SEGMENT, CLIFF_SEGMENT)
+
+
+## Returns true if a house wall cell gets a window: in the building's south
+## wall, every other cell from its west corner, never a corner.
+func _has_window(cell: Vector2i) -> bool:
+	var rect := _layout.get_building_rect(_layout.get_building_of(cell))
+	var is_corner: bool = cell.x == rect.position.x or cell.x == rect.end.x - 1
+	return cell.y == rect.end.y - 1 and not is_corner and (cell.x - rect.position.x) % 2 == 1
+
+
+## Adds the flat top of a wall (a house's timber top plate, or a placeholder
+## colour) over area.
+func _add_wall_top(piece: Node2D, area: Rect2, is_house: bool) -> void:
+	if is_house and _house_texture != null:
+		_add_rect(piece, area, Color.WHITE, _house_texture, HOUSE_WALL_TOP_REGION)
+	else:
+		_add_rect(piece, area, COLOR_HOUSE_TOP if is_house else COLOR_WALL_TOP)
 
 
 ## Adds the shadow an outdoor block casts on the ground to its right, if that
@@ -381,6 +550,17 @@ func _add_cast_shadow(cell: Vector2i) -> void:
 	polygon.color = COLOR_CLIFF_SHADOW
 	polygon.polygon = ShapeUtils.rect_points(Rect2(right.x * TILE, cell.y * TILE, width, TILE))
 	_shadows.add_child(polygon)
+
+
+## Returns true if the segment of a cell's face at a level shows its end on
+## one side (left or right): the cell beside it has no face there, and the
+## ground in front of that cell is no higher than the segment. Where it is
+## higher (an inner corner, the raised ground turning toward the camera), that
+## top covers the end, so the face just meets its rim.
+func _is_open_face_end(cell: Vector2i, side: Vector2i, level: int) -> bool:
+	if _has_face_at(cell + side, level):
+		return false
+	return _layout.get_edge_height(cell + side + Vector2i.DOWN, Vector2i.UP) <= level
 
 
 ## Returns true if a cell's front face has a segment at a level: the face

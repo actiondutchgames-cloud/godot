@@ -1,6 +1,6 @@
 # World Art
 
-The art of the world itself: ground tiles (grass, dark grass, dirt paths), stairs, cliff faces and trees, the generator that draws them, and how the game and the editor use them. The rules every piece of art follows (outline, shading, palette) are in [ArtStyle.md](ArtStyle.md); the grid, height levels and draw order are in [World.md](World.md).
+The art of the world itself: ground tiles (grass, dark grass, dirt paths, water), stairs, cliff faces, trees, houses and fences, the generator that draws them, and how the game and the editor use them. The rules every piece of art follows (outline, shading, palette) are in [ArtStyle.md](ArtStyle.md); the grid, height levels and draw order are in [World.md](World.md).
 
 **First pass (2026-12-11).** Built on the owner's request ("add some depth into the world art": grass, dirt paths, stairs, darker grass, grass with one flower, two flowers and strands sticking up, then trees). Choices marked *working choice* were Claude's and are listed at the bottom to confirm.
 
@@ -9,11 +9,15 @@ The art of the world itself: ground tiles (grass, dark grass, dirt paths), stair
 | File | What it is | Made by |
 |---|---|---|
 | `assets/sprites/tiles/ground.png` | Every 32×32 ground tile (layout below) | `tools/sprite_gen/build_tiles.py` |
-| `assets/sprites/tiles/ground_tileset.tres` | The Godot `TileSet` for `ground.png`, with terrains for editor painting | same script |
+| `assets/sprites/tiles/water.png` | The water tiles (sunken, with banks), each followed by its ripple frames (layout under "Water") | same script |
+| `assets/sprites/tiles/grass_sway.png` | The decorated grass tiles (tall grass, flowers), each followed by its sway frames (layout under "Swaying grass") | same script |
+| `assets/sprites/tiles/ground_tileset.tres` | The Godot `TileSet` for `ground.png` (source 0), `water.png` (source 1, animated) and `grass_sway.png` (source 2, animated), with terrains for editor painting | same script |
 | `assets/sprites/tiles/stairs.png` | Stone stairs for ramps, one 32×48 frame per direction | same script |
-| `assets/sprites/tiles/cliff.png` | Top row: front face of a raised block, 32×16 segments (top, middle, one-level, bottom). Below: 32×32 rim overlays for raised tops (back, left, right, two inner corners) | same script |
+| `assets/sprites/tiles/cliff.png` | Top four rows: front face of a raised block, 32×16 segments (columns: top and one-level segments with a grass or earth lip, middle, bottom; rows: no open end, left end, right end, both). Below: 32×32 overlays for raised tops (the sixteen combinations of back, left, right and front rims, two inner corner notches, a ledge's grass lip for back, left and right, then the wide curves for inner front corners, left and right) | same script |
 | `assets/sprites/world/trees.png` | Leafy tree and pine, 64×80 each | same script |
 | `assets/sprites/world/tree_shadow.png` | Soft navy oval under a tree | same script |
+| `assets/sprites/world/house.png` | House walls, wall top, indoor floor, roof and door (layout under "Houses") | same script |
+| `assets/sprites/world/fence.png` | Fence post, rails and gate panel (layout under "Fences and gates") | same script |
 | `scripts/world/terrain_painter.gd` | `TerrainPainter`: picks ground tiles from the terrains in code | — |
 | `scripts/world/tree_prop.gd`, `scenes/world/tree.tscn` | `TreeProp`: a tree you walk behind, with a solid trunk | — |
 
@@ -37,6 +41,14 @@ Each set has the four tones of ArtStyle.md (base, shadow, accent, detail). The g
 | Bark | `#7a5234` | `#5c3a22` | `#9a6a40` | `#3f2616` | tree trunks |
 | Leaves | `#4f9446` | `#3b7639` | `#6fb35a` | `#2a5a2e` | leafy tree |
 | Pine | `#3d7c52` | `#2d6142` | `#59a065` | `#1f4733` | pine |
+| Water | `#5f9fc6` | `#4a82af` | `#9fd0e6` | `#3a6a94` | water (shadow: the bank's shadow on it; accent: ripples) |
+| Plaster | `#e6d9bc` | `#cdbd98` | `#f4ecd6` | `#a8966f` | house walls |
+| Timber | `#6b4630` | `#523422` | `#87593b` | `#382114` | house framing, wall tops, door frame |
+| Roof | `#a8513b` | `#87402f` | `#c66e50` | `#5e2a20` | roof shingles (the back slope uses a darker set, `#87402f` base) |
+| Plank | `#b08657` | `#97714a` | `#c89e6c` | `#6e5034` | indoor floor, door |
+| Glass | `#5d7fa6` | `#46658a` | `#b4d0e6` | `#2f4766` | windows |
+
+House footings use the Stone set; fences and gates use Bark; the door's straps are iron `#4a4a58`.
 
 Flowers use the fixed eye-glint white `#fffbf0` (shade `#d8d0c0`), the pink cloth tones `#e8909c` / `#bd6878`, a blue `#8fa8e0` / `#6680bf`, and the gold `#eac45c` for their middles.
 
@@ -48,24 +60,43 @@ Flowers use the fixed eye-glint white `#fffbf0` (shade `#d8d0c0`), the pink clot
 
 | Rows | Tiles |
 |---|---|
-| 0 | Grass: 2 plain, then grass strands, one white flower, two flowers (white and pink), a pink flower, a blue flower, strands with a flower |
-| 1 | Dark grass, the same eight |
+| 0 | Grass: 2 plain (the decorated ones moved to `grass_sway.png`; columns 2–7 are empty) |
+| 1 | Dark grass: 2 plain |
 | 2–7 | Dirt path: the 47 edge tiles, then a second full dirt tile with more pebbles |
 | 8–13 | Dark grass edges: the 47 edge tiles (light grass around the dark), then a second full dark grass tile |
 
 **Edges (the 47-tile layout).** A path or dark grass cell carries its own border: where a neighbour (side or corner) is a different ground, grass reaches about 5 px into the cell, with a wobbly edge and a few blade tips. Grass cells are always plain full tiles. So a path is exactly as wide as the cells marked as path, and a one-cell path is about 22 px of dirt. A corner only matters when both sides next to it are the same ground, which leaves 47 combinations per ground.
 
-**Decorations.** Flowers and strands are just more full grass tiles: in the tile set they have a probability of 0.06 against 1.0 for plain grass, so about one grass cell in seven gets one. Change `DECORATION_PROBABILITY` in the script to change that.
+**Decorations.** Flowers and strands (grass strands, one white flower, two flowers, a pink flower, a blue flower, strands with a flower) are just more full grass tiles, in `grass_sway.png` so they can sway: in the tile set they have a probability of 0.06 against 1.0 for plain grass, so about one grass cell in seven gets one. Change `DECORATION_PROBABILITY` in the script to change that.
+
+### Swaying grass
+
+Owner's ask (2026-12-11): some of the grass moves a little now and then, slowly and cheaply. The decorated tiles (tall grass and flowers, light and dark) are animated tiles: a still frame for 6 s, then a quick gust: the tips lean 1 px right (0.15 s), 2 px (0.25 s), 1 px (0.15 s) and back (`SWAY_LEANS`, `SWAY_DURATIONS`). Grass strands bend more at the top than at the root; a flower's head nods 1 px. Each tile on the map starts its cycle at a random time (tile animation mode "random start times"), so they don't move together (*working choice*). It's a tile animation, so it costs nothing per frame in script and needs no shader. Plain grass doesn't move.
+
+`grass_sway.png` is 8 tiles wide: two tiles per row, each followed by its 4 frames; the six grass tiles first, then the six dark grass ones. Raised block tops that pick a decorated tile show its still frame.
 
 **Dark grass next to a path:** there's only a light grass edge for each, so the Gym tells the dark grass to treat path cells as its own (`TerrainPainter.joins`) and only the path's edge shows between them. A dirt path with a dark grass edge would need its own 47 tiles.
 
 ### Painting in the editor
 
-`ground_tileset.tres` has one terrain set (mode **Match Corners and Sides**) with three terrains: 0 Grass, 1 Dirt path, 2 Dark grass. Add a `TileMapLayer`, give it this tile set, open the **Terrains** tab and paint: Godot picks the edge tiles and scatters the flowers by itself. Checked: Godot's own terrain painting picks the same tiles as `TerrainPainter`.
+`ground_tileset.tres` has one terrain set (mode **Match Corners and Sides**) with four terrains: 0 Grass, 1 Dirt path, 2 Dark grass, 3 Water. Add a `TileMapLayer`, give it this tile set, open the **Terrains** tab and paint: Godot picks the edge tiles and scatters the flowers by itself. Checked: Godot's own terrain painting picks the same tiles as `TerrainPainter`.
 
 ### Painting in code: `TerrainPainter`
 
-For levels built from data (the Gym's text layout), `TerrainPainter` (`scripts/world/terrain_painter.gd`) does the same in code: `TerrainPainter.new(tile_set)` reads every tile's terrain and peering bits once; `paint(layer, cells, terrain_at)` fills a `TileMapLayer`, where `terrain_at` is `func(cell) -> int` (-1 leaves a cell empty). A cell's flower or plain tile comes from its position, so the same layout always looks the same. `pick_tile()`, `get_texture()` and `get_region()` give single tiles for drawing elsewhere (block tops).
+For levels built from data (the Gym's text layout), `TerrainPainter` (`scripts/world/terrain_painter.gd`) does the same in code: `TerrainPainter.new(tile_set)` reads every tile's terrain and peering bits once, from every atlas source of the tile set; `paint(layer, cells, terrain_at)` fills a `TileMapLayer`, where `terrain_at` is `func(cell) -> int` (-1 leaves a cell empty). A cell's flower or plain tile comes from its position, so the same layout always looks the same. `pick_tile()` gives a single tile as a `Vector3i` (atlas x, y and source id), and `get_texture(tile)` and `get_region(tile)` let it be drawn elsewhere (block tops).
+
+## Water
+
+Owner's ask (2026-12-11): water slightly below the ground around it, with a small ripple. Rules (it blocks movement for now) are in World.md → "Water".
+
+`water.png` is 8 tiles wide: two water tiles per row, each followed by its ripple frames (`WATER_FRAMES`, 4). Rows 0–23 hold the 47 edge tiles in the same order as the dirt path's; the last row has two more full water tiles with other ripples (`WATER_VARIANTS`), picked as often as the plain one so open water doesn't repeat every cell. In the tile set every water tile animates through its frames, `WATER_FRAME_DURATION` (0.3 s) each; all water ripples in step.
+
+**Sunken look** (*working choice*). Like a path, a water cell carries its own border: the grass reaches about 5 px into it on every side that borders other ground. Below the grass the ground drops a little to the water, and you see the earth bank (cliff colours) the way you'd see it from the camera:
+- **North bank** (the side facing the camera): an earth face 4 px high (`BANK_HEIGHT`, a quarter of a level): shaded under the grass, a few pebbles, a dark wet line at the waterline.
+- **West bank:** 2 px of shaded earth (it faces away from the light). **East bank:** 2 px of lit earth. **South bank:** only a 1 px earth lip shows under the grass edge, since its face points away from the camera.
+- **Shadow:** the bank shades the water next to it on the north (2 rows) and west (1 column), since light comes from the top left.
+
+**Ripples:** six per tile, scattered from the tile's seed and kept off its edges. Each is a short glint in the water's accent tone that widens, splits in two and is gone over the four frames, each starting at a different point, so the water shimmers in place instead of flowing. No outline on water (it's flat ground).
 
 ## Stairs
 
@@ -80,12 +111,34 @@ Ramps (World.md → "Height levels") are drawn as stone stairs from `stairs.png`
 ## Cliff faces and block tops
 
 Outdoor raised blocks (`#`, `1`–`9`, ledges) are grassy earth cliffs (*working choice*):
-- **Top:** a full grass tile (picked by `TerrainPainter` like the ground). On each side that drops away (back, left, right; the front has the face) a **cliff rim** is laid over it: the navy outline on the outside, a band of earth (lit on the back and left, shaded on the right) and a wobbly grass lip, plus a small notch in inner back corners. So a raised top reads as the top of a cliff and not as flat grass (owner's feedback, 2026-12-11: plain green edges made it look like walking on top when walking behind). Ledges keep their gold lip.
+- **Top:** a full grass tile (picked by `TerrainPainter` like the ground). On each side that drops away (back, left, right; the front has the face) a **cliff rim** is laid over it: the navy outline on the outside, a band of earth (lit on the back and left, shaded on the right) and a wobbly grass lip, plus a small notch in inner back corners. A cliff you can't jump down also gets a **front rim** along its front edge, the same earth band with the navy outline between it and the face, so it reads as a cliff edge and not a step (owner, 2026-12-11). All the rims of one top are a single overlay (frame = 1 back + 2 left + 4 right + 8 front), so where two meet the outline runs unbroken round a rounded corner (radius `RIM_CORNER_RADIUS`, 5 px; outside the curve it paints plain grass, the ground behind) instead of two harsh lines meeting. At a front corner the side's band runs on straight down into the face. Inner back corners get a quarter ring that joins the two neighbours' rims in a curve. **Inner front corners** (a top's front edge meeting the side rim of the top in front of it beside it) get a wider curve (`FILLET_RADIUS`, 12 px): its own piece centred on the corner, with a little grass inside the curve over the top of the face, as the owner allowed (`GymBlockBuilder._add_front_fillets`) (owner's feedback, 2026-12-11: corners where levels meet should be smooth and a bit rounded). So a raised top reads as the top of a cliff and not as flat grass (owner's feedback, 2026-12-11: plain green edges made it look like walking on top when walking behind).
 - **Cast shadow:** light comes from the left, so a block casts a see-through navy strip on the floor along its right side, 5 px wide per level of drop (`CLIFF_SHADOW_PER_LEVEL`). It sits on the floor, under everything that stands.
-- **Face:** one `cliff.png` segment per level, with a dark seam between segments. Frames: 0 the top segment (grass hanging over its edge), 1 a middle segment (plain earth and stones), 2 a face one level high (lip and foot), 3 the bottom segment. The foot is covered by grass growing up against the cliff, with blades poking into a dark contact line, so the cliff stands in the grass instead of ending on a hard line (owner's feedback, 2026-12-11).
-- **Open ends:** where a face stops (the cell beside it has no face at that level), a 1 px navy outline runs down its end, stopping above the grass at the foot.
+- **Face:** one `cliff.png` segment per level, with a dark seam between segments. Frames: 0 the top segment with a grass lip, 1 a middle segment (plain earth and stones), 2 a face one level high with a grass lip and foot, 3 the bottom segment, 4 and 5 the top and one-level segments with an earth lip. The foot is covered by grass growing up against the cliff, with blades poking into a dark contact line, so the cliff stands in the grass instead of ending on a hard line (owner's feedback, 2026-12-11).
+- **Open ends:** where a face stops (the cell beside it has no face at that level), its segment comes from the row with that end open: a 1 px navy outline down the end, stopping above the grass at the foot, and on the top segment the side rim's earth band carried down over the grass lip, so the rim turns the corner into the face. An end is not open at an inner corner, where the raised ground beside it comes toward the camera (the cell in front of the neighbour is as high as the segment): there the face just meets that top's rim, with no second outline (`GymBlockBuilder._is_open_face_end`).
+- **Lips: grass where you can jump down, earth where you can't** (owner, 2026-12-11). A ledge's drop side has grass hanging over the edge: on the face's top segment for a south drop, or a grass lip overlay (navy outline, grass) in place of the rim for a north, west or east drop. Every other cliff face has a plain earth lip on its top segment (lit earth, a few stones overhanging), the same earth as the rims, so the two read apart at a glance. No gold anywhere (the gold lip remains only on the placeholder blocks drawn without art).
 
-Building walls (`B`) keep their placeholder colours until there's building art.
+Where a top's front edge meets an inner front corner, the face under it follows the same 12 px curve: each column of the face nearest the corner drops by the curve's depth at that column, and the bottom segment loses rows from its middle so its grassy foot stays on the ground (`GymBlockBuilder._add_curved_face`) (owner's feedback, 2026-12-11: the wall itself should curve, not only its lip).
+
+## Houses
+
+Owner's ask (2026-12-11): buildings in line with the quality of the water and terrain. Half-timbered houses (*working choice*): cream plaster between dark timber, on a stone footing, under a red shingle roof.
+
+- **Walls:** one 32×16 segment per level, like cliffs. Every segment has a timber post at its left, so a long wall reads as framed bays. The top segment has a timber beam along its top; the bottom one a stone footing (two courses, dark contact line at the ground). A one-level wall has both. Open ends get a timber corner post and the navy outline (the same `_is_open_face_end` rule as cliffs). Every other bay of a building's south wall has a small four-pane window, never at a corner (`GymBlockBuilder._has_window`). No seam between house segments.
+- **Wall tops** (seen when the roof is off): the timber top plate, boards running east–west. Their edges are dark timber.
+- **Indoor floor:** warm boards running east–west, staggered joints, two variants in a checkerboard.
+- **Roof** (`GymRoof`): the back slope in darker shingles, the front slope lit, a ridge cap between them, a fascia board along the eave with a 2 px see-through shadow on the wall below, and a navy outline round the gable ends. The shingle patch is 64×24 (four rows, every other row offset half a shingle, some shingles weathered darker or newer) so a big roof doesn't repeat every 32 px. The roof draws on whole map pixels so its tiles line up.
+- **Door** (`DoorView`): four vertical boards, two iron straps and a brass ring, in a dark timber frame. As it swings, the art narrows with the panel and the outline is drawn round it.
+
+`house.png` (160×146): rows 0–3 are the wall segments, columns top, top with a window, middle, bottom, one-level; rows no open end, left, right, both (32×16 each). At y 64: the wall top and the two floor tiles (32×32). At y 96: the front shingles (64×24), the back shingles (64×24), then the ridge (32×6) and below it the eave (32×6). At y 120: the door panel (28×26). The Godot side reads these as `HOUSE_*` constants in `GymBlockBuilder`, the `*_REGION` constants in `GymRoof` and `DoorView`.
+
+## Fences and gates
+
+Fences and gates in bark-brown wood with the navy outline (*working choice*):
+- **Post:** squared, lit on the left, a pointed cap and a darker damp foot (7×20 with its outline).
+- **Rails:** two boards with an outline above and below, at the rail heights the solids use (5 and 11 px); toward a north or south neighbour, the boards are seen from above as a narrow strip. A fence draws its north rails behind the post and its south rails in front.
+- **Gate:** two fence posts and a panel of five upright slats on two rails. Like the door, the panel narrows as it swings, with the outline round it.
+
+`fence.png` (32×34): post at (0, 0), east–west rails (16×10) at (8, 0), north–south rail (4×16) at (24, 0), gate panel (26×14) at (0, 20). The fence's solids (`GymFence.get_solids`) didn't change.
 
 ## Trees
 
@@ -100,8 +153,8 @@ Building walls (`B`) keep their placeholder colours until there's building art.
 
 ## Adding art
 
-- **A new grass decoration:** draw it in `grass_set()` (and it appears for dark grass too), keep `ground.png` 8 tiles wide (rows 0 and 1 are full), rerun.
-- **A new ground (sand, stone path):** a new terrain in `TERRAIN_INFO`, a texture function, 47 edge tiles with `edge_tile()` and 6 more rows in `build_ground()`, then a value in `GymLayout.Ground` and a layout symbol.
+- **A new grass decoration:** draw it in `grass_set()`, taking `lean` so it sways (it appears for dark grass too), rerun. `grass_sway.png` grows a row for every two tiles.
+- **A new ground (sand, stone path):** a new terrain in `TERRAIN_INFO`, a texture function, 47 edge tiles with `edge_tile()` and 6 more rows in `build_ground()`, then a value in `GymLayout.Ground` and a layout symbol. An animated ground goes in its own atlas source like water (`build_water()`).
 - **A new tree:** a drawing function, a frame in `build_trees()` (widen the sheet), a `TreeProp.Variant` with its trunk size, a layout symbol in `GymLayout.TREE_CHARS`, and `hframes` in `tree.tscn`.
 
 ## Working choices to confirm (TBD)
@@ -115,5 +168,9 @@ Claude made these to get a first pass in; the owner should confirm or change the
 6. About one grass cell in seven decorated.
 7. Trees take one cell, only the trunk is solid, the see-through circle fades them; trees stand on floor height only (not on raised blocks) for now.
 8. Folders: `assets/sprites/tiles/` (with the tile set next to its texture) and `assets/sprites/world/` for props.
+9. Water (2026-12-11): its colours; the sunken look drawn as a 4 px earth bank on the north side, thin side banks and a lip on the south; the bank's shadow on the water; ripples as small glints that shimmer in place (4 frames, 0.3 s each) rather than flowing; water in its own atlas source (`water.png`) of the same tile set.
+10. Houses (2026-12-11): half-timbered plaster on a stone footing, timber wall tops, plank floors, red shingle roof, windows in every other bay of the south wall.
+11. Fences and gates (2026-12-11): squared posts with pointed caps, two outlined rails, slatted gate.
+12. Grass sway (2026-12-11): only the decorated tiles sway, a quick 0.55 s gust after 6 s still, each from a random start.
 
-Still open: indoor floor and building art, water, more trees and bushes, wind sway, seasons or time-of-day tints.
+Still open: flowing rivers (a current direction), shore details (reeds, lily pads, stones), bridges, more trees and bushes, tree sway, chimneys and other house details, house art for walls in other directions (a door in a north–south wall), seasons or time-of-day tints.

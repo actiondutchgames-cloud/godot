@@ -16,7 +16,7 @@ The overall look of Weros: palette, shading, outlines and the design choices eve
 | More animations | Jump, hit, crouch, climb, die **in place** (2026-12-11). Attack, talk and others **TBD** | CharacterArt.md |
 | NPC variations | Allowed: keep the rules here, change the details | CharacterArt.md |
 | Monsters | Any size and shape; keep the outline and shading rules unless a family gets its own rule | |
-| Tiles and environment art | **First pass in place** (2026-12-11): grass, dark grass, flowers and strands, dirt paths, stairs, grassy cliffs, a leafy tree and a pine. Claude's working choices listed there to confirm | WorldArt.md |
+| Tiles and environment art | **First pass in place** (2026-12-11): grass, dark grass, flowers and strands, dirt paths, water (sunken, rippling), stairs, grassy cliffs, a leafy tree and a pine. Claude's working choices listed there to confirm | WorldArt.md |
 | UI art, icons, fonts | **TBD**. Placeholder item icons (16×16, outline and left-light shading) and a plain navy inventory screen are in place | Items.md |
 
 ## Look and feel

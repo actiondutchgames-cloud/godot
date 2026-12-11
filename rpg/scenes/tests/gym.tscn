@@ -43,6 +43,8 @@
 [ext_resource type="TileSet" path="res://assets/sprites/tiles/ground_tileset.tres" id="41_ground"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/cliff.png" id="42_cliff"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/stairs.png" id="43_stairs"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/house.png" id="44_house"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/fence.png" id="45_fence"]
 
 [node name="Gym" type="Node2D"]
 texture_filter = 1
@@ -60,6 +62,8 @@ tree_scene = ExtResource("40_tree")
 ground_tileset = ExtResource("41_ground")
 cliff_texture = ExtResource("42_cliff")
 stairs_texture = ExtResource("43_stairs")
+house_texture = ExtResource("44_house")
+fence_texture = ExtResource("45_fence")
 
 [node name="Player" type="Node2D" parent="Map" node_paths=PackedStringArray("sprite")]
 unique_name_in_owner = true

@@ -11,11 +11,12 @@ extends RefCounted
 ## leads up to them. Ledges are one-way: you can drop off them but not climb
 ## them. Building walls ring an indoor floor; each connected patch of indoor
 ## floor, with the walls and doors around it, is one building. Floor cells also
-## say what ground they are (grass, dirt path, dark grass) and may hold a tree.
+## say what ground they are (grass, dirt path, dark grass, water) and may hold a
+## tree. Water sits a little below the grass and can't be walked into (yet).
 
 ## What the ground of a cell is. The numbers are the terrains of
 ## assets/sprites/tiles/ground_tileset.tres.
-enum Ground { GRASS, PATH, DARK_GRASS }
+enum Ground { GRASS, PATH, DARK_GRASS, WATER }
 
 const WALL_CHAR: String = "#"
 const PLAYER_START_CHAR: String = "P"
@@ -26,6 +27,7 @@ const GATE_CHAR: String = "G"
 const FENCE_CHAR: String = "="
 const PATH_CHAR: String = ":"
 const DARK_GRASS_CHAR: String = ";"
+const WATER_CHAR: String = "~"
 ## Tree symbol -> the kind of tree. A tree stands on grass at floor height.
 const TREE_CHARS: Dictionary[String, TreeProp.Variant] = {
 	"T": TreeProp.Variant.LEAFY,
@@ -49,6 +51,7 @@ const LEDGE_CHARS: Dictionary[String, Vector2i] = {
 const GROUND_CHARS: Dictionary[String, Ground] = {
 	PATH_CHAR: Ground.PATH,
 	DARK_GRASS_CHAR: Ground.DARK_GRASS,
+	WATER_CHAR: Ground.WATER,
 }
 ## The four sides of a cell.
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
@@ -139,11 +142,18 @@ func is_gate(cell: Vector2i) -> bool:
 	return _gates.has(cell)
 
 
-## Returns the ground of a cell: grass unless the layout says otherwise (also
-## outside the room, so paths reaching the edge don't get a border there).
+## Returns the ground of a cell: grass unless the layout says otherwise. Cells
+## outside the room take the ground of the nearest cell inside it, so a river
+## or path running off the edge doesn't get a bank or border there.
 func get_ground(cell: Vector2i) -> Ground:
-	var ground: Ground = _ground.get(cell, Ground.GRASS)
+	var inside := cell.clamp(Vector2i.ZERO, size - Vector2i.ONE)
+	var ground: Ground = _ground.get(inside, Ground.GRASS)
 	return ground
+
+
+## Returns true if the cell is water.
+func is_water(cell: Vector2i) -> bool:
+	return get_ground(cell) == Ground.WATER
 
 
 ## Returns the cells that have a tree, each with its kind of tree.
@@ -236,12 +246,17 @@ func get_outward(cell: Vector2i, is_horizontal: bool) -> int:
 ## Returns true if a character standing in from_cell may move into to_cell,
 ## going by the ground alone (a closed door is the map's business). Allowed:
 ## staying on the same level, going up or down a ramp at either end, and
-## dropping off a ledge in its direction. Leaving the room is never allowed.
+## dropping off a ledge in its direction. Leaving the room and walking into
+## water are never allowed.
 func can_enter(from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	if not has_cell(to_cell):
 		return false
 	if from_cell == to_cell:
 		return true
+	# Swimming later: let swimmers through here (and draw them lower, see
+	# Documentation/World.md → "Water").
+	if is_water(to_cell):
+		return false
 	if is_ramp(from_cell) or is_ramp(to_cell):
 		return _can_cross_ramp(from_cell, to_cell)
 	var from_height := get_height(from_cell)
@@ -336,11 +351,14 @@ func _set_ramp_height(cell: Vector2i) -> void:
 
 
 ## A tree takes the ground most of the cells beside it have, so a tree in a
-## patch of dark grass stands in dark grass. Ties go to grass.
+## patch of dark grass stands in dark grass. Ties go to grass, and a tree never
+## stands in water.
 func _set_tree_ground(cell: Vector2i) -> void:
 	var counts: Dictionary[Ground, int] = {}
 	for side: Vector2i in SIDES:
 		var ground := get_ground(cell + side)
+		if ground == Ground.WATER:
+			continue
 		counts[ground] = counts.get(ground, 0) + 1
 	var best := Ground.GRASS
 	for ground: Ground in counts:
@@ -397,12 +415,13 @@ func _is_barrier(cell: Vector2i) -> bool:
 	)
 
 
-## Returns the first flat floor cell, row by row, or (0, 0) if there is none.
+## Returns the first flat dry floor cell, row by row, or (0, 0) if there is
+## none.
 func _find_first_floor() -> Vector2i:
 	for y: int in size.y:
 		for x: int in size.x:
 			var cell := Vector2i(x, y)
-			if get_height(cell) == 0 and not is_ramp(cell):
+			if get_height(cell) == 0 and not is_ramp(cell) and not is_water(cell):
 				return cell
 	return Vector2i.ZERO
 

@@ -11,7 +11,7 @@ Python scripts that build the player customization parts (guide: `Documentation/
 | `build_options.py` | Writes `data/characters/character_options.tres` (parts and palettes) |
 | `palettes.py` | The colour palettes, used by the two scripts above and the preview |
 | `preview.py` | Bakes sample looks into `previews/` (sheets + an idle/walk/run GIF with shadow and dust) to check the art |
-| `build_tiles.py` | Draws the world art: ground tiles and their TileSet (`assets/sprites/tiles/ground.png`, `ground_tileset.tres`), `stairs.png`, `cliff.png`, and the trees (`assets/sprites/world/`). Overwrites them. See `Documentation/WorldArt.md` |
+| `build_tiles.py` | Draws the world art: ground, water and swaying grass tiles and their TileSet (`assets/sprites/tiles/ground.png`, `water.png`, `grass_sway.png`, `ground_tileset.tres`), `stairs.png`, `cliff.png`, and the trees, houses and fences (`assets/sprites/world/`). Overwrites them. See `Documentation/WorldArt.md` |
 | `build_item_icons.py` | Draws the placeholder 16×16 item icons into `assets/sprites/items/` (outline and shading added automatically). Overwrites them. See `Documentation/Items.md` |
 
 Run from the project folder:

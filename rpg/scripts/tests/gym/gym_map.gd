@@ -38,28 +38,28 @@ const BUILDING_META: StringName = &"building"
 ## character draws in front of a wall exactly when its feet are below the base.
 const FEET_OFFSET: float = 14.0
 const DEFAULT_LAYOUT: String = """
-##########################################
-#..................................T.....#
-#..P.....................................#
-#..:........#####.........BBBBBBBB.......#
-#..:...#######22#....3....B,,,,,,B...T...#
-#..:...####>2222#.........B,,,,,,B.......#
-#..:...#########.....2....B,,,,,,B.....Y.#
-#..:...ssss^#####.........B,,,,,,B.......#
-#..:::::::::::::::::::::::BBBDBBBB.......#
-#..#......:::::::::::::::::::::::::......#
-#.........222..........=====G====....v...#
-#;;;;######............=;;;;:;;;=..####<.#
-#;;;;;;;;;;;.......#...=;;;;:;;;=..####..#
-#;;T;;;;;;.........#...=;;;;:;;;=...^..Y.#
-#;;;;;;;Y..............==========........#
-##########################################
+###############################################~~###
+#..................................T...........~~..#
+#........................................~~~...~~..#
+#..:........#####.........BBBBBBBB.......~~~..~~...#
+#..:...#######22#....3....B,,,,,,B...T...~~~..~~...#
+#..:...####>2222#.........B,,,,,,B............~~~..#
+#..:...#########.....2....B,,,,,,B.....Y.......~~..#
+#..:...ssss^#####.......P.B,,,,,,B.............~~.T#
+#..:::::::::::::::::::::::BBBDBBBB............~~...#
+#..#......::::::::::::::::::::::::::::::::::::~~...#
+#.........222..........=====G====....v.......~~~...#
+#;;;;######............=;;;;:;;;=..####<.....~~....#
+#;;;;;;;;;;;.......#...=;;;;:;;;=..####...T..~~...Y#
+#;;T;;;;;;.........#...=;;;;:;;;=...^..Y.....~~....#
+#;;;;;;;Y..............==========............~~....#
+#############################################~~#####
 """
 ## How high a tree counts as, in levels, for the see-through circle: taller
 ## than any block in the Gym, so it fades for a player standing on one too.
 const TREE_LEVEL: int = 4
 ## Placeholder colours, for the floor when no ground_tileset is set and for
-## indoor floors. TODO: replace with real indoor floor art.
+## indoor floors when no house_texture is.
 const COLOR_FLOOR_LIGHT := Color("#c9d4b0")
 const COLOR_FLOOR_DARK := Color("#bcc8a2")
 const COLOR_INDOOR_LIGHT := Color("#c9a77a")
@@ -87,6 +87,11 @@ const COLOR_INDOOR_DARK := Color("#bd9a6c")
 ## on ramps. Without them blocks and ramps are drawn in placeholder colours.
 @export var cliff_texture: Texture2D
 @export var stairs_texture: Texture2D
+## Building walls, wall tops, indoor floors and roofs (house.png). Without it
+## they're drawn in placeholder colours.
+@export var house_texture: Texture2D
+## Fence posts and rails (fence.png).
+@export var fence_texture: Texture2D
 
 ## Width and height of the map, in cells.
 var size := Vector2i.ZERO
@@ -117,7 +122,7 @@ func _ready() -> void:
 		_ground = TerrainPainter.new(ground_tileset)
 		_ground.joins[GymLayout.Ground.DARK_GRASS] = [GymLayout.Ground.PATH]
 	_blocks = GymBlockBuilder.new(self, _layout, level_height, door_height)
-	_blocks.set_art(_ground, cliff_texture, stairs_texture)
+	_blocks.set_art(_ground, cliff_texture, stairs_texture, house_texture)
 	# The floor gets its own node so overlays can draw between it and the walls.
 	# Each building gets its own floor, so its inside can stay lit while the
 	# outside darkens.
@@ -329,6 +334,7 @@ func _add_fence(cell: Vector2i) -> void:
 	var fence := GymFence.new()
 	fence.name = "Fence_%d_%d" % [cell.x, cell.y]
 	fence.tile = TILE
+	fence.texture = fence_texture
 	for side: Vector2i in GymFence.SIDES:
 		if _layout.connects_fence(cell, side):
 			fence.connections.append(side)
@@ -402,6 +408,7 @@ func _add_roof(building: int) -> void:
 	roof.position = Vector2(rect.position.x * TILE, sort_y - FEET_OFFSET)
 	roof.footprint = Rect2(Vector2(rect.position * TILE) - roof.position, Vector2(rect.size * TILE))
 	roof.lift = wall_height * level_height
+	roof.texture = house_texture
 	roof.set_meta(BUILDING_META, building)
 	add_child(roof)
 	# One level above the walls, so the see-through circle can fade it too.
@@ -429,7 +436,8 @@ func _building_of_node(item: CanvasItem) -> int:
 
 
 ## Draws the floor of one building (or of everything outside buildings, -1):
-## a checkerboard over the cells of the building's footprint (or the map).
+## wooden boards (house_texture) or a checkerboard over the cells of the
+## building's footprint (or the map).
 func _on_floor_draw(floor_node: Node2D, building: int) -> void:
 	var cells := Rect2i(Vector2i.ZERO, size)
 	if building >= 0:
@@ -439,10 +447,15 @@ func _on_floor_draw(floor_node: Node2D, building: int) -> void:
 			if _layout.get_building_of(Vector2i(x, y)) != building:
 				continue
 			var is_light: bool = (x + y) % 2 == 0
+			var rect := Rect2(x * TILE, y * TILE, TILE, TILE)
+			if building >= 0 and house_texture != null:
+				var regions := GymBlockBuilder.HOUSE_FLOOR_REGIONS
+				floor_node.draw_texture_rect_region(house_texture, rect, regions[int(is_light)])
+				continue
 			var color: Color = COLOR_FLOOR_LIGHT if is_light else COLOR_FLOOR_DARK
 			if building >= 0:
 				color = COLOR_INDOOR_LIGHT if is_light else COLOR_INDOOR_DARK
-			floor_node.draw_rect(Rect2(x * TILE, y * TILE, TILE, TILE), color)
+			floor_node.draw_rect(rect, color)
 
 
 ## Moves every character the panel came to rest on out to one side of it: the

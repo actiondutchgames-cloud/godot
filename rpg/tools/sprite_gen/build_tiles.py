@@ -1,20 +1,32 @@
-"""Builds the world tiles: grass, dark grass, dirt paths, stairs, cliff faces and trees.
+"""Builds the world tiles: grass, dark grass, dirt paths, water, stairs, cliff faces, trees,
+houses and fences.
 
 Run from anywhere:  python tools/sprite_gen/build_tiles.py
 Overwrites, in assets/sprites/tiles/:
   ground.png           32x32 ground tiles (grass and dark grass with their variants,
                        the 47 dirt path tiles and the 47 dark grass edge tiles)
-  ground_tileset.tres  the Godot TileSet for ground.png, with terrains set up so
-                       Godot's terrain painting picks the right edge tile by itself
+  water.png            the 47 water tiles (sunken water with earth banks), each with
+                       WATER_FRAMES ripple frames side by side
+  grass_sway.png       the decorated grass tiles (tall grass, flowers), each with its
+                       sway frames side by side
+  ground_tileset.tres  the Godot TileSet for ground.png, water.png and grass_sway.png, with terrains
+                       set up so Godot's terrain painting picks the right edge tile
+                       by itself (water tiles animate their ripples, decorated grass
+                       sways now and then)
   stairs.png           stone stairs for the four ramp directions (32x48 each)
   cliff.png            the front face of a raised block, one 32x16 segment per level
-                       (top, middle, one-level and bottom segments)
+                       (top, middle, one-level and bottom segments, each with and
+                       without its open ends), and the rims around a raised top
 and in assets/sprites/world/:
   trees.png            a leafy tree and a pine (64x80 each)
   tree_shadow.png      the soft shadow under a tree
-Used in Godot by TerrainPainter (scripts/world/), TreeProp and the Gym. See
+  house.png            house walls, wall top, indoor floor, roof and door
+  fence.png            fence post, rails and gate panel
+Used in Godot by TerrainPainter (scripts/world/), TreeProp, the door and gate views and
+the Gym. See
 Documentation/WorldArt.md for the tile layout and how to add tiles.
 """
+import math
 from pathlib import Path
 import random
 
@@ -48,6 +60,7 @@ CLIFF = tones("#8c6b4b", "#6e5139", "#a6855f", "#4e3a2b")
 BARK = tones("#7a5234", "#5c3a22", "#9a6a40", "#3f2616")
 LEAVES = tones("#4f9446", "#3b7639", "#6fb35a", "#2a5a2e")
 PINE = tones("#3d7c52", "#2d6142", "#59a065", "#1f4733")
+WATER = tones("#5f9fc6", "#4a82af", "#9fd0e6", "#3a6a94")
 OUTLINE = hex_color("#23233d")
 FLOWER_WHITE = (hex_color("#fffbf0"), hex_color("#d8d0c0"))
 FLOWER_PINK = (hex_color("#e8909c"), hex_color("#bd6878"))
@@ -62,8 +75,11 @@ PEERING_NAMES = {N: "top_side", NE: "top_right_corner", E: "right_side",
                  SE: "bottom_right_corner", S: "bottom_side", SW: "bottom_left_corner",
                  W: "left_side", NW: "top_left_corner"}
 # Terrains in ground_tileset.tres. GymLayout uses the same numbers.
-TERRAIN_GRASS, TERRAIN_PATH, TERRAIN_DARK_GRASS = 0, 1, 2
-TERRAIN_INFO = [("Grass", "#7fb356"), ("Dirt path", "#c79f6c"), ("Dark grass", "#55904a")]
+TERRAIN_GRASS, TERRAIN_PATH, TERRAIN_DARK_GRASS, TERRAIN_WATER = 0, 1, 2, 3
+TERRAIN_INFO = [("Grass", "#7fb356"), ("Dirt path", "#c79f6c"), ("Dark grass", "#55904a"),
+                ("Water", "#5f9fc6")]
+# Atlas sources in ground_tileset.tres: ground.png, then water.png.
+SOURCE_GROUND, SOURCE_WATER, SOURCE_SWAY = 0, 1, 2
 # How often painting picks each full grass tile (Godot's tile probability).
 PLAIN_PROBABILITY = 1.0
 DECORATION_PROBABILITY = 0.06
@@ -143,46 +159,56 @@ STRANDS = [
 ]
 
 
-def add_strands(canvas, colors, x, y):
-    """A clump of tall grass blades sticking up, dark with lit tips on the left blades."""
-    canvas.stamp(x, y, STRANDS, {"x": colors["detail"]})
-    canvas.put(x + 1, y, colors["accent"])
-    canvas.put(x, y + 2, colors["accent"])
+def _lean_shift(lean, row, rows):
+    """How far row (0 at the top) of something rows tall moves when it leans by lean px
+    at the top: the most at the top, nothing at the root."""
+    return round(lean * (rows - 1 - row) / (rows - 1))
+
+
+def add_strands(canvas, colors, x, y, lean=0):
+    """A clump of tall grass blades sticking up, dark with lit tips on the left blades.
+    lean bends the tips that many pixels to the right (a gust of wind)."""
+    rows = len(STRANDS)
+    for row, pattern in enumerate(STRANDS):
+        canvas.stamp(x + _lean_shift(lean, row, rows), y + row, [pattern], {"x": colors["detail"]})
+    canvas.put(x + 1 + _lean_shift(lean, 0, rows), y, colors["accent"])
+    canvas.put(x + _lean_shift(lean, 2, rows), y + 2, colors["accent"])
 
 
 FLOWER = [".p.", "pcq", ".q."]
 
 
-def add_flower(canvas, colors, petals, x, y):
+def add_flower(canvas, colors, petals, x, y, lean=0):
     """A small flower: a plus of petals (shadow tone on the right and bottom), gold middle,
-    a stem and a leaf below."""
+    a stem and a leaf below. With any lean the head nods one pixel to the right."""
     light, dark = petals
-    canvas.stamp(x, y, FLOWER, {"p": light, "q": dark, "c": FLOWER_CENTRE})
+    canvas.stamp(x + min(lean, 1), y, FLOWER, {"p": light, "q": dark, "c": FLOWER_CENTRE})
     canvas.put(x + 1, y + 3, colors["detail"])
     canvas.put(x + 1, y + 4, colors["detail"])
     canvas.put(x + 2, y + 4, colors["shadow"])
 
 
-def grass_set(colors, seed):
-    """The full grass tiles of one colour: two plain, then the decorated ones."""
+def grass_set(colors, seed, lean=0):
+    """The full grass tiles of one colour: two plain, then the decorated ones (tall grass
+    and flowers), leaning by lean pixels (see SWAY_LEANS)."""
     plain = [grass_texture(colors, seed + i) for i in range(2)]
     strands = grass_texture(colors, seed + 10, tufts=4)
-    add_strands(strands, colors, 6, 9)
-    add_strands(strands, colors, 19, 19)
+    add_strands(strands, colors, 6, 9, lean)
+    add_strands(strands, colors, 19, 19, lean)
     one_flower = grass_texture(colors, seed + 11, tufts=5)
-    add_flower(one_flower, colors, FLOWER_WHITE, 14, 12)
+    add_flower(one_flower, colors, FLOWER_WHITE, 14, 12, lean)
     two_flowers = grass_texture(colors, seed + 12, tufts=4)
-    add_flower(two_flowers, colors, FLOWER_WHITE, 8, 8)
-    add_flower(two_flowers, colors, FLOWER_PINK, 20, 18)
+    add_flower(two_flowers, colors, FLOWER_WHITE, 8, 8, lean)
+    add_flower(two_flowers, colors, FLOWER_PINK, 20, 18, lean)
     pink_flower = grass_texture(colors, seed + 13, tufts=5)
-    add_flower(pink_flower, colors, FLOWER_PINK, 17, 10)
+    add_flower(pink_flower, colors, FLOWER_PINK, 17, 10, lean)
     blue_flower = grass_texture(colors, seed + 14, tufts=5)
-    add_flower(blue_flower, colors, FLOWER_BLUE, 9, 17)
+    add_flower(blue_flower, colors, FLOWER_BLUE, 9, 17, lean)
     strands_flower = grass_texture(colors, seed + 15, tufts=4)
-    add_strands(strands_flower, colors, 18, 7)
-    add_flower(strands_flower, colors, FLOWER_WHITE, 8, 19)
-    decorated = [strands, one_flower, two_flowers, pink_flower, blue_flower]
-    return plain, decorated, strands_flower
+    add_strands(strands_flower, colors, 18, 7, lean)
+    add_flower(strands_flower, colors, FLOWER_WHITE, 8, 19, lean)
+    decorated = [strands, one_flower, two_flowers, pink_flower, blue_flower, strands_flower]
+    return plain, decorated
 
 
 PEBBLES = [["ab", "bb"], ["ab"], ["a", "b"]]
@@ -243,23 +269,31 @@ def fringe_cover(mask, x, y):
     return False
 
 
-def edge_tile(mask, inner, outer, style):
-    """One of the 47 edge tiles: the inner terrain (inner canvas) with the outer terrain's
-    fringe on every side (and corner) whose neighbour is a different terrain. style
-    (EDGE_STYLES) gives the edge colours: the fringe is lit along its top edge and shaded
-    along its underside, the inner terrain gets a dark line where the two meet, and a few
-    blade tips poke out of the fringe."""
-    canvas = Canvas(TILE, TILE)
+def fringe_grid(mask):
+    """Returns covered(x, y): True where the fringe covers pixel (x, y) of an edge tile.
+    Outside the tile it's False."""
     cover = [[fringe_cover(mask, x, y) for x in range(TILE)] for y in range(TILE)]
 
     def covered(x, y):
         if 0 <= x < TILE and 0 <= y < TILE:
             return cover[y][x]
         return False
+    return covered
+
+
+def edge_tile(mask, inner, outer, style):
+    """One of the 47 edge tiles: the inner terrain (inner canvas) with the outer terrain's
+    fringe on every side (and corner) whose neighbour is a different terrain. style
+    (EDGE_STYLES) gives the edge colours: the fringe is lit along its top edge and shaded
+    along its underside, the inner terrain gets a dark line where the two meet (none if
+    inner_edge is None: the inner canvas draws its own), and a few blade tips poke out of
+    the fringe."""
+    canvas = Canvas(TILE, TILE)
+    covered = fringe_grid(mask)
 
     for y in range(TILE):
         for x in range(TILE):
-            if cover[y][x]:
+            if covered(x, y):
                 color = outer.get(x, y)
                 if not covered(x, y + 1) and y + 1 < TILE:
                     color = style["fringe_bottom"]   # underside of the fringe: shaded
@@ -267,16 +301,15 @@ def edge_tile(mask, inner, outer, style):
                     color = style["fringe_top"]      # top edge of the fringe: lit
             else:
                 color = inner.get(x, y)
-                if any(covered(x + dx, y + dy) for dx, dy in ((0, -1), (-1, 0), (1, 0))):
+                touches = any(covered(x + dx, y + dy) for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)))
+                if touches and style["inner_edge"] is not None:
                     color = style["inner_edge"]      # where the fringe meets the inner terrain
-                elif covered(x, y + 1):
-                    color = style["inner_edge"]
             canvas.put(x, y, color)
     # Blade tips poking out of the fringe into the inner terrain, every few pixels.
     rng = random.Random(mask * 7 + style["seed"])
     for y in range(1, TILE - 1):
         for x in range(1, TILE - 1):
-            if cover[y][x] or not covered(x, y - 1) or covered(x, y + 1):
+            if covered(x, y) or not covered(x, y - 1) or covered(x, y + 1):
                 continue
             if rng.random() < 0.18:
                 canvas.put(x, y, style["tip"])
@@ -288,7 +321,142 @@ EDGE_STYLES = {
              "inner_edge": DIRT["shadow"], "tip": GRASS["shadow"], "seed": 1},
     "dark": {"fringe_top": GRASS["accent"], "fringe_bottom": GRASS["shadow"],
              "inner_edge": DARK_GRASS["detail"], "tip": DARK_GRASS["detail"], "seed": 2},
+    # The water tile draws its own earth bank under the grass, so no inner edge line.
+    "water": {"fringe_top": GRASS["accent"], "fringe_bottom": GRASS["shadow"],
+              "inner_edge": None, "tip": GRASS["shadow"], "seed": 3},
 }
+
+
+# ---------------------------------------------------------------- water
+
+# Ripple animation: frames per tile, and how long each shows (seconds).
+WATER_FRAMES = 4
+WATER_FRAME_DURATION = 0.3
+# The water sits below the grass: under a bank on its north side the earth face shows
+# this many pixels high (a quarter of a 16 px level); side banks show SIDE_BANK pixels.
+BANK_HEIGHT = 4
+SIDE_BANK = 2
+# The bank's shadow on the water (light from the top left): rows below the north bank,
+# columns beside the west bank.
+BANK_SHADOW_ROWS = 2
+BANK_SHADOW_COLUMNS = 1
+# Ripples per tile, scattered from the tile's seed and kept off its edges so they never
+# cut at a tile border. Each one runs through RIPPLE_STAGES from a random starting stage.
+RIPPLE_COUNT = 6
+# Pixels of each stage along the row, relative to the ripple's x: a short glint that
+# widens, splits into two and is gone, so the water shimmers without moving.
+RIPPLE_STAGES = [(0, 1), (-1, 0, 1, 2), (-2, -1, 2, 3), ()]
+# Extra full water tiles with other ripples, so open water doesn't repeat every cell.
+# Picked like the grass decorations, but as often as the plain one.
+WATER_VARIANTS = 2
+# Pebbles on the north bank face: x positions (repeating every tile) on its second row.
+BANK_PEBBLES = (3, 11, 18, 26)
+
+
+def _distance(covered, x, y, dx, dy, reach):
+    """Steps from (x, y) toward (dx, dy) to the first fringe pixel, or None within reach."""
+    for step in range(1, reach + 1):
+        if covered(x + dx * step, y + dy * step):
+            return step
+    return None
+
+
+def water_pool(mask, frame, seed):
+    """The inside of a water tile, under the grass fringe: the earth bank where the grass
+    stops (a face on the north side, the side we look at, thin ones east and west, a lip
+    on the south), the bank's shadow on the water, and the water with its ripples (placed
+    from seed, the same in every frame)."""
+    covered = fringe_grid(mask)
+    canvas = Canvas(TILE, TILE, WATER["base"])
+    still = set()   # bank and shadow pixels: ripples stay off them
+    for y in range(TILE):
+        for x in range(TILE):
+            if covered(x, y):
+                continue
+            up = _distance(covered, x, y, 0, -1, BANK_HEIGHT + BANK_SHADOW_ROWS)
+            left = _distance(covered, x, y, -1, 0, SIDE_BANK + BANK_SHADOW_COLUMNS)
+            right = _distance(covered, x, y, 1, 0, SIDE_BANK)
+            down = _distance(covered, x, y, 0, 1, 1)
+            color = None
+            if up is not None and up <= BANK_HEIGHT:
+                # North bank: the earth face we look at, shaded under the grass, a pebble or
+                # two, and wet dark earth at the waterline.
+                color = CLIFF["base"]
+                if up == 1:
+                    color = CLIFF["shadow"]
+                elif up == 2 and x % TILE in BANK_PEBBLES:
+                    color = CLIFF["accent"]
+                elif up == BANK_HEIGHT:
+                    color = CLIFF["detail"]
+            elif left is not None and left <= SIDE_BANK:
+                color = CLIFF["shadow"] if left == 1 else CLIFF["detail"]   # faces away from the light
+            elif right is not None:
+                color = CLIFF["accent"] if right == 1 else CLIFF["base"]    # faces the light
+            elif down is not None:
+                color = CLIFF["shadow"]                                     # the south lip
+            elif up is not None or left is not None:
+                color = WATER["shadow"]                                     # the bank's shadow
+            if color is not None:
+                canvas.put(x, y, color)
+                still.add((x, y))
+    rng = random.Random(seed)
+    for rx, ry in scatter(rng, RIPPLE_COUNT, (6, 1), 3):
+        phase = rng.randrange(len(RIPPLE_STAGES))
+        for dx in RIPPLE_STAGES[(frame + phase) % len(RIPPLE_STAGES)]:
+            x = rx + 2 + dx
+            if (x, ry) not in still and not covered(x, ry):
+                canvas.put(x, ry, WATER["accent"])
+    return canvas
+
+
+def build_water():
+    """water.png: the 47 water tiles and WATER_VARIANTS more full ones, two per row, each
+    followed by its ripple frames. Returns it with the tile list for the TileSet, like
+    build_ground()."""
+    per_row = ATLAS_COLUMNS // WATER_FRAMES
+    masks = EDGE_MASKS + [255] * WATER_VARIANTS
+    rows = (len(masks) + per_row - 1) // per_row
+    atlas = Canvas(TILE * ATLAS_COLUMNS, TILE * rows)
+    tiles = []
+    for index, mask in enumerate(masks):
+        column, row = (index % per_row) * WATER_FRAMES, index // per_row
+        outer = grass_texture(GRASS, 600 + index)
+        for frame in range(WATER_FRAMES):
+            canvas = edge_tile(mask, water_pool(mask, frame, 700 + index), outer, EDGE_STYLES["water"])
+            atlas.image.paste(canvas.image, ((column + frame) * TILE, row * TILE))
+        tiles.append((column, row, TERRAIN_WATER, mask, PLAIN_PROBABILITY))
+    return atlas, tiles
+
+
+# ---------------------------------------------------------------- swaying grass
+
+GRASS_SEED, DARK_GRASS_SEED = 100, 200
+# The decorated grass tiles (tall grass and flowers) sway now and then: a long still
+# frame, then a quick lean to the right and back. Each tile starts at a random time, so
+# they don't all move together. How far the tips lean in each frame, and for how long
+# (seconds) it shows.
+SWAY_LEANS = (0, 1, 2, 1)
+SWAY_DURATIONS = (6.0, 0.15, 0.25, 0.15)
+
+
+def build_sway():
+    """grass_sway.png: the decorated grass tiles, then the decorated dark grass ones, two
+    per row, each followed by its sway frames (SWAY_LEANS). Returns it with the tile list
+    for the TileSet, like build_ground()."""
+    per_row = ATLAS_COLUMNS // len(SWAY_LEANS)
+    sets = []
+    for colors, seed, terrain in ((GRASS, GRASS_SEED, TERRAIN_GRASS), (DARK_GRASS, DARK_GRASS_SEED, TERRAIN_DARK_GRASS)):
+        frames = [grass_set(colors, seed, lean)[1] for lean in SWAY_LEANS]
+        sets += [(terrain, [frame[index] for frame in frames]) for index in range(len(frames[0]))]
+    rows = (len(sets) + per_row - 1) // per_row
+    atlas = Canvas(TILE * ATLAS_COLUMNS, TILE * rows)
+    tiles = []
+    for index, (terrain, frames) in enumerate(sets):
+        column, row = (index % per_row) * len(SWAY_LEANS), index // per_row
+        for frame, canvas in enumerate(frames):
+            atlas.image.paste(canvas.image, ((column + frame) * TILE, row * TILE))
+        tiles.append((column, row, terrain, None, DECORATION_PROBABILITY))
+    return atlas, tiles
 
 
 # ---------------------------------------------------------------- ground atlas
@@ -296,8 +464,8 @@ EDGE_STYLES = {
 def build_ground():
     """Lays out ground.png and returns it with the tile list for the TileSet:
     (column, row, terrain, mask or None for a full tile, probability)."""
-    grass_plain, grass_deco, grass_extra = grass_set(GRASS, 100)
-    dark_plain, dark_deco, dark_extra = grass_set(DARK_GRASS, 200)
+    grass_plain, _ = grass_set(GRASS, GRASS_SEED)
+    dark_plain, _ = grass_set(DARK_GRASS, DARK_GRASS_SEED)
     rows = 2 + 6 + 6
     atlas = Canvas(TILE * ATLAS_COLUMNS, TILE * rows)
     tiles = []
@@ -307,12 +475,9 @@ def build_ground():
         tiles.append((column, row, terrain, mask, probability))
 
     # Rows 0 and 1: full grass and full dark grass (two plain, six decorated).
-    for row, (plain, deco, extra, terrain) in enumerate(((grass_plain, grass_deco, grass_extra, TERRAIN_GRASS),
-                                                          (dark_plain, dark_deco, dark_extra, TERRAIN_DARK_GRASS))):
+    for row, (plain, terrain) in enumerate(((grass_plain, TERRAIN_GRASS), (dark_plain, TERRAIN_DARK_GRASS))):
         for column, canvas in enumerate(plain):
             place(canvas, column, row, terrain, None, PLAIN_PROBABILITY)
-        for column, canvas in enumerate(deco + [extra]):
-            place(canvas, len(plain) + column, row, terrain, None, DECORATION_PROBABILITY)
     # Rows 2-7: the 47 dirt path tiles (grass fringe), then a second full dirt tile.
     # Rows 8-13: the 47 dark grass tiles (light grass fringe), then a second full one.
     for first_row, terrain, inner_seed, style in ((2, TERRAIN_PATH, 300, "path"), (8, TERRAIN_DARK_GRASS, 400, "dark")):
@@ -329,16 +494,47 @@ def build_ground():
     return atlas, tiles
 
 
-def tileset_text(tiles):
-    """The ground_tileset.tres: one atlas source, one terrain set (Match Corners and Sides)
-    with three terrains. Full tiles have every peering bit set to their terrain; edge tiles
-    have their terrain where the neighbour is the same and grass where it isn't."""
-    lines = ['[gd_resource type="TileSet" load_steps=3 format=3]', "",
-             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground.png" id="1_ground"]', "",
-             '[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]',
-             'texture = ExtResource("1_ground")',
-             "texture_region_size = Vector2i(32, 32)"]
+def tileset_text(ground_tiles, water_tiles, sway_tiles):
+    """The ground_tileset.tres: three atlas sources (ground.png; water.png, whose tiles
+    animate through their ripple frames together; grass_sway.png, whose tiles sway now and
+    then, each from a random start) and one terrain set (Match Corners and Sides) with
+    four terrains. Full tiles have every peering bit set to their terrain; edge tiles have
+    their terrain where the neighbour is the same and grass where it isn't."""
+    lines = ['[gd_resource type="TileSet" load_steps=7 format=3]', "",
+             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground.png" id="1_ground"]',
+             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/water.png" id="2_water"]',
+             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/grass_sway.png" id="3_sway"]', ""]
+    sources = (("ground", "1_ground", ground_tiles, (), False),
+               ("water", "2_water", water_tiles, (WATER_FRAME_DURATION,) * WATER_FRAMES, False),
+               ("sway", "3_sway", sway_tiles, SWAY_DURATIONS, True))
+    for source_name, texture_id, tiles, durations, random_start in sources:
+        lines += [f'[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_{source_name}"]',
+                  f'texture = ExtResource("{texture_id}")',
+                  "texture_region_size = Vector2i(32, 32)"]
+        lines += _tile_lines(tiles, durations, random_start)
+        lines.append("")
+    lines += ["[resource]", "tile_size = Vector2i(32, 32)",
+              "terrain_set_0/mode = 0"]
+    for index, (name, color) in enumerate(TERRAIN_INFO):
+        r, g, b, _ = hex_color(color)
+        lines.append(f'terrain_set_0/terrain_{index}/name = "{name}"')
+        lines.append(f"terrain_set_0/terrain_{index}/color = Color({r / 255:.3f}, {g / 255:.3f}, {b / 255:.3f}, 1)")
+    lines.append(f'sources/{SOURCE_GROUND} = SubResource("TileSetAtlasSource_ground")')
+    lines.append(f'sources/{SOURCE_WATER} = SubResource("TileSetAtlasSource_water")')
+    lines.append(f'sources/{SOURCE_SWAY} = SubResource("TileSetAtlasSource_sway")')
+    return "\n".join(lines) + "\n"
+
+
+def _tile_lines(tiles, durations, random_start):
+    """The .tres lines of one atlas source's tiles: animation (one frame per duration,
+    laid out to the right of the tile; random_start gives each tile on the map its own
+    start time), probability, terrain and peering bits."""
+    lines = []
     for column, row, terrain, mask, probability in tiles:
+        if random_start:
+            lines.append(f"{column}:{row}/animation_mode = 1")
+        for frame, duration in enumerate(durations):
+            lines.append(f"{column}:{row}/animation_frame_{frame}/duration = {duration}")
         key = f"{column}:{row}/0"
         lines.append(f"{key} = 0")
         if probability != 1.0:
@@ -349,14 +545,7 @@ def tileset_text(tiles):
         for bit, name in PEERING_NAMES.items():
             value = terrain if full & bit else TERRAIN_GRASS
             lines.append(f"{key}/terrains_peering_bit/{name} = {value}")
-    lines += ["", "[resource]", "tile_size = Vector2i(32, 32)",
-              "terrain_set_0/mode = 0"]
-    for index, (name, color) in enumerate(TERRAIN_INFO):
-        r, g, b, _ = hex_color(color)
-        lines.append(f'terrain_set_0/terrain_{index}/name = "{name}"')
-        lines.append(f"terrain_set_0/terrain_{index}/color = Color({r / 255:.3f}, {g / 255:.3f}, {b / 255:.3f}, 1)")
-    lines.append('sources/0 = SubResource("TileSetAtlasSource_ground")')
-    return "\n".join(lines) + "\n"
+    return lines
 
 
 # ---------------------------------------------------------------- stairs
@@ -458,18 +647,21 @@ CLIFF_ROCKS = [(4, 6), (13, 9), (22, 5), (27, 11), (8, 12), (17, 3)]
 CLIFF_FOOT_TUFTS = [(1, "x.x"), (6, "x.x.x"), (13, "x.x"), (19, "x...x"), (26, "x.x")]
 
 
-def cliff_segment(seed, grass_lip, foot):
+def cliff_segment(seed, lip, foot, ends=()):
     """One level of a raised block's front face: packed earth with stones and a dark strata
-    line. The top segment has a lip of grass hanging over its edge; the bottom segment (foot)
-    is shaded where it meets the ground, with grass growing up against it, so the cliff
-    sits in the grass instead of stopping on a hard line."""
+    line. lip is the top segment's edge: "grass" (a lip of grass hanging over it: an edge
+    you can jump down from, a ledge), "earth" (a plain cliff lip: lit earth with a few
+    stones overhanging) or None (not the top segment). The bottom segment (foot) is shaded
+    where it meets the ground, with grass growing up against it, so the cliff sits in the
+    grass instead of stopping on a hard line. ends: the open ends ("left", "right") where
+    the face stops with nothing beside it; see _add_face_end()."""
     rng = random.Random(seed)
     canvas = Canvas(TILE, SEGMENT, CLIFF["base"])
     canvas.rect(0, 10, TILE, 1, CLIFF["shadow"])
     for x, y in CLIFF_ROCKS:
         x = (x + rng.randint(-2, 2)) % (TILE - 3)
         canvas.stamp(x, y, ["ab", "bc"], {"a": CLIFF["accent"], "b": CLIFF["shadow"], "c": CLIFF["detail"]})
-    if grass_lip:
+    if lip == "grass":
         for x in range(TILE):
             drop = 2 + (1 if FRINGE_WOBBLE[x] > 0 else 0) + (1 if x % 7 == 3 else 0)
             for y in range(drop):
@@ -477,6 +669,14 @@ def cliff_segment(seed, grass_lip, foot):
             canvas.put(x, drop - 1, GRASS["shadow"])
             canvas.put(x, drop, CLIFF["detail"])
         canvas.rect(0, 0, TILE, 1, GRASS["accent"])
+    elif lip == "earth":
+        # The same earth as the rims on the other sides of the top: a lit edge, then a
+        # wobbly band of earth with a dark line under the bits that overhang.
+        for x in range(TILE):
+            overhang = FRINGE_WOBBLE[x] > 0
+            canvas.put(x, 0, CLIFF["accent"])
+            canvas.put(x, 1, CLIFF["accent"] if overhang else CLIFF["base"])
+            canvas.put(x, 2, CLIFF["detail"] if overhang else CLIFF["base"])
     if foot:
         # Grass covers the bottom two rows, with blades poking up into a dark contact
         # line: the mirror of the grassy lip at the top.
@@ -490,66 +690,549 @@ def cliff_segment(seed, grass_lip, foot):
                 if ch == "x":
                     canvas.put(x + dx, SEGMENT - 5, GRASS["base"])
                     canvas.put(x + dx, SEGMENT - 4, GRASS["base"])
+    for side in ends:
+        _add_face_end(canvas, side, lip, foot)
     return canvas
+
+
+def _add_face_end(canvas, side, lip, foot):
+    """The open end of a face: the navy outline down its edge, stopping above the grass at
+    the foot, and on the top segment the side rim's earth band carried down over the lip,
+    so the rim of the top turns the corner into the face instead of stopping on it."""
+    outer, inner = RIM_EARTH[side]
+    bottom = SEGMENT - CLIFF_FOOT_ROWS if foot else SEGMENT
+    for y in range(bottom):
+        x = 0 if side == "left" else TILE - 1
+        canvas.put(x, y, OUTLINE)
+    if lip is None:
+        return
+    for across, color in ((1, outer), (2, inner)):
+        x = across if side == "left" else TILE - 1 - across
+        for y in range(RIM):
+            canvas.put(x, y, color)
+        canvas.put(x, RIM, CLIFF["detail"] if across == 2 else color)
 
 
 RIM = 4   # width of the cliff rim around a raised top, in pixels
+# Radius of the rounded corners where two rims meet, in pixels (owner's feedback,
+# 2026-12-11: rounded corners instead of two harsh lines meeting).
+RIM_CORNER_RADIUS = 5
+# Rows at the bottom of a face's foot that the outline of an open end stops above.
+CLIFF_FOOT_ROWS = 3
+# The rim's earth band on each side: (outer, inner) tones. Lit on the back and left,
+# shaded on the right (light from the left).
+RIM_EARTH = {"back": (CLIFF["accent"], CLIFF["base"]), "left": (CLIFF["accent"], CLIFF["base"]),
+             "right": (CLIFF["detail"], CLIFF["shadow"]), "front": (CLIFF["base"], CLIFF["accent"])}
+# Combined rim frames: one per set of sides that drop away (bit 1 back, 2 left, 4 right,
+# 8 front). The front rim is for a cliff face you can't jump down; a ledge's front has
+# the grass lip on its face instead.
+RIM_BACK, RIM_LEFT, RIM_RIGHT, RIM_FRONT = 1, 2, 4, 8
+RIM_COMBOS = 16
+# Radius of the wider curve at an inner front corner (see front_fillet()), in pixels.
+FILLET_RADIUS = 12
 
 
-def cliff_rim(side):
-    """A 32x32 overlay for a raised block's grass top: the rim along one side where the
-    ground drops away. Navy outline on the outside, then a band of earth (the cliff's edge,
-    lit on the back and left, shaded on the right), then a wobbly grass lip, so the top reads
-    as the top of a cliff and not as flat grass. side: "back", "left", "right", or
-    "corner_left" / "corner_right" for the small notch of an inner back corner."""
+def _rim_color(across, along, side, plain_lip):
+    """The colour of a rim pixel across pixels in from the edge (a float, rounded down),
+    along it at along, or None past the rim. plain_lip leaves out the wobbly grass lip
+    (near corners, where it would wobble against the curve)."""
+    outer, inner = RIM_EARTH[side]
+    lip = FRINGE_WOBBLE[along % TILE] > 0 and not plain_lip
+    step = int(across)
+    if step <= 0:
+        return OUTLINE
+    if step == 1:
+        return outer
+    if step == 2:
+        return inner
+    if step == 3:
+        return inner if lip else GRASS["shadow"]
+    if step == 4 and lip:
+        return GRASS["shadow"]
+    return None
+
+
+def cliff_rim(sides):
+    """A 32x32 overlay for a raised block's grass top: the rim along every side that drops
+    away, drawn together so the corners where two meet are rounded, with the navy outline
+    running unbroken round them. Each side has the navy outline on the outside, a band of
+    earth (the cliff's edge, lit on the back and left, shaded on the right), then a wobbly
+    grass lip, so the top reads as the top of a cliff and not as flat grass. Outside the
+    curve of a rounded back corner it paints plain grass: the ground below, behind the
+    block. The front rim (a cliff you can't jump down) is the same band along the front
+    edge, with the outline between it and the face below; at a rounded front corner the
+    side's band runs on straight down into the face outside the curve.
+    sides is a RIM_* bit mask."""
     canvas = Canvas(TILE, TILE)
-    earth = {"back": (CLIFF["accent"], CLIFF["base"]), "left": (CLIFF["accent"], CLIFF["base"]),
-             "right": (CLIFF["detail"], CLIFF["shadow"])}
-
-    def put(across, along, color):
-        """across: 0 at the outer edge, going in; along: position along the edge."""
-        if side == "back":
-            canvas.put(along, across, color)
-        elif side == "left":
-            canvas.put(across, along, color)
-        else:
-            canvas.put(TILE - 1 - across, along, color)
-
-    if side.startswith("corner"):
-        x0 = 0 if side == "corner_left" else TILE - RIM
-        for y in range(RIM):
-            for x in range(RIM):
-                lx = x if side == "corner_left" else RIM - 1 - x
-                if lx + y < RIM - 1:
-                    color = OUTLINE if lx == 0 or y == 0 else CLIFF["base"]
-                    canvas.put(x0 + x, y, color)
-                elif lx + y == RIM - 1:
-                    canvas.put(x0 + x, y, GRASS["shadow"])
-        return canvas
-    outer, inner = earth[side]
-    for along in range(TILE):
-        put(0, along, OUTLINE)
-        put(1, along, outer)
-        put(2, along, inner)
-        lip = FRINGE_WOBBLE[along] > 0
-        put(3, along, inner if lip else GRASS["shadow"])
-        if lip:
-            put(4, along, GRASS["shadow"])
+    r = RIM_CORNER_RADIUS
+    # Rounded corners: (centre, side used for the colours, what fills outside the curve:
+    # None for the side's band carried on).
+    corners = []
+    if sides & RIM_BACK and sides & RIM_LEFT:
+        corners.append(((r, r), "back", GRASS["base"]))
+    if sides & RIM_BACK and sides & RIM_RIGHT:
+        corners.append(((TILE - r, r), "right", GRASS["base"]))
+    if sides & RIM_FRONT and sides & RIM_LEFT:
+        corners.append(((r, TILE - r), "left", None))
+    if sides & RIM_FRONT and sides & RIM_RIGHT:
+        corners.append(((TILE - r, TILE - r), "right", None))
+    for y in range(TILE):
+        for x in range(TILE):
+            px, py = x + 0.5, y + 0.5
+            color = None
+            corner = next((c for c in corners
+                           if (px < c[0][0]) == (c[0][0] < TILE / 2) and abs(px - c[0][0]) < r
+                           and (py < c[0][1]) == (c[0][1] < TILE / 2) and abs(py - c[0][1]) < r), None)
+            if corner is not None:
+                (cx, cy), side, outside = corner
+                across = r - math.hypot(px - cx, py - cy)
+                if across < 0 and outside is not None:
+                    color = outside
+                elif across < 0:
+                    # Front corner: the side's band runs on straight down into the face.
+                    color = _rim_color(min(x, TILE - 1 - x), y, side, True) or CLIFF["base"]
+                else:
+                    color = _rim_color(across, x + y, side, True)
+            else:
+                edges = []
+                if sides & RIM_BACK:
+                    edges.append((y, x, "back"))
+                if sides & RIM_LEFT:
+                    edges.append((x, y, "left"))
+                if sides & RIM_RIGHT:
+                    edges.append((TILE - 1 - x, y, "right"))
+                if sides & RIM_FRONT:
+                    edges.append((TILE - 1 - y, x, "front"))
+                if edges:
+                    across, along, side = min(edges)
+                    near_corner = any(other != side and d < RIM + 1 for d, _, other in edges)
+                    color = _rim_color(across, along, side, near_corner)
+            if color is not None:
+                canvas.put(x, y, color)
     return canvas
 
 
-RIM_SIDES = ["back", "left", "right", "corner_left", "corner_right"]
+def corner_notch(side):
+    """The inner back corner ("left" or "right") of a raised top, where the two sides next
+    to it stay level but the diagonal drops away: the rims of the two neighbours meet here,
+    so it draws a quarter ring round the corner that joins them in a curve."""
+    canvas = Canvas(TILE, TILE)
+    cx = 0 if side == "left" else TILE
+    for y in range(RIM + 1):
+        for x in range(TILE):
+            px, py = x + 0.5, y + 0.5
+            if abs(px - cx) > RIM + 1:
+                continue
+            across = math.hypot(px - cx, py)
+            # Nearer the back edge it's the back rim's colours, nearer the side the side's.
+            band = "back" if py < abs(px - cx) else side
+            color = _rim_color(across, x + y, band, True)
+            if color is not None:
+                canvas.put(x, y, color)
+    return canvas
+
+
+def _distance_to_rect(px, py, x0, y0):
+    """Distance from a point to the quarter plane x >= x0, y >= y0."""
+    return math.hypot(max(0.0, x0 - px), max(0.0, y0 - py))
+
+
+def front_fillet(side):
+    """A 32x32 overlay centred on an inner front corner: where a raised top's front edge
+    (a cliff face below it) meets the side rim of the top in front of it on one side
+    ("left": that top is to the left and in front). Without it the two outlines meet at a
+    sharp corner; this curves the rim round the corner with radius FILLET_RADIUS, filling the
+    inside of the curve, over the top of the face, with grass (owner, 2026-12-11: a little
+    grass round the corner of the bottom of a higher level is fine). Drawn for the left
+    corner and mirrored for the right."""
+    canvas = Canvas(TILE, TILE)
+    c, r = TILE // 2, FILLET_RADIUS
+    for y in range(TILE):
+        for x in range(TILE):
+            px, py = x + 0.5, y + 0.5
+            if px < c and py < c:
+                continue   # the block beside, behind the corner: not ours
+            # The low ground (and the face) is the quarter plane right of and below the
+            # corner, less the rounded bit: distance to it gives the rim's bands.
+            in_curve = px >= c and py >= c and px < c + r and py < c + r
+            centre_distance = math.hypot(px - (c + r), py - (c + r))
+            if in_curve:
+                if centre_distance < r:
+                    continue   # inside the curve: the face shows
+                across = centre_distance - r
+            else:
+                across = min(_distance_to_rect(px, py, c + r, c), _distance_to_rect(px, py, c, c + r),
+                             max(0.0, centre_distance - r))
+            if across <= 0.0 and not in_curve:
+                continue   # the face or the ground below: leave it
+            # The top beside shows its rim on the side facing the corner: mirrored below for
+            # the right corner, so pick the colours that come out right after the flip.
+            band = "front" if py < c + (px - c) else ("right" if side == "left" else "left")
+            color = _rim_color(across, x + y, band, True)
+            if color is None:
+                # Inside the curve, and where the straight rims of the two tops ran before
+                # the curve took over, plain grass; elsewhere the tops' own grass shows.
+                covers_rim = (px < c and px >= c - RIM - 1) or (py < c and py >= c - RIM - 1)
+                if not in_curve and not covers_rim:
+                    continue
+                color = GRASS["base"]
+            canvas.put(x, y, color)
+    if side == "right":
+        canvas.image = canvas.image.transpose(Image.FLIP_LEFT_RIGHT)
+    return canvas
+
+
+def grass_lip(side):
+    """A ledge's edge on its drop side (back, left or right; a ledge dropping south shows
+    it on its face): grass hanging over the edge you can jump down from, with the navy
+    outline outside it, instead of the earth rim."""
+    canvas = Canvas(TILE, TILE)
+    for along in range(TILE):
+        depth = 3 + (1 if FRINGE_WOBBLE[along] > 0 else 0)
+        for across in range(depth + 1):
+            if across == 0:
+                color = OUTLINE
+            elif across == 1:
+                color = GRASS["accent"]
+            elif across == depth:
+                color = GRASS["shadow"]
+            else:
+                color = GRASS["base"]
+            if side == "back":
+                canvas.put(along, across, color)
+            elif side == "left":
+                canvas.put(across, along, color)
+            else:
+                canvas.put(TILE - 1 - across, along, color)
+    return canvas
+
+
+# Face segment frames (columns): (lip, foot). 0-3 as before with the grass lip (ledges),
+# 4 and 5 the top and one-level segments with the plain earth lip.
+FACE_FRAMES = (("grass", False), (None, False), ("grass", True), (None, True), ("earth", False), ("earth", True))
+# Face end variants (rows): which ends are open.
+FACE_ENDS = ((), ("left",), ("right",), ("left", "right"))
 
 
 def build_cliff():
-    """cliff.png. Top row, 32x16 frames: 0 top segment (grass lip), 1 middle segment, 2 a
-    one-level face (lip and foot), 3 bottom segment (foot). Below it, 32x32 frames: the rims
-    of a raised top, in RIM_SIDES order."""
-    sheet = Canvas(TILE * len(RIM_SIDES), SEGMENT + TILE)
-    for frame, (lip, foot) in enumerate(((True, False), (False, False), (True, True), (False, True))):
-        sheet.image.paste(cliff_segment(1 + frame % 2, lip, foot).image, (frame * TILE, 0))
-    for frame, side in enumerate(RIM_SIDES):
-        sheet.image.paste(cliff_rim(side).image, (frame * TILE, SEGMENT))
+    """cliff.png. Top four rows, 32x16 segments: columns are the frame (FACE_FRAMES), rows
+    the open ends (0 none, 1 left, 2 right, 3 both). Below, 32x32: the eight combined rims
+    (RIM_* bit mask as the frame, 0 empty), the two inner corner notches (left, right),
+    a ledge's grass lip for the back, left and right, then the inner front corner curves
+    (left, right), each centred on its corner."""
+    rim_frames = [cliff_rim(sides) for sides in range(RIM_COMBOS)]
+    rim_frames += [corner_notch("left"), corner_notch("right")]
+    rim_frames += [grass_lip(side) for side in ("back", "left", "right")]
+    rim_frames += [front_fillet("left"), front_fillet("right")]
+    faces_height = SEGMENT * len(FACE_ENDS)
+    sheet = Canvas(TILE * max(len(rim_frames), len(FACE_FRAMES)), faces_height + TILE)
+    for row, ends in enumerate(FACE_ENDS):
+        for frame, (lip, foot) in enumerate(FACE_FRAMES):
+            segment = cliff_segment(1 + frame % 2, lip, foot, ends)
+            sheet.image.paste(segment.image, (frame * TILE, row * SEGMENT))
+    for frame, canvas in enumerate(rim_frames):
+        sheet.image.paste(canvas.image, (frame * TILE, faces_height))
+    return sheet
+
+
+# ---------------------------------------------------------------- houses
+
+# Half-timbered houses: cream plaster between dark timber, on a stone footing, under a
+# red shingle roof. Light from the left, navy outline on open edges, like the cliffs.
+PLASTER = tones("#e6d9bc", "#cdbd98", "#f4ecd6", "#a8966f")
+TIMBER = tones("#6b4630", "#523422", "#87593b", "#382114")
+ROOF = tones("#a8513b", "#87402f", "#c66e50", "#5e2a20")
+PLANK = tones("#b08657", "#97714a", "#c89e6c", "#6e5034")
+GLASS = tones("#5d7fa6", "#46658a", "#b4d0e6", "#2f4766")
+IRON = hex_color("#4a4a58")
+
+# Wall face frames (columns of house.png's top rows), one 32x16 segment per level like
+# cliff.png: rows are the open ends (FACE_ENDS).
+HOUSE_FACE_FRAMES = ("top", "window", "middle", "bottom", "single")
+POST = 3            # width of the timber post at the left of every wall segment
+BEAM = 3            # rows of the timber beam along the top of a wall
+FOOTING = 7         # rows of stone footing at the bottom of a wall
+ROOF_ROW = 6        # rows per row of shingles
+ROOF_TILE = (64, 24)   # a patch of shingles that tiles every way: four rows
+SHINGLE = 8         # width of one shingle
+HOUSE_TILES_Y = SEGMENT * 4        # wall top and floors, 32x32
+ROOF_Y = HOUSE_TILES_Y + TILE      # roof strips, 32 wide
+DOOR_Y = ROOF_Y + ROOF_TILE[1]     # the door panel
+DOOR_SIZE = (28, 26)
+
+
+def _plaster(canvas, top, bottom, seed):
+    """Plaster from row top to bottom: a few shaded and lit flecks, never on the post."""
+    rng = random.Random(seed)
+    canvas.rect(0, top, TILE, bottom - top, PLASTER["base"])
+    for _ in range((bottom - top) // 2):
+        x, y = rng.randint(POST + 1, TILE - 2), rng.randint(top, bottom - 1)
+        canvas.put(x, y, PLASTER["shadow"] if rng.random() < 0.6 else PLASTER["accent"])
+
+
+def _timber_post(canvas, top, bottom):
+    for y in range(top, bottom):
+        canvas.put(0, y, TIMBER["accent"])
+        canvas.put(1, y, TIMBER["base"])
+        canvas.put(2, y, TIMBER["shadow"])
+        canvas.put(POST, y, PLASTER["shadow"])        # the post's shadow on the plaster
+
+
+def _timber_beam(canvas, y):
+    canvas.rect(0, y, TILE, 1, TIMBER["accent"])
+    canvas.rect(0, y + 1, TILE, BEAM - 2, TIMBER["base"])
+    canvas.rect(0, y + BEAM - 1, TILE, 1, TIMBER["detail"])
+    for x in (9, 23):                                  # grain
+        canvas.put(x, y + 1, TIMBER["shadow"])
+
+
+def _stone_footing(canvas, top):
+    """Rough stone blocks from row top to the bottom, mortar lines between, the lowest row
+    dark where the wall meets the ground."""
+    canvas.rect(0, top, TILE, SEGMENT - top, STONE["base"])
+    canvas.rect(0, top, TILE, 1, STONE["accent"])
+    middle = top + (SEGMENT - top) // 2
+    canvas.rect(0, middle, TILE, 1, STONE["shadow"])
+    for x in range(2, TILE, 8):
+        canvas.rect(x, top + 1, 1, middle - top - 1, STONE["shadow"])
+        canvas.rect((x + 4) % TILE, middle + 1, 1, SEGMENT - middle - 2, STONE["shadow"])
+        canvas.put(x + 1, top + 1, STONE["accent"])
+    canvas.rect(0, SEGMENT - 1, TILE, 1, STONE["detail"])
+
+
+def _window(canvas):
+    """A small four-pane window with a timber frame and a stone sill, in rows 4 to 14."""
+    x0, y0, w, h = 10, 4, 12, 10
+    canvas.rect(x0, y0, w, h, TIMBER["base"])
+    canvas.rect(x0, y0, w, 1, TIMBER["detail"])
+    canvas.rect(x0 + 1, y0 + 1, w - 2, h - 2, GLASS["base"])
+    canvas.rect(x0 + 1, y0 + 1, w - 2, 1, GLASS["detail"])          # shade under the lintel
+    canvas.rect(x0 + w // 2, y0 + 1, 1, h - 2, TIMBER["shadow"])     # mullion
+    canvas.rect(x0 + 1, y0 + h // 2, w - 2, 1, TIMBER["shadow"])     # transom
+    canvas.stamp(x0 + 2, y0 + 2, ["ab", "a."], {"a": GLASS["accent"], "b": GLASS["shadow"]})
+    canvas.stamp(x0 + w // 2 + 1, y0 + h // 2 + 1, ["a"], {"a": GLASS["accent"]})
+    canvas.rect(x0 - 1, y0 + h, w + 2, 1, STONE["accent"])          # sill
+    canvas.rect(x0 - 1, y0 + h + 1, w + 2, 1, PLASTER["detail"])
+
+
+def house_wall(kind, ends=()):
+    """One level of a house wall's face. kind: "top" (a beam along the top), "window" (the
+    top with a window), "middle" (plain plaster), "bottom" (a stone footing) or "single"
+    (a one-level wall: beam and footing). Every segment has a timber post at its left, so
+    a long wall reads as framed bays. ends: the open ends, with a corner post and the navy
+    outline."""
+    canvas = Canvas(TILE, SEGMENT)
+    top = BEAM if kind in ("top", "window", "single") else 0
+    bottom = SEGMENT - FOOTING if kind in ("bottom", "single") else SEGMENT
+    _plaster(canvas, top, bottom, len(kind))
+    _timber_post(canvas, top, bottom)
+    if top:
+        _timber_beam(canvas, 0)
+    if bottom < SEGMENT:
+        canvas.rect(0, bottom - 1, TILE, 1, PLASTER["detail"])       # sill shadow on the plaster
+        _stone_footing(canvas, bottom)
+    if kind == "window":
+        _window(canvas)
+    for side in ends:
+        x = 0 if side == "left" else TILE - 1
+        step = 1 if side == "left" else -1
+        for y in range(SEGMENT):
+            canvas.put(x, y, OUTLINE)
+            if y < bottom:
+                canvas.put(x + step, y, TIMBER["accent"] if side == "left" else TIMBER["shadow"])
+                canvas.put(x + 2 * step, y, TIMBER["base"])
+    return canvas
+
+
+def wall_top(seed):
+    """The top of a house wall, seen with the roof off: the timber top plate, boards
+    running east-west with staggered joints."""
+    rng = random.Random(seed)
+    canvas = Canvas(TILE, TILE, TIMBER["base"])
+    for row in range(4):
+        y = row * 8
+        canvas.rect(0, y, TILE, 1, TIMBER["accent"])
+        canvas.rect(0, y + 7, TILE, 1, TIMBER["detail"])
+        joint = (row * 13 + 5) % TILE
+        canvas.rect(joint, y + 1, 1, 6, TIMBER["detail"])
+        for _ in range(3):
+            gx, gy = rng.randint(0, TILE - 5), y + rng.randint(2, 5)
+            canvas.rect(gx, gy, 4, 1, TIMBER["shadow"])
+    return canvas
+
+
+def floor_planks(seed):
+    """Indoor floor: warm boards running east-west, staggered joints, a nail at each end."""
+    rng = random.Random(seed)
+    canvas = Canvas(TILE, TILE, PLANK["base"])
+    for row in range(4):
+        y = row * 8
+        canvas.rect(0, y, TILE, 1, PLANK["accent"])
+        canvas.rect(0, y + 7, TILE, 1, PLANK["detail"])
+        joint = (row * 11 + seed * 7) % TILE
+        canvas.rect(joint, y + 1, 1, 6, PLANK["detail"])
+        canvas.put((joint + 2) % TILE, y + 2, PLANK["shadow"])
+        canvas.put((joint - 2) % TILE, y + 5, PLANK["shadow"])
+        for _ in range(2):
+            gx, gy = rng.randint(0, TILE - 6), y + rng.randint(2, 5)
+            canvas.rect(gx, gy, rng.randint(3, 5), 1, PLANK["shadow"])
+    return canvas
+
+
+def roof_shingles(colors, seed):
+    """Four rows of shingles (ROOF_TILE), tiling every way: each shingle lit on its left,
+    a dark line under each row, every other row shifted half a shingle. Some shingles are
+    weathered darker or newer and lighter, so a big roof doesn't read as wallpaper."""
+    rng = random.Random(seed)
+    width, height = ROOF_TILE
+    canvas = Canvas(width, height, colors["base"])
+    for row in range(height // ROOF_ROW):
+        y = row * ROOF_ROW
+        shift = (SHINGLE // 2) * (row % 2)
+        for x in range(shift, width + shift, SHINGLE):
+            roll = rng.random()
+            face = colors["shadow"] if roll < 0.18 else colors["accent"] if roll > 0.92 else colors["base"]
+            for dx in range(SHINGLE):
+                canvas.rect((x + dx) % width, y, 1, ROOF_ROW - 2, face)
+            canvas.rect(x % width, y, 1, ROOF_ROW - 1, colors["detail"])
+            canvas.rect((x + 1) % width, y, 1, ROOF_ROW - 2, colors["accent"])
+        canvas.rect(0, y + ROOF_ROW - 2, width, 1, colors["shadow"])
+        canvas.rect(0, y + ROOF_ROW - 1, width, 1, colors["detail"])
+    return canvas
+
+
+def roof_ridge():
+    """The ridge cap, 32x6: a rounded roll of shingle, lit on top."""
+    canvas = Canvas(TILE, ROOF_ROW)
+    for y, color in enumerate((OUTLINE, ROOF["accent"], ROOF["base"], ROOF["shadow"], ROOF["detail"], OUTLINE)):
+        canvas.rect(0, y, TILE, 1, color)
+    for x in range(0, TILE, SHINGLE):
+        canvas.rect(x, 1, 1, 4, ROOF["detail"])
+    return canvas
+
+
+def roof_eave():
+    """The eave, 32x6: the fascia board along the roof's front edge, then the roof's
+    see-through shadow on the wall below it."""
+    canvas = Canvas(TILE, ROOF_ROW)
+    canvas.rect(0, 0, TILE, 1, ROOF["detail"])
+    canvas.rect(0, 1, TILE, 1, TIMBER["accent"])
+    canvas.rect(0, 2, TILE, 1, TIMBER["base"])
+    canvas.rect(0, 3, TILE, 1, OUTLINE)
+    canvas.rect(0, 4, TILE, 2, SHADOW)
+    return canvas
+
+
+def door_panel():
+    """The door, without its outline (drawn round it in Godot as it swings): four vertical
+    boards, two iron straps and a brass ring."""
+    w, h = DOOR_SIZE
+    canvas = Canvas(w, h, PLANK["shadow"])
+    board = w // 4
+    for i in range(4):
+        x = i * board
+        canvas.rect(x, 0, 1, h, PLANK["accent"])
+        canvas.rect(x + 1, 0, board - 2, h, PLANK["shadow"] if i % 2 else PLANK["base"])
+        canvas.rect(x + board - 1, 0, 1, h, PLANK["detail"])
+    for y in (5, h - 7):
+        canvas.rect(0, y, w, 2, IRON)
+        canvas.rect(0, y, w, 1, STONE["shadow"])
+        for x in range(2, w, board):
+            canvas.put(x, y + 1, STONE["accent"])
+    canvas.stamp(w - 7, h // 2 - 1, [".a.", "a.b", ".b."], {"a": FLOWER_CENTRE, "b": DIRT["detail"]})
+    return canvas
+
+
+def build_house():
+    """house.png: wall segments (HOUSE_FACE_FRAMES as columns, FACE_ENDS as rows, 32x16),
+    then the wall top and two floor tiles (32x32), then the roof: front and back shingles
+    (ROOF_TILE), the ridge and under it the eave (32x6); then the door panel."""
+    sheet = Canvas(TILE * len(HOUSE_FACE_FRAMES), DOOR_Y + DOOR_SIZE[1])
+    for row, ends in enumerate(FACE_ENDS):
+        for frame, kind in enumerate(HOUSE_FACE_FRAMES):
+            sheet.image.paste(house_wall(kind, ends).image, (frame * TILE, row * SEGMENT))
+    for index, canvas in enumerate((wall_top(3), floor_planks(1), floor_planks(2))):
+        sheet.image.paste(canvas.image, (index * TILE, HOUSE_TILES_Y))
+    back = tones("#87402f", "#6e3427", "#a8513b", "#4e231b")      # the back slope, in shade
+    sheet.image.paste(roof_shingles(ROOF, 1).image, (0, ROOF_Y))
+    sheet.image.paste(roof_shingles(back, 2).image, (ROOF_TILE[0], ROOF_Y))
+    sheet.image.paste(roof_ridge().image, (ROOF_TILE[0] * 2, ROOF_Y))
+    sheet.image.paste(roof_eave().image, (ROOF_TILE[0] * 2, ROOF_Y + ROOF_ROW))
+    sheet.image.paste(door_panel().image, (0, DOOR_Y))
+    return sheet
+
+
+# ---------------------------------------------------------------- fences
+
+FENCE_POST = (7, 20)       # a post with its outline; its foot on the bottom row
+FENCE_RAIL_ROWS = (5, 11)  # heights of the two rails above the ground (GymFence.RAIL_HEIGHTS)
+GATE_PANEL = (26, 14)
+
+
+def fence_post():
+    """A squared post with a pointed cap, lit on the left, outlined."""
+    w, h = FENCE_POST
+    canvas = Canvas(w, h)
+    for y in range(2, h - 1):
+        canvas.put(1, y, BARK["accent"])
+        canvas.rect(2, y, 2, 1, BARK["base"])
+        canvas.put(4, y, BARK["shadow"])
+    canvas.stamp(1, 0, ["..a..", ".aab.", "aabbb"], {"a": BARK["accent"], "b": BARK["shadow"]})
+    canvas.rect(1, h - 2, 4, 1, BARK["detail"])                 # damp foot
+    canvas.put(2, 8, BARK["detail"])                              # knot
+    add_outline(canvas)
+    return canvas
+
+
+def fence_rails(length, vertical=False):
+    """The two rails from a post toward its neighbour. Across (east-west): two lit boards
+    seen side on, 9 rows from the top rail down to the lower one. Along (north-south): the
+    boards seen end on from above, a narrow strip."""
+    if vertical:
+        canvas = Canvas(4, length)
+        for y in range(length):
+            canvas.put(0, y, OUTLINE)
+            canvas.put(1, y, BARK["accent"] if y % 9 else BARK["base"])
+            canvas.put(2, y, BARK["shadow"])
+            canvas.put(3, y, OUTLINE)
+        return canvas
+    gap = FENCE_RAIL_ROWS[1] - FENCE_RAIL_ROWS[0]
+    canvas = Canvas(length, gap + 4)
+    for top in (0, gap):
+        canvas.rect(0, top, length, 1, OUTLINE)
+        canvas.rect(0, top + 1, length, 1, BARK["accent"])
+        canvas.rect(0, top + 2, length, 1, BARK["shadow"])
+        canvas.rect(0, top + 3, length, 1, OUTLINE)
+        canvas.put((top * 3 + 5) % length, top + 1, BARK["base"])
+    return canvas
+
+
+def gate_panel():
+    """The gate's panel without its outline: upright slats between two rails."""
+    w, h = GATE_PANEL
+    canvas = Canvas(w, h)
+    for i in range(5):
+        x = 1 + i * 5
+        for y in range(h):
+            canvas.put(x, y, BARK["accent"])
+            canvas.put(x + 1, y, BARK["base"])
+            canvas.put(x + 2, y, BARK["shadow"])
+        canvas.put(x + 1, 0, BARK["accent"])
+    for y in (2, h - 4):
+        canvas.rect(0, y, w, 1, BARK["accent"])
+        canvas.rect(0, y + 1, w, 1, BARK["shadow"])
+        canvas.rect(0, y + 2, w, 1, BARK["detail"])
+    return canvas
+
+
+def build_fence():
+    """fence.png: the post (7x20) at (0,0), the east-west rails (16x10) at (8,0), the
+    north-south rail (4x16) at (24,0), the gate panel (26x14) at (0,20)."""
+    sheet = Canvas(32, FENCE_POST[1] + GATE_PANEL[1])
+    sheet.image.paste(fence_post().image, (0, 0))
+    sheet.image.paste(fence_rails(TILE // 2).image, (8, 0))
+    sheet.image.paste(fence_rails(TILE // 2, True).image, (24, 0))
+    sheet.image.paste(gate_panel().image, (0, FENCE_POST[1]))
     return sheet
 
 
@@ -695,11 +1378,17 @@ def build():
     WORLD_OUT.mkdir(parents=True, exist_ok=True)
     atlas, tiles = build_ground()
     atlas.image.save(TILES_OUT / "ground.png")
-    (TILES_OUT / "ground_tileset.tres").write_text(tileset_text(tiles), newline="\n")
+    water, water_tiles = build_water()
+    water.image.save(TILES_OUT / "water.png")
+    sway, sway_tiles = build_sway()
+    sway.image.save(TILES_OUT / "grass_sway.png")
+    (TILES_OUT / "ground_tileset.tres").write_text(tileset_text(tiles, water_tiles, sway_tiles), newline="\n")
     build_stairs().image.save(TILES_OUT / "stairs.png")
     build_cliff().image.save(TILES_OUT / "cliff.png")
     build_trees().image.save(WORLD_OUT / "trees.png")
     tree_shadow().image.save(WORLD_OUT / "tree_shadow.png")
+    build_house().image.save(WORLD_OUT / "house.png")
+    build_fence().image.save(WORLD_OUT / "fence.png")
 
 
 if __name__ == "__main__":

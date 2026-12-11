@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/world/gate_view.gd" id="2_view"]
 [ext_resource type="Script" path="res://scripts/components/interaction/interactable_component.gd" id="3_interactable"]
 [ext_resource type="Script" path="res://scripts/components/interaction/openable_component.gd" id="4_openable"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/fence.png" id="5_art"]
 
 [node name="Gate" type="Node2D" node_paths=PackedStringArray("interactable", "openable", "view")]
 script = ExtResource("1_door")
@@ -16,6 +17,7 @@ view = NodePath("View")
 
 [node name="View" type="Node2D" parent="."]
 script = ExtResource("2_view")
+art = ExtResource("5_art")
 
 [node name="Interactable" type="Node" parent="." node_paths=PackedStringArray("target")]
 script = ExtResource("3_interactable")

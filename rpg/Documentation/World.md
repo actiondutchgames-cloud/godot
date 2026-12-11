@@ -21,6 +21,7 @@ The tile-based world: the grid everything stands on, how cells map to positions,
 | Doors and gates | Opened with F (interact). A door leads into a building, a gate through a fence. Closed ones block their cell | Owner (2026-12-10), built in the Gym |
 | Going inside | Walking into a building hides its roof and darkens everything outside it; walking out shows the roof again | Owner (2026-12-10), built in the Gym |
 | Ground and trees | Grass, dark grass (with flowers and strands), dirt paths, stairs and trees, as tiles and props; trees are walked behind | Owner asked for them (2026-12-11); how they're drawn: WorldArt.md |
+| Water | Sits slightly below the surrounding ground, with a small ripple. Can't be walked into for now; swimming may come later | Owner (2026-12-11), built in the Gym (see "Water") |
 
 ## Grid conventions (used by the code today)
 
@@ -45,6 +46,7 @@ Built in the Gym (`GymMap`). Every cell has a **height** in whole levels: 0 is t
 | Up or down a height difference | No: it's a wall (or a cliff edge from above) |
 | Onto or off a **ramp** | Only at its two ends: the low end from a cell at the ramp's height, the high end from a cell one level up. Not from the sides. Ramps side by side (same direction and height) form one wider ramp. |
 | Off a **ledge** | Yes, toward its drop direction, onto any lower cell (straight or diagonal). Climbing back up: no. |
+| Into **water** | No (for now: see "Water") |
 | Outside the map | No |
 
 - A **ramp** goes up one level. Its height is the cell at its low end; the cell at its high end should be one level higher (a warning is printed if not).
@@ -56,7 +58,7 @@ The view looks down at an angle, so higher things are drawn further up the scree
 - A block's **top** is drawn `level_height` px (default 16, half a tile) higher per level.
 - Its **front face** (south side) fills the gap down to the cell in front of it, as **one wall segment per level**, with a dark seam between segments. A height-2 block reads as a wall on top of a wall.
 - A **ramp** is drawn as a sloped surface with step lines; east/west ramps show a triangle of wall under their front edge.
-- A **ledge** has a gold lip on its drop side and a brown front face.
+- A **ledge** has a grass lip on its drop side (other cliff edges have an earth lip), so edges you can jump down read apart from ones you can't (WorldArt.md → "Cliff faces and block tops"). Without art it's a gold lip.
 - Tops lighten a little per level so heights read apart. All colours are placeholders.
 
 **Draw order:** walls and characters are all y-sorted together, by the ground y of their feet, whatever their level. Each block is split into two sorted pieces:
@@ -73,14 +75,25 @@ With `TileMapLayer` later, the same idea needs tops and faces on separate y-sort
 
 Built in the Gym (layout symbols in Gym.md), art and generator in [WorldArt.md](WorldArt.md).
 
-- **Ground:** every floor cell has a ground: grass (default), dirt path (`:`) or dark grass (`;`). The Gym draws it on a `TileMapLayer` ("Ground", at `FLOOR_Z_INDEX`) with the tile set `assets/sprites/tiles/ground_tileset.tres`, edges and flowers picked by `TerrainPainter`. Ground is only looks for now: it doesn't change movement (terrain cost is still open, below).
+- **Ground:** every floor cell has a ground: grass (default), dirt path (`:`), dark grass (`;`) or water (`~`, below). The Gym draws it on a `TileMapLayer` ("Ground", at `FLOOR_Z_INDEX`) with the tile set `assets/sprites/tiles/ground_tileset.tres`, edges and flowers picked by `TerrainPainter`. Ground is only looks for now: it doesn't change movement (terrain cost is still open, below).
 - **Raised blocks** outdoors are grass-topped earth cliffs and **ramps** are stone stairs. The rules for both are unchanged.
 - **Trees** (`T` leafy, `Y` pine) stand on floor cells. A tree sorts by its trunk base in the middle of its cell, so characters walk behind its crown, and only its trunk is solid (`GymMap.get_solids`). A tree takes the ground most of its side neighbours have, so a tree in dark grass stands in dark grass. The see-through circle fades a crown in front of the player.
 - This is a first step toward real levels using `TileMapLayer` (open question below): the ground is already one. Walls, ramps and trees are still built as nodes from the layout.
 
+## Water
+
+Owner's ask (2026-12-11): water sits slightly below the ground around it, has a small ripple, and the player can't go on it for now (maybe later).
+
+- **In the layout:** `~` is a water cell, a kind of ground (`GymLayout.Ground.WATER`, terrain 3 "Water" in the tile set). It is floor height (0); the "below" is only drawn, by the bank on its tiles (WorldArt.md → "Water").
+- **Blocking:** `GymLayout.can_enter` never lets anyone into a water cell, so characters stop at the grass edge of the bank. It's checked by cell like every other rule, so the whole cell counts, grass fringe included.
+- **Off the edge:** cells outside the room take the ground of the nearest cell inside it, so a river running off the map (the Gym's river crosses its north and south walls) has no bank at the edge.
+- **Trees** never take water as their ground, and the player never starts in water.
+
+**Making it swimmable later.** The rule is one check at the top of `GymLayout.can_enter`. Swimming would need: who may swim (a character ability passed to `can_enter`, since it's per character), a swim animation, and the swimmer drawn sunk into the water (a negative `elevation_at` over water, or an `ElevationView` offset). Deep and shallow water (wading) would be two grounds. None of this is decided.
+
 ## Buildings, doors and fences
 
-Built in the Gym (`GymMap`, layout symbols in Gym.md). Placeholder art throughout.
+Built in the Gym (`GymMap`, layout symbols in Gym.md). Art: WorldArt.md → "Houses" and "Fences and gates".
 
 - A **building** is a patch of indoor floor ringed by building walls (2 levels high by default) with at least one door. Its **roof** (`GymRoof`) covers its whole outline, ridge running east–west, and sorts just in front of its front wall (`ROOF_SORT_INSET`, 2.5 px), so it hides characters inside or behind the building. The see-through circle fades it too.
 - **Inside** means standing on the building's indoor floor (`GymMap.building_at(cell)`). The doorway itself counts as outside.
@@ -104,7 +117,7 @@ Walls come in three kinds of shape, and every cell's look depends on which neigh
 
 - The **bottom edge** is the wall's front face, drawn below the top and darker than the other edges (4 px). Since height levels (below) it is one segment of `level_height` (16 px) per level, and the top is raised by the same amount, so walls read as raised blocks in the 2.5D view. Edges are drawn where the neighbour is **lower**, which for flat walls is the same as "not a wall".
 - With `TileMapLayer` later, this is what a **terrain set** in "Match Sides" mode does automatically (plus corners for inner corners): one tile per edge combination, picked by Godot as walls are painted.
-- Wall art: outdoor walls in the Gym are grassy cliffs (WorldArt.md → "Cliff faces and block tops"); building walls and the movement test still use flat placeholder colours.
+- Wall art: outdoor walls in the Gym are grassy cliffs (WorldArt.md → "Cliff faces and block tops"); building walls are half-timbered (WorldArt.md → "Houses"); the movement test still uses flat placeholder colours.
 
 ## The movement test world
 
@@ -122,7 +135,7 @@ In `scenes/tests/grid_movement_test.tscn`:
 
 ### Tiles and terrain
 
-- **Tile art:** a first pass exists (WorldArt.md), with working choices to confirm. Indoor floors, buildings and water are still to do.
+- **Tile art:** a first pass exists (WorldArt.md), with working choices to confirm. Water is in (still and blocking). Indoor floors and buildings are still to do.
 - **Layers:** ground, decoration, things drawn above characters (tree tops, roofs), collision.
 - **Elevation in gameplay:** height levels exist for movement (above). Does height also matter for combat, such as range, line of sight or AoE that hits only one level?
 - **Pathfinding with height:** AI paths need to follow the same `can_enter` rules (ramps, one-way ledges).

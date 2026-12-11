@@ -1,6 +1,6 @@
 keys,en,fr
 gym.help.move,Arrows / WASD / left stick: move   Shift: run,Flèches / WASD / stick gauche : se déplacer   Maj : courir
-gym.help.ramps,Stairs lead up onto raised ground; walk off a gold-edged ledge to drop down,Les escaliers mènent en hauteur ; quittez un rebord doré pour descendre
+gym.help.ramps,Stairs lead up onto raised ground; walk off a grass-edged ledge to drop down,Les escaliers mènent en hauteur ; quittez un rebord herbeux pour descendre
 gym.help.pause,"Esc: pause menu (resume, settings, quit)","Échap : menu pause (reprendre, paramètres, quitter)"
 gym.help.grid_overlay,G: grid overlay,G : grille
 gym.help.see_through,X: see-through circle,X : cercle transparent

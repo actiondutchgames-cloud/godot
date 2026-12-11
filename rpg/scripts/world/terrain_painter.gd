@@ -11,11 +11,15 @@ extends RefCounted
 ## a random roll. Levels built from data (like the Gym's text layout) use it;
 ## levels painted by hand in the editor don't need it.
 ##
-## The tile set is read once: every tile's terrain and its eight terrain
-## peering bits give a "mask" of the neighbours that must be the same terrain
-## (TileSet terrain mode "Match Corners and Sides", the 47-tile layout). A
-## corner only counts when both sides next to it are the same terrain, since
-## otherwise it can't show (Documentation/WorldArt.md → "Ground tiles").
+## The tile set is read once, every atlas source of it (ground.png and the
+## animated water.png and grass_sway.png): every tile's terrain and its eight
+## terrain peering bits give a "mask" of the neighbours that must be the same
+## terrain (TileSet terrain mode "Match Corners and Sides", the 47-tile
+## layout). A corner only counts when both sides next to it are the same
+## terrain, since otherwise it can't show (Documentation/WorldArt.md → "Ground tiles").
+##
+## A picked tile is a Vector3i: x and y are its atlas coordinates, z the id of
+## the atlas source it's in.
 
 ## The eight neighbours, as (offset, TileSet.CellNeighbor), in mask bit order:
 ## bit 0 is north, then clockwise.
@@ -39,39 +43,31 @@ const CORNER_SIDES: Dictionary[int, Array] = {
 	128: [64, 1],
 }
 
-## The atlas source the tiles come from.
-var source_id: int = 0
 ## Terrain -> other terrains it treats as its own at its edges: it draws no
 ## border toward them and leaves the border to their tiles. For example dark
 ## grass joining dirt paths, so only the path's grass edge shows between them
 ## instead of two.
 var joins: Dictionary[int, Array] = {}
 
-var _source: TileSetAtlasSource
-## Vector2i(terrain, mask) -> the atlas coordinates of every tile that fits.
+## Atlas source id -> the source.
+var _sources: Dictionary[int, TileSetAtlasSource] = {}
+## Vector2i(terrain, mask) -> every tile that fits (Vector3i: atlas
+## coordinates and source id).
 var _tiles: Dictionary[Vector2i, Array] = {}
 ## Vector2i(terrain, mask) -> each tile's probability, same order as _tiles.
 var _weights: Dictionary[Vector2i, PackedFloat32Array] = {}
 
 
-## Reads the terrains of one atlas source of tile_set.
-func _init(tile_set: TileSet, new_source_id: int = 0) -> void:
-	source_id = new_source_id
-	_source = tile_set.get_source(source_id) as TileSetAtlasSource
-	if _source == null:
-		push_error("TerrainPainter: source %d of the tile set isn't an atlas." % source_id)
-		return
-	for index: int in _source.get_tiles_count():
-		var coords := _source.get_tile_id(index)
-		var data := _source.get_tile_data(coords, 0)
-		if data.terrain_set < 0 or data.terrain < 0:
-			continue
-		var key := Vector2i(data.terrain, _get_tile_mask(data))
-		if not _tiles.has(key):
-			_tiles[key] = []
-			_weights[key] = PackedFloat32Array()
-		_tiles[key].append(coords)
-		_weights[key].append(data.probability)
+## Reads the terrains of every atlas source of tile_set.
+func _init(tile_set: TileSet) -> void:
+	for source_index: int in tile_set.get_source_count():
+		var source_id := tile_set.get_source_id(source_index)
+		var source := tile_set.get_source(source_id) as TileSetAtlasSource
+		if source != null:
+			_sources[source_id] = source
+			_read_source(source_id, source)
+	if _sources.is_empty():
+		push_error("TerrainPainter: the tile set has no atlas source.")
 
 
 ## Returns the mask of a cell: a bit for each neighbour with the same terrain,
@@ -97,17 +93,18 @@ static func reduce_mask(mask: int) -> int:
 	return mask
 
 
-## Returns the atlas coordinates of the tile for a cell of terrain whose
-## neighbours give mask. Where several tiles fit (full grass and its flowers),
-## the cell's position picks one, weighted by each tile's probability, so the
-## same cell always gets the same tile. With no exact fit, uses a full tile.
-func pick_tile(terrain: int, mask: int, cell: Vector2i) -> Vector2i:
+## Returns the tile (atlas coordinates and source id) for a cell of terrain
+## whose neighbours give mask. Where several tiles fit (full grass and its
+## flowers), the cell's position picks one, weighted by each tile's
+## probability, so the same cell always gets the same tile. With no exact fit,
+## uses a full tile.
+func pick_tile(terrain: int, mask: int, cell: Vector2i) -> Vector3i:
 	var key := Vector2i(terrain, mask)
 	if not _tiles.has(key):
 		key = Vector2i(terrain, FULL_MASK)
 		if not _tiles.has(key):
 			push_warning("TerrainPainter: the tile set has no full tile for terrain %d." % terrain)
-			return Vector2i(-1, -1)
+			return Vector3i(-1, -1, -1)
 	var weights: PackedFloat32Array = _weights[key]
 	var total: float = 0.0
 	for weight: float in weights:
@@ -130,19 +127,40 @@ func paint(layer: TileMapLayer, cells: Rect2i, terrain_at: Callable) -> void:
 			var terrain: int = terrain_at.call(cell)
 			if terrain < 0:
 				continue
-			var coords := pick_tile(terrain, get_mask(cell, terrain_at), cell)
-			layer.set_cell(cell, source_id, coords)
+			var tile := pick_tile(terrain, get_mask(cell, terrain_at), cell)
+			layer.set_cell(cell, tile.z, Vector2i(tile.x, tile.y))
 
 
-## Returns the atlas texture, for drawing a tile somewhere other than a
-## TileMapLayer (like the grass on top of a raised block).
-func get_texture() -> Texture2D:
-	return _source.texture if _source != null else null
+## Returns the atlas texture a tile (from pick_tile) is in, for drawing it
+## somewhere other than a TileMapLayer (like the grass on top of a raised
+## block).
+func get_texture(tile: Vector3i) -> Texture2D:
+	var source: TileSetAtlasSource = _sources.get(tile.z, null)
+	return source.texture if source != null else null
 
 
-## Returns the area of the atlas texture a tile covers, in pixels.
-func get_region(coords: Vector2i) -> Rect2i:
-	return _source.get_tile_texture_region(coords)
+## Returns the area of its atlas texture a tile (from pick_tile) covers, in
+## pixels. For an animated tile, its first frame.
+func get_region(tile: Vector3i) -> Rect2i:
+	var source: TileSetAtlasSource = _sources.get(tile.z, null)
+	if source == null:
+		return Rect2i()
+	return source.get_tile_texture_region(Vector2i(tile.x, tile.y))
+
+
+## Adds the terrain tiles of one atlas source to _tiles and _weights.
+func _read_source(source_id: int, source: TileSetAtlasSource) -> void:
+	for index: int in source.get_tiles_count():
+		var coords := source.get_tile_id(index)
+		var data := source.get_tile_data(coords, 0)
+		if data.terrain_set < 0 or data.terrain < 0:
+			continue
+		var key := Vector2i(data.terrain, _get_tile_mask(data))
+		if not _tiles.has(key):
+			_tiles[key] = []
+			_weights[key] = PackedFloat32Array()
+		_tiles[key].append(Vector3i(coords.x, coords.y, source_id))
+		_weights[key].append(data.probability)
 
 
 ## Returns a tile's mask from its peering bits: a bit for each neighbour that
