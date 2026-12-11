@@ -42,7 +42,7 @@ func setup(new_context: GymContext) -> void:
 
 
 func get_help() -> String:
-	return "G: grid overlay"
+	return LocalizationDB.localize(&"gym.help.grid_overlay")
 
 
 func _make_canvas(canvas_name: String) -> Node2D:

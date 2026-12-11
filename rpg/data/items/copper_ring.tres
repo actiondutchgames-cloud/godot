@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_item")
 id = &"copper_ring"
-display_name = "Copper ring"
-description = "A copper band with a blue stone."
+name_key = &"item.copper_ring.name"
+description_key = &"item.copper_ring.description"
 icon = ExtResource("2_icon")
 equip_type = 8
 rarity = 2

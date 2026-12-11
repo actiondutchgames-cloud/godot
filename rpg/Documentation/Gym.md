@@ -26,6 +26,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 |---|---|---|
 | Arrows / WASD / left stick | Move | core |
 | Shift | Run | core |
+| Esc | Pause menu: Resume, Settings (language: English / Français, switches live and is remembered), Quit. With the inventory or character screen open, Esc closes those first. While the menu is open the Gym's other keys do nothing | `PauseMenu` (scenes/ui/pause_menu.tscn, last child of the Gym) |
 | R / T | Random look / reset look | `LookRandomizer` |
 | G | Toggle the grid overlay (cell lines and the player's cell) | `GridOverlay` |
 | — | Camera lifts with the player's height (no key) | `LevelCamera` |
@@ -37,7 +38,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | C or Tab | Open or close the character screen: name, equipment and the scrolling stats list. Can be open next to the inventory | `Inventory` |
 | — | Walking into a building hides its roof and its south wall's top, and darkens everything outside it; walking out brings them back (no key). In the doorway the player disappears into the dark opening | `InteriorView` |
 
-The help panel in the top-left lists the controls of every mechanic that is switched on.
+The help panel in the top-left lists the controls of every mechanic that is switched on, in the chosen language (Localization.md).
 
 ## Changing the room
 
@@ -80,8 +81,8 @@ Buildings are found from the indoor floor, so a building needs at least one `,` 
 | Node | Setting | Default | Effect |
 |---|---|---|---|
 | Player/Inventory | `base_slot_count` | 20 | Bag size without containers (placeholder) |
-| Mechanics/Inventory | `character_name` | "Adventurer" | Placeholder name on the character screen |
-| Mechanics/Inventory | `level_line` | "Level 1" | Placeholder level and class line on the character screen |
+| Mechanics/Inventory | `character_name_key` | `&"gym.character_name"` ("Adventurer") | Placeholder name on the character screen (localization key) |
+| Mechanics/Inventory | `level` | 1 | Placeholder level, shown as "Level 1" on the character screen |
 | Player/Inventory | `currency` | 0 | Gold shown at the bottom of the inventory (placeholder) |
 | Player/Stats | `base` | 1 in each substat | The player's substats before equipment (level 1: Physical 3, Mental 3) |
 | Player/Stats | `unlocked_attributes` | none | Tick an attribute to start with its substats visible |
@@ -100,7 +101,7 @@ To add an item to the room, instance `scenes/items/item_pickup.tscn` under **Map
 | Door / Gate scene (root) | `open_angle_degrees` | 80° | How far the panel turns when fully open |
 | Door / Gate scene (root) | `hinge_inset` | 2 px door, 3 px gate | Gap between the side of the opening and the panel (the frame or post) |
 | Door / Gate scene → Openable | `is_open_at_start` | off | Start open |
-| Door / Gate scene (root) | `open_prompt`, `close_prompt` | "Open"/"Close", "Open gate"/"Close gate" | Prompt text |
+| Door / Gate scene (root) | `open_prompt`, `close_prompt` | `&"ui.prompt.open"`/`close`, `&"ui.prompt.open_gate"`/`close_gate` | Prompt text (localization keys) |
 | Mechanics/Interaction | `prompt_height` | 28 px | How high over the bottom of the door's cell or item the prompt points (map pixels). The prompt and item tooltips are drawn at screen size on their own layer |
 | Mechanics/InteriorView | `outside_shade` | dark blue-grey (0.25, 0.25, 0.35) | Tint for everything outside the building while inside |
 | Mechanics/InteriorView | `fade_duration` | 0.3 s | How long the roof and the dark take to fade |
@@ -119,7 +120,7 @@ New symbols (for example enemy spawns or hazards) should be added to `GymLayout`
 
 1. Write a script in `scripts/tests/gym/mechanics/` that `extends GymMechanic` (no `class_name` needed).
 2. Override `setup(new_context)`, call `super(new_context)` first, then connect signals and create any nodes it needs. `context` gives you the player, the map and the player's look (`GymContext`). If a mechanic needs something more, add a field to `GymContext`.
-3. Override `get_help()` to return its controls, e.g. `"F: fire AoE"`.
+3. Override `get_help()` to return its controls in the player's language: add a row to `data/localization/gym.csv` (e.g. `gym.help.fire_aoe`, "F: fire AoE") and return `LocalizationDB.localize(&"gym.help.fire_aoe")`. See Localization.md.
 4. Handle its own keys in `_unhandled_input` with `_get_pressed_key(event)`, which returns the key of a fresh press (`KEY_NONE` for anything else, and before `setup()`), e.g. `if _get_pressed_key(event) == KEY_G:`.
 5. Add a `Node` under **Mechanics** in `gym.tscn` with the script attached.
 6. Add it to the Controls table above.

@@ -1,6 +1,8 @@
 class_name ItemData
 extends Resource
-## One kind of item: its name, kind, stats, text and icon.
+## One kind of item: its name, kind, stats, text and icon. Its name and
+## description are localization keys (LocalizationDB); show them with
+## get_display_name() and get_description().
 ##
 ## Every copy of an item points to the same ItemData, so never change one at
 ## runtime. Per-copy state (durability, enchantments…) would go somewhere else
@@ -32,16 +34,16 @@ enum Category {
 	CONTAINER,
 }
 
-## How each kind of item is named in its summary.
-const EQUIP_TYPE_NAMES: Dictionary[EquipType, String] = {
-	EquipType.MAIN_HAND: "One Handed Weapon",
-	EquipType.OFF_HAND: "Off hand",
-	EquipType.HEAD: "Head piece",
-	EquipType.CHEST: "Chest piece",
-	EquipType.LEGS: "Leg piece",
-	EquipType.FEET: "Feet piece",
-	EquipType.HANDS: "Hand piece",
-	EquipType.ACCESSORY: "Accessory",
+## How each kind of item is named in its summary (localization keys).
+const EQUIP_TYPE_NAMES: Dictionary[EquipType, StringName] = {
+	EquipType.MAIN_HAND: &"item_type.main_hand",
+	EquipType.OFF_HAND: &"item_type.off_hand",
+	EquipType.HEAD: &"item_type.head",
+	EquipType.CHEST: &"item_type.chest",
+	EquipType.LEGS: &"item_type.legs",
+	EquipType.FEET: &"item_type.feet",
+	EquipType.HANDS: &"item_type.hands",
+	EquipType.ACCESSORY: &"item_type.accessory",
 }
 ## Sort groups for "sort bag", in order: things you wear (in EquipType
 ## order) come first, then these categories in this order.
@@ -52,19 +54,21 @@ const SORT_CATEGORY_ORDER: Array[Category] = [
 	Category.QUEST_ITEM,
 	Category.JUNK,
 ]
-const CATEGORY_NAMES: Dictionary[Category, String] = {
-	Category.CONSUMABLE: "Consumable",
-	Category.QUEST_ITEM: "Quest Item",
-	Category.JUNK: "Junk",
-	Category.MATERIAL: "Material",
-	Category.CONTAINER: "Container",
+const CATEGORY_NAMES: Dictionary[Category, StringName] = {
+	Category.CONSUMABLE: &"item_category.consumable",
+	Category.QUEST_ITEM: &"item_category.quest_item",
+	Category.JUNK: &"item_category.junk",
+	Category.MATERIAL: &"item_category.material",
+	Category.CONTAINER: &"item_category.container",
 }
 
 ## Stable id, the same as the file name: &"iron_sword" for iron_sword.tres.
 @export var id: StringName = &""
-@export var display_name: String = ""
-## Flavor text. Shown in the summary when the item gives no stats.
-@export_multiline var description: String = ""
+## Localization key of the item's name: &"item.<id>.name".
+@export var name_key: StringName = &""
+## Localization key of its flavor text (&"item.<id>.description"), shown in
+## the summary. Empty: no flavor text.
+@export var description_key: StringName = &""
 ## 16×16 icon, shown in the inventory and on the ground.
 @export var icon: Texture2D
 @export var equip_type: EquipType = EquipType.NONE
@@ -112,7 +116,17 @@ static func sort_before(a: ItemData, b: ItemData) -> bool:
 		return group_a < group_b
 	if a.rarity != b.rarity:
 		return a.rarity > b.rarity
-	return a.display_name.naturalnocasecmp_to(b.display_name) < 0
+	return a.get_display_name().naturalnocasecmp_to(b.get_display_name()) < 0
+
+
+## Returns the item's name in the player's language.
+func get_display_name() -> String:
+	return LocalizationDB.localize(name_key)
+
+
+## Returns the item's flavor text in the player's language ("" if none).
+func get_description() -> String:
+	return LocalizationDB.localize(description_key)
 
 
 ## Returns the item's sort group (lower sorts first). See sort_before().
@@ -126,11 +140,12 @@ func get_sort_group() -> int:
 	return EquipType.size() + order
 
 
-## Returns what kind of item it is, e.g. "One Handed Weapon" or "Quest Item".
+## Returns what kind of item it is in the player's language, e.g. "One
+## Handed Weapon" or "Quest Item".
 func get_type_name() -> String:
 	if is_equippable():
-		return EQUIP_TYPE_NAMES[equip_type]
-	return CATEGORY_NAMES[category]
+		return LocalizationDB.localize(EQUIP_TYPE_NAMES[equip_type])
+	return LocalizationDB.localize(CATEGORY_NAMES[category])
 
 
 ## Returns the bonus wearing it gives to an attribute: the sum of that

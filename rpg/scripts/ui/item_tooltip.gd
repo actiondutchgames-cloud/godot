@@ -5,7 +5,9 @@ extends PanelContainer
 ## unlocked them), its flavor text, and optionally what equipping it would
 ## change compared with the item worn now.
 ##
-## Everything shown comes from the ItemData; this only lays it out. It's drawn
+## Everything shown comes from the ItemData; this only lays it out. All text
+## goes through LocalizationDB; whoever shows the card fills it again when
+## the language changes. It's drawn
 ## in screen space (a CanvasLayer or an item screen), so text is sharp
 ## at its real size. It never takes the mouse.
 
@@ -25,17 +27,22 @@ const COLOR_RULE := Color("#3a3a5c")
 const FONT_SIZE_TITLE: int = 18
 const FONT_SIZE_BODY: int = 14
 const FONT_SIZE_SMALL: int = 12
-const COMPARE_TITLE: String = "Equipping this instead changes:"
-const NO_CHANGE_TEXT: String = "No stat changes"
+## Localization keys of the card's fixed text.
+const COMPARE_TITLE_KEY: StringName = &"ui.tooltip.compare_title"
+const NO_CHANGE_KEY: StringName = &"ui.tooltip.no_change"
+## "Common One Handed Weapon": {rarity} and {kind}.
+const KIND_FORMAT_KEY: StringName = &"ui.tooltip.kind"
+## "4 Damage": {value} and {stat}.
+const COMBAT_FORMAT_KEY: StringName = &"ui.tooltip.combat_value"
 ## Weapon and armor numbers, shown under the kind and in comparisons: the
-## line's name and the ItemData property it reads.
-const COMBAT_LINES: Dictionary[String, StringName] = {
-	"Damage": &"damage",
-	"Armor": &"armor",
+## line's name (localization key) and the ItemData property it reads.
+const COMBAT_LINES: Dictionary[StringName, StringName] = {
+	&"stat.damage": &"damage",
+	&"stat.armor": &"armor",
 }
 const COLOR_COMBAT := UiStyle.COLOR_TEXT
-## A container's line, e.g. "+5 bag slots".
-const BAG_SLOTS_TEXT: String = "+%d bag slots"
+## A container's line, e.g. "+5 bag slots": {amount}.
+const BAG_SLOTS_KEY: StringName = &"ui.tooltip.bag_slots"
 const COLOR_BAG_SLOTS := UiStyle.COLOR_TEXT
 
 ## The character the card is shown to. Its unlocked attributes are listed as
@@ -71,7 +78,8 @@ static func make_style() -> StyleBoxFlat:
 
 ## Fills the card with an item. compare_to, if given, is the item it would
 ## replace: a section lists the stat changes. header is a small tag above the
-## name ("Equipped"); footer a hint at the bottom ("F  Pick up").
+## name ("Equipped"); footer a hint at the bottom ("F  Pick up"). Both are
+## shown as given (already in the player's language).
 func show_item(
 		item: ItemData,
 		compare_to: ItemData = null,
@@ -81,14 +89,21 @@ func show_item(
 	_clear()
 	if not header.is_empty():
 		_add_line(header, COLOR_HEADER, FONT_SIZE_SMALL)
-	_add_line(item.display_name, Rarity.COLORS[item.rarity], FONT_SIZE_TITLE)
-	var kind := "%s %s" % [Rarity.NAMES[item.rarity], item.get_type_name()]
+	_add_line(item.get_display_name(), Rarity.COLORS[item.rarity], FONT_SIZE_TITLE)
+	var kind := LocalizationDB.localize_format(KIND_FORMAT_KEY, {
+		"rarity": LocalizationDB.localize(Rarity.NAMES[item.rarity]),
+		"kind": item.get_type_name(),
+	})
 	_add_line(kind, COLOR_KIND, FONT_SIZE_BODY)
 	var has_stats := false
-	for line_name: String in COMBAT_LINES:
-		var value := _get_combat_value(item, line_name)
+	for line_key: StringName in COMBAT_LINES:
+		var value := _get_combat_value(item, line_key)
 		if value > 0:
-			_add_line("%d %s" % [value, line_name], COLOR_COMBAT, FONT_SIZE_BODY)
+			var line := LocalizationDB.localize_format(COMBAT_FORMAT_KEY, {
+				"value": value,
+				"stat": LocalizationDB.localize(line_key),
+			})
+			_add_line(line, COLOR_COMBAT, FONT_SIZE_BODY)
 			has_stats = true
 	for stat: Stats.Stat in Stats.NAMES:
 		if not item.lists_bonus(stat):
@@ -101,12 +116,14 @@ func show_item(
 			if item.substat_bonuses.has(substat):
 				_add_bonus_line(Stats.SUBSTAT_NAMES[substat], item.get_substat_bonus(substat))
 	if item.is_container():
-		_add_line(BAG_SLOTS_TEXT % item.get_bag_slots(), COLOR_BAG_SLOTS, FONT_SIZE_BODY)
+		var bag_line := LocalizationDB.localize_format(
+				BAG_SLOTS_KEY, {"amount": item.get_bag_slots()})
+		_add_line(bag_line, COLOR_BAG_SLOTS, FONT_SIZE_BODY)
 		has_stats = true
-	if not item.description.is_empty():
+	if not item.description_key.is_empty():
 		if has_stats:
 			_add_rule()
-		_add_line(item.description, COLOR_FLAVOR, FONT_SIZE_BODY)
+		_add_line(item.get_description(), COLOR_FLAVOR, FONT_SIZE_BODY)
 	if compare_to != null and item.is_equippable():
 		_add_comparison(item, compare_to)
 	if not footer.is_empty():
@@ -124,11 +141,11 @@ func show_text(text: String) -> void:
 
 func _add_comparison(item: ItemData, compare_to: ItemData) -> void:
 	_add_rule()
-	_add_line(COMPARE_TITLE, COLOR_FLAVOR, FONT_SIZE_SMALL)
+	_add_line(LocalizationDB.localize(COMPARE_TITLE_KEY), COLOR_FLAVOR, FONT_SIZE_SMALL)
 	var has_change := false
-	for line_name: String in COMBAT_LINES:
-		var change := _get_combat_value(item, line_name) - _get_combat_value(compare_to, line_name)
-		has_change = _add_change_line(line_name, change) or has_change
+	for line_key: StringName in COMBAT_LINES:
+		var change := _get_combat_value(item, line_key) - _get_combat_value(compare_to, line_key)
+		has_change = _add_change_line(line_key, change) or has_change
 	for stat: Stats.Stat in Stats.NAMES:
 		if not _is_unlocked(stat):
 			var change := item.get_bonus(stat) - compare_to.get_bonus(stat)
@@ -138,7 +155,7 @@ func _add_comparison(item: ItemData, compare_to: ItemData) -> void:
 			var change := item.get_substat_bonus(substat) - compare_to.get_substat_bonus(substat)
 			has_change = _add_change_line(Stats.SUBSTAT_NAMES[substat], change) or has_change
 	if not has_change:
-		_add_line(NO_CHANGE_TEXT, COLOR_NEUTRAL, FONT_SIZE_BODY)
+		_add_line(LocalizationDB.localize(NO_CHANGE_KEY), COLOR_NEUTRAL, FONT_SIZE_BODY)
 
 
 func _clear() -> void:
@@ -146,8 +163,8 @@ func _clear() -> void:
 
 
 ## Returns an item's value for one of COMBAT_LINES.
-func _get_combat_value(item: ItemData, line_name: String) -> int:
-	var value: int = item.get(COMBAT_LINES[line_name])
+func _get_combat_value(item: ItemData, line_key: StringName) -> int:
+	var value: int = item.get(COMBAT_LINES[line_key])
 	return value
 
 
@@ -158,17 +175,17 @@ func _is_unlocked(stat: Stats.Stat) -> bool:
 
 
 ## Adds a line like "+1 Physical" or "+1 Dexterity", green for a gain and red
-## for a loss.
-func _add_bonus_line(stat_name: String, amount: int) -> void:
+## for a loss. stat_key is the stat name's localization key.
+func _add_bonus_line(stat_key: StringName, amount: int) -> void:
 	var color := UiStyle.color_for_change(amount)
-	_add_line(Stats.format_bonus(stat_name, amount), color, FONT_SIZE_BODY)
+	_add_line(Stats.format_bonus(stat_key, amount), color, FONT_SIZE_BODY)
 
 
 ## Adds a comparison line for a change, unless it's 0. Returns true if added.
-func _add_change_line(stat_name: String, change: int) -> bool:
+func _add_change_line(stat_key: StringName, change: int) -> bool:
 	if change == 0:
 		return false
-	_add_bonus_line(stat_name, change)
+	_add_bonus_line(stat_key, change)
 	return true
 
 

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://4he28228yqth"
+
+[deps]
+
+files=["res://data/localization/gym.en.translation", "res://data/localization/gym.fr.translation"]
+
+source_file="res://data/localization/gym.csv"
+dest_files=["res://data/localization/gym.en.translation", "res://data/localization/gym.fr.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

@@ -33,6 +33,7 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/Gym.md` | The Gym test scene: trying out or adding a mechanic, changing the test room |
 | `Documentation/Items.md` | Items, the inventory and equipment: `ItemData`, pickups, the inventory and character screens, the "windows never resize" rule, adding an item |
 | `Documentation/Stats.md` | Stats: Physical/Mental, the hidden substats, unlocking them at 100, `StatsComponent` |
+| `Documentation/Localization.md` | Any player-facing text (all of it goes through `LocalizationDB` keys), the localization tables, the pause menu and settings, adding a language |
 | `Documentation/Classes.md` | Experience, levels and the XP curve, classes (unlocks, offers, rarity), activity tracking, how skills are earned |
 
 New docs go in `Documentation/` and should be added to this table.
@@ -44,13 +45,14 @@ res://
   scenes/            # .tscn files, grouped by kind
     npcs/
     items/           # item_pickup.tscn (one scene for every item on the ground)
-    ui/              # screens and popups (inventory_screen.tscn, character_screen.tscn)
+    ui/              # screens and popups (inventory_screen.tscn, character_screen.tscn, pause_menu.tscn, settings_panel.tscn)
     world/           # world entities (door.tscn, gate.tscn)
     tests/           # test scenes (gym.tscn is the main sandbox)
   data/              # .tres data resources, grouped by kind
     characters/      # player customization options + default look
     npcs/
     items/           # one ItemData .tres per item
+    localization/    # the localization database: ui.csv, items.csv, gym.csv (key, en, fr…)
     quests/
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
@@ -58,8 +60,9 @@ res://
     components/      # Components shared across entities (CharacterComponent base; interaction/: Interactable, Interactor, Openable;
                      #   inventory/: Inventory, Equipment, Collectible; stats/: Stats)
     items/           # Item entities' scripts (ItemPickup)
-    ui/              # Screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) + UiStyle, SafeArea
-    utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity)
+    ui/              # Screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup,
+                     #   PauseMenu, SettingsPanel, LocalizedLabel, LocalizedButton) + UiStyle, SafeArea
+    utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity, LocalizationDB, GameSettings)
     world/           # World entities' scripts (Door, Gate and their views)
     tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
   assets/
@@ -98,6 +101,7 @@ Owner's rules for every change (details in `Documentation/CodeStyle.md` §9–10
 - **Reuse.** If two classes need the same function, share it: a base class, an interface (a base whose methods are overridden), or a static helper in `scripts/utils/`. Check for an existing helper before writing a new one.
 - **No duplicated code within a class.** Code used more than once becomes a function; repeated values become constants.
 - **Performance and scalability.** Don't do per-frame work that only changes now and then; cache it. Per-frame lookups only look nearby, not at every object in the level. Build nodes once and update them.
+- **All player-facing text is localized** (owner, 2026-12-11). Never write words a player sees into a script, scene or `.tres`: add a key to `data/localization/*.csv` and show it with `LocalizationDB.localize()` (or a `LocalizedLabel`). Details in `Documentation/Localization.md`.
 - **Windows never resize** (owner, 2026-12-11, in their words): "THE CHARACTER WINDOW SHOULD NEVER RESIZE. IF WE NEED MORE ROOM, WE SCALE IT UP AND TEST - BUT ANY NEW INFORMATION THAT POPUPS UP SHOULD BE ADDED IN ADDITIONAL BOXES OUTSIDE - OR HAVE SPOTS ALREADY AVAILABLE INSIDE." Applies to every UI window. Details in `Documentation/Items.md` → "Windows never resize".
 - Follow the coding standards in `Documentation/CodeStyle.md`.
 

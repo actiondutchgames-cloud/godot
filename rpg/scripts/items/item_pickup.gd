@@ -18,9 +18,10 @@ extends Node2D
 ## Shadow under the item. Placeholder look.
 const SHADOW_COLOR := Color(0.14, 0.14, 0.24, 0.35)
 const SHADOW_SIZE := Vector2(6.0, 2.5)
-const PICK_UP_PROMPT: String = "Pick up"
-## Prompt shown for a moment when the bag is full.
-const FULL_PROMPT: String = "Bag is full"
+## Prompts (localization keys): the action, and the one shown for a moment
+## when the bag is full.
+const PICK_UP_PROMPT: StringName = &"ui.prompt.pick_up"
+const FULL_PROMPT: StringName = &"ui.prompt.bag_full"
 const FULL_PROMPT_SECONDS: float = 1.5
 
 @export var item: ItemData

@@ -15,7 +15,7 @@ icon_sprite = NodePath("Icon")
 [node name="Interactable" type="Node" parent="." node_paths=PackedStringArray("target")]
 script = ExtResource("2_interactable")
 target = NodePath("..")
-prompt = "Pick up"
+prompt = &"ui.prompt.pick_up"
 
 [node name="Collectible" type="Node" parent="."]
 script = ExtResource("3_collectible")

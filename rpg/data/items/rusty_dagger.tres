@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_item")
 id = &"rusty_dagger"
-display_name = "Rusty dagger"
-description = "Sharp enough, if you squint."
+name_key = &"item.rusty_dagger.name"
+description_key = &"item.rusty_dagger.description"
 icon = ExtResource("2_icon")
 equip_type = 1
 damage = 3

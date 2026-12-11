@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_item")
 id = &"leather_cap"
-display_name = "Cap"
-description = "Keeps the rain off."
+name_key = &"item.leather_cap.name"
+description_key = &"item.leather_cap.description"
 icon = ExtResource("2_icon")
 equip_type = 3
 armor = 1

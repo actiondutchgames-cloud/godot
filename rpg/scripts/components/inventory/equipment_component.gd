@@ -22,17 +22,18 @@ enum Slot {
 	ACCESSORY_2,
 }
 
-## Name of each slot, for the screen (shown in an empty slot).
-const SLOT_NAMES: Dictionary[Slot, String] = {
-	Slot.MAIN_HAND: "Main hand",
-	Slot.OFF_HAND: "Off hand",
-	Slot.HEAD: "Head",
-	Slot.CHEST: "Chest",
-	Slot.LEGS: "Legs",
-	Slot.FEET: "Feet",
-	Slot.HANDS: "Hands",
-	Slot.ACCESSORY_1: "Accessory",
-	Slot.ACCESSORY_2: "Accessory",
+## Localization key of each slot's name, for the screen (shown in an empty
+## slot).
+const SLOT_NAMES: Dictionary[Slot, StringName] = {
+	Slot.MAIN_HAND: &"equip_slot.main_hand",
+	Slot.OFF_HAND: &"equip_slot.off_hand",
+	Slot.HEAD: &"equip_slot.head",
+	Slot.CHEST: &"equip_slot.chest",
+	Slot.LEGS: &"equip_slot.legs",
+	Slot.FEET: &"equip_slot.feet",
+	Slot.HANDS: &"equip_slot.hands",
+	Slot.ACCESSORY_1: &"equip_slot.accessory",
+	Slot.ACCESSORY_2: &"equip_slot.accessory",
 }
 ## The kind of item each slot takes.
 const SLOT_TYPES: Dictionary[Slot, ItemData.EquipType] = {
@@ -72,7 +73,7 @@ func can_hold(slot: Slot, item: ItemData) -> bool:
 func equip(slot: Slot, item: ItemData) -> ItemData:
 	if not can_hold(slot, item):
 		push_warning("EquipmentComponent: %s can't go in %s."
-				% [item.display_name, SLOT_NAMES[slot]])
+				% [item.id, Slot.keys()[slot]])
 		return item
 	var previous := get_item(slot)
 	if previous == item:

@@ -1,0 +1,78 @@
+keys,en,fr
+language.name,English,Français
+ui.pause.title,Paused,Pause
+ui.pause.resume,Resume,Reprendre
+ui.pause.settings,Settings,Paramètres
+ui.pause.quit,Quit,Quitter
+ui.settings.title,Settings,Paramètres
+ui.settings.language,Language,Langue
+ui.settings.back,Back,Retour
+ui.inventory.title,Inventory,Inventaire
+ui.inventory.search,Search,Rechercher
+ui.inventory.sort,Sort,Trier
+ui.inventory.sort_tooltip,Sort the bag,Trier le sac
+ui.inventory.container_slot,Bag,Sac
+ui.inventory.currency,{amount} gold,{amount} or
+ui.item.equip_hint,Right-click to equip,Clic droit pour équiper
+ui.item.unequip_hint,Right-click to take off,Clic droit pour retirer
+ui.tooltip.equipped,Equipped,Équipé
+ui.tooltip.kind,{rarity} {kind},{kind} ({rarity})
+ui.tooltip.combat_value,{value} {stat},{value} {stat}
+ui.tooltip.compare_title,Equipping this instead changes:,Équiper ceci à la place change :
+ui.tooltip.no_change,No stat changes,Aucun changement de statistiques
+ui.tooltip.bag_slots,+{amount} bag slots,+{amount} emplacements de sac
+ui.tooltip.stat_bonus,{sign}{amount} {stat},{sign}{amount} {stat}
+ui.prompt.key_action,{key}  {action},{key}  {action}
+ui.prompt.use,Use,Utiliser
+ui.prompt.open,Open,Ouvrir
+ui.prompt.close,Close,Fermer
+ui.prompt.open_gate,Open gate,Ouvrir le portail
+ui.prompt.close_gate,Close gate,Fermer le portail
+ui.prompt.pick_up,Pick up,Ramasser
+ui.prompt.bag_full,Bag is full,Le sac est plein
+ui.character.level_line,Level {level},Niveau {level}
+ui.character.section.general,General,Général
+ui.character.section.attributes,Attributes,Attributs
+ui.character.section.offense,Offense,Attaque
+ui.character.section.defense,Defense,Défense
+stat.health,Health,Vie
+stat.mana,Mana,Mana
+stat.movement_speed,Movement speed,Déplacement
+stat.damage,Damage,Dégâts
+stat.armor,Armor,Armure
+stat.physical,Physical,Physique
+stat.mental,Mental,Mental
+stat.strength,Strength,Force
+stat.constitution,Constitution,Constitution
+stat.dexterity,Dexterity,Dextérité
+stat.intelligence,Intelligence,Intelligence
+stat.will,Will,Volonté
+stat.faith,Faith,Foi
+grade.format,{grade} grade,Rang {grade}
+rarity.common,Common,Commun
+rarity.uncommon,Uncommon,Peu commun
+rarity.rare,Rare,Rare
+rarity.epic,Epic,Épique
+rarity.legendary,Legendary,Légendaire
+rarity.mythic,Mythic,Mythique
+equip_slot.main_hand,Main hand,Main dr.
+equip_slot.off_hand,Off hand,Main g.
+equip_slot.head,Head,Tête
+equip_slot.chest,Chest,Torse
+equip_slot.legs,Legs,Jambes
+equip_slot.feet,Feet,Pieds
+equip_slot.hands,Hands,Mains
+equip_slot.accessory,Accessory,Bijou
+item_type.main_hand,One Handed Weapon,Arme à une main
+item_type.off_hand,Off hand,Main secondaire
+item_type.head,Head piece,Coiffe
+item_type.chest,Chest piece,Torse
+item_type.legs,Leg piece,Jambières
+item_type.feet,Feet piece,Chaussures
+item_type.hands,Hand piece,Gants
+item_type.accessory,Accessory,Accessoire
+item_category.consumable,Consumable,Consommable
+item_category.quest_item,Quest Item,Objet de quête
+item_category.junk,Junk,Bric-à-brac
+item_category.material,Material,Matériau
+item_category.container,Container,Contenant

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_item")
 id = &"wooden_shield"
-display_name = "Wooden shield"
-description = "Planks and a brass cross."
+name_key = &"item.wooden_shield.name"
+description_key = &"item.wooden_shield.description"
 icon = ExtResource("2_icon")
 equip_type = 2
 rarity = 3

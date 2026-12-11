@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_item")
 id = &"book"
-display_name = "Book"
-description = "It seems like a book, but I can't read."
+name_key = &"item.book.name"
+description_key = &"item.book.description"
 icon = ExtResource("2_icon")
 category = 1

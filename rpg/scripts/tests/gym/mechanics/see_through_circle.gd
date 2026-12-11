@@ -96,7 +96,7 @@ func setup(new_context: GymContext) -> void:
 
 
 func get_help() -> String:
-	return "X: see-through circle"
+	return LocalizationDB.localize(&"gym.help.see_through")
 
 
 func _get_material(level: int) -> Material:

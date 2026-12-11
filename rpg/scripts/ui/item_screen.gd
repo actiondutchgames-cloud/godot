@@ -18,9 +18,15 @@ extends Control
 ## _connect_components() / _disconnect_components(), and update their slots
 ## in _refresh(). The scene needs a %Window panel and a full-screen
 ## %Tooltips control.
+##
+## Text: fixed labels are LocalizedLabels and update themselves; when the
+## language changes the screen calls _update_text(), which refreshes the
+## slots and the open tooltip. Subclasses add any other text they set from
+## code there.
 
-const EQUIP_HINT: String = "Right-click to equip"
-const UNEQUIP_HINT: String = "Right-click to take off"
+## Localization keys of the tooltip hints.
+const EQUIP_HINT_KEY: StringName = &"ui.item.equip_hint"
+const UNEQUIP_HINT_KEY: StringName = &"ui.item.unequip_hint"
 
 var _inventory: InventoryComponent = null
 var _equipment: EquipmentComponent = null
@@ -46,6 +52,13 @@ func _ready() -> void:
 	resized.connect(_keep_window_on_screen)
 	# A screen closed mid-drag never gets the button release.
 	visibility_changed.connect(_stop_window_drag)
+	_update_text()
+
+
+func _notification(what: int) -> void:
+	# Also sent when entering the tree, before the nodes below are ready.
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_update_text()
 
 
 ## Shows the screen for a character's bag, equipment and stats.
@@ -81,12 +94,21 @@ func _refresh() -> void:
 	pass
 
 
-## Returns a new slot wired to this screen.
-func _make_slot(kind: ItemSlot.Kind, index: int, label: String) -> ItemSlot:
+## Shows text set from code in the player's language. Called on ready and
+## when the language changes. Overrides call super().
+func _update_text() -> void:
+	if _inventory == null:
+		return
+	_refresh()
+	_refresh_tooltip()
+
+
+## Returns a new slot wired to this screen. label_key: shown when it's empty.
+func _make_slot(kind: ItemSlot.Kind, index: int, label_key: StringName) -> ItemSlot:
 	var slot := ItemSlot.new()
 	slot.kind = kind
 	slot.index = index
-	slot.label = label
+	slot.label_key = label_key
 	slot.can_accept = _can_move
 	slot.item_dropped.connect(_move)
 	slot.quick_used.connect(_on_slot_quick_used)
@@ -122,15 +144,15 @@ func _show_tooltip(slot: ItemSlot) -> void:
 		_tooltip.hide()
 		return
 	var replaced: ItemData = null
-	var hint := ""
+	var hint_key := &""
 	if slot.kind != ItemSlot.Kind.INVENTORY:
-		hint = UNEQUIP_HINT
+		hint_key = UNEQUIP_HINT_KEY
 	elif item.is_container():
-		hint = EQUIP_HINT
+		hint_key = EQUIP_HINT_KEY
 	elif item.is_equippable():
-		hint = EQUIP_HINT
+		hint_key = EQUIP_HINT_KEY
 		replaced = _equipment.get_replaced_by(item)
-	_tooltip.show_items(item, replaced, hint)
+	_tooltip.show_items(item, replaced, LocalizationDB.localize(hint_key))
 	_tooltip.place_beside(slot.get_global_rect(), _tooltips.get_global_rect())
 
 

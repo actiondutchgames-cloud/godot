@@ -17,6 +17,7 @@ enum Tier {
 	SSS,
 }
 
+## The grades' letters. The same in every language, so not localized.
 const NAMES: Dictionary[Tier, String] = {
 	Tier.F: "F",
 	Tier.D: "D",
@@ -27,6 +28,8 @@ const NAMES: Dictionary[Tier, String] = {
 	Tier.SS: "SS",
 	Tier.SSS: "SSS",
 }
+## How a grade is written, e.g. "F grade" (localization key).
+const FORMAT_KEY: StringName = &"grade.format"
 ## The level a grade starts at, lowest first. SSS isn't reached by level: only
 ## by massive quest lines and world-level feats (not built yet).
 const MIN_LEVEL: Dictionary[Tier, int] = {
@@ -50,6 +53,6 @@ static func for_level(level: int) -> Tier:
 	return grade
 
 
-## Returns a grade as text, e.g. "F grade".
+## Returns a grade as text in the player's language, e.g. "F grade".
 static func format(tier: Tier) -> String:
-	return "%s grade" % NAMES[tier]
+	return LocalizationDB.localize_format(FORMAT_KEY, {"grade": NAMES[tier]})

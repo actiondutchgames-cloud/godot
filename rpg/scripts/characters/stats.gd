@@ -42,18 +42,21 @@ const LEVEL_POINTS: Dictionary[int, int] = {
 	31: 9,
 }
 
-const NAMES: Dictionary[Stat, String] = {
-	Stat.PHYSICAL: "Physical",
-	Stat.MENTAL: "Mental",
+## Localization keys of the attributes' and substats' names.
+const NAMES: Dictionary[Stat, StringName] = {
+	Stat.PHYSICAL: &"stat.physical",
+	Stat.MENTAL: &"stat.mental",
 }
-const SUBSTAT_NAMES: Dictionary[Substat, String] = {
-	Substat.STRENGTH: "Strength",
-	Substat.CONSTITUTION: "Constitution",
-	Substat.DEXTERITY: "Dexterity",
-	Substat.INTELLIGENCE: "Intelligence",
-	Substat.WILL: "Will",
-	Substat.FAITH: "Faith",
+const SUBSTAT_NAMES: Dictionary[Substat, StringName] = {
+	Substat.STRENGTH: &"stat.strength",
+	Substat.CONSTITUTION: &"stat.constitution",
+	Substat.DEXTERITY: &"stat.dexterity",
+	Substat.INTELLIGENCE: &"stat.intelligence",
+	Substat.WILL: &"stat.will",
+	Substat.FAITH: &"stat.faith",
 }
+## How a bonus is written: sign, amount and stat name.
+const BONUS_FORMAT_KEY: StringName = &"ui.tooltip.stat_bonus"
 ## Each attribute's substats, in the order they're listed on screen.
 const SUBSTATS: Dictionary[Stat, Array] = {
 	Stat.PHYSICAL: [Substat.STRENGTH, Substat.CONSTITUTION, Substat.DEXTERITY],
@@ -98,7 +101,12 @@ static func points_for_level(level: int) -> int:
 	return points
 
 
-## Returns a bonus as text, e.g. "+1 Physical", "-2 Mental" or "+1 Dexterity".
-## stat_name is a name from NAMES or SUBSTAT_NAMES.
-static func format_bonus(stat_name: String, amount: int) -> String:
-	return "%s%d %s" % ["-" if amount < 0 else "+", absi(amount), stat_name]
+## Returns a bonus as text in the player's language, e.g. "+1 Physical",
+## "-2 Mental" or "+1 Dexterity". stat_key is a key from NAMES or
+## SUBSTAT_NAMES.
+static func format_bonus(stat_key: StringName, amount: int) -> String:
+	return LocalizationDB.localize_format(BONUS_FORMAT_KEY, {
+		"sign": "-" if amount < 0 else "+",
+		"amount": absi(amount),
+		"stat": LocalizationDB.localize(stat_key),
+	})

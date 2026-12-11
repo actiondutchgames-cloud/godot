@@ -28,9 +28,8 @@ const SUBSTAT_KEYS: Dictionary[Key, Stats.Substat] = {
 }
 ## Levels one Shift+P / Shift+M press gives.
 const SHIFT_LEVELS: int = 10
-const HELP_TEXT: String = (
-		"P / M: level up into Physical / Mental (Shift: x%d). "
-		+ "1-6: into one substat once unlocked at %d (debug)")
+## Help line ({levels}, {threshold}), a localization key.
+const HELP_KEY: StringName = &"gym.help.stat_training"
 
 ## The debug level, raised by each press.
 var _level: int = 1
@@ -58,7 +57,10 @@ func setup(new_context: GymContext) -> void:
 
 
 func get_help() -> String:
-	return HELP_TEXT % [SHIFT_LEVELS, Stats.UNLOCK_THRESHOLD]
+	return LocalizationDB.localize_format(HELP_KEY, {
+		"levels": SHIFT_LEVELS,
+		"threshold": Stats.UNLOCK_THRESHOLD,
+	})
 
 
 ## Raises the debug level by one and returns the points that level gives.

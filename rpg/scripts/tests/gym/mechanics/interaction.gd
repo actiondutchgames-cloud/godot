@@ -11,6 +11,10 @@ extends GymMechanic
 
 ## Above the map, below the inventory screen.
 const PROMPT_LAYER: int = 5
+## "F  Open": {key} and {action}.
+const PROMPT_FORMAT_KEY: StringName = &"ui.prompt.key_action"
+## The key shown in the prompt. Key names aren't localized.
+const INTERACT_KEY_NAME: String = "F"
 
 ## How far above the bottom of the interactable's area the prompt points, in
 ## map pixels.
@@ -37,6 +41,8 @@ func _notification(what: int) -> void:
 		_layer.hide()
 	elif what == NOTIFICATION_UNPAUSED:
 		_layer.show()
+	elif what == NOTIFICATION_TRANSLATION_CHANGED:
+		_refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -65,7 +71,7 @@ func setup(new_context: GymContext) -> void:
 
 
 func get_help() -> String:
-	return "F: interact (open and close doors and gates, pick up items)"
+	return LocalizationDB.localize(&"gym.help.interaction")
 
 
 ## Keeps the shown prompt over its interactable as the camera moves.
@@ -92,7 +98,10 @@ func _refresh() -> void:
 	set_process(is_instance_valid(_shown))
 	if not is_instance_valid(_shown):
 		return
-	var footer := "F  %s" % _shown.prompt
+	var footer := LocalizationDB.localize_format(PROMPT_FORMAT_KEY, {
+		"key": INTERACT_KEY_NAME,
+		"action": LocalizationDB.localize(_shown.prompt),
+	})
 	var pickup := _shown.target as ItemPickup
 	if pickup != null and pickup.item != null:
 		var replaced := context.equipment.get_replaced_by(pickup.item)
@@ -112,7 +121,7 @@ func _on_interactor_focus_changed(new_focus: InteractableComponent) -> void:
 	_refresh()
 
 
-func _on_focus_prompt_changed(_new_prompt: String) -> void:
+func _on_focus_prompt_changed(_new_prompt: StringName) -> void:
 	_refresh()
 
 

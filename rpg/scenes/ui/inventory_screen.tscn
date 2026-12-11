@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/inventory_screen.gd" id="1_screen"]
+[ext_resource type="Script" path="res://scripts/ui/localized_label.gd" id="2_localized_label"]
+[ext_resource type="Script" path="res://scripts/ui/localized_button.gd" id="3_localized_button"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_window"]
 content_margin_left = 16.0
@@ -61,8 +63,9 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
 theme_override_font_sizes/font_size = 18
-text = "Inventory"
 horizontal_alignment = 1
+script = ExtResource("2_localized_label")
+key = &"ui.inventory.title"
 
 [node name="TopBar" type="HBoxContainer" parent="Window/Layout"]
 layout_mode = 2
@@ -71,14 +74,14 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Search"
 clear_button_enabled = true
 
 [node name="Sort" type="Button" parent="Window/Layout/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Sort the bag"
-text = "Sort"
+script = ExtResource("3_localized_button")
+key = &"ui.inventory.sort"
+tooltip_key = &"ui.inventory.sort_tooltip"
 
 [node name="Bag" type="PanelContainer" parent="Window/Layout"]
 unique_name_in_owner = true

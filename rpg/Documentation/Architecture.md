@@ -44,6 +44,7 @@ res://
     characters/      character_options.tres, default_appearance.tres
     npcs/            one .tres per NPC (NpcData)
     items/           one .tres per item (ItemData)
+    localization/    the localization tables (CSV: key, en, fr…), see Localization.md
     quests/          one .tres per quest (QuestData)
   scenes/world/      world entities: door.tscn, gate.tscn
   scenes/tests/      test scenes: gym.tscn (the sandbox, see Gym.md), character_creator_test.tscn, grid_movement_test.tscn (superseded by the Gym)
@@ -90,7 +91,7 @@ Rules:
 | Class | Script | Fields |
 |---|---|---|
 | `NpcData` | `scripts/resources/npc_data.gd` | **TBD** — defined on first `/create-npc` run |
-| `ItemData` | `scripts/resources/item_data.gd` | id, display_name, description, icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), rarity (`Rarity.Tier`), substat_bonuses (`Dictionary[Stats.Substat, int]`; Physical/Mental are their sums). See Items.md, Stats.md |
+| `ItemData` | `scripts/resources/item_data.gd` | id, name_key, description_key (localization keys, Localization.md), icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), rarity (`Rarity.Tier`), substat_bonuses (`Dictionary[Stats.Substat, int]`; Physical/Mental are their sums). See Items.md, Stats.md |
 | `QuestData` | `scripts/resources/quest_data.gd` | **TBD** — defined on first `/create-quest` run |
 | `SpritePalette` | `scripts/resources/sprite_palette.gd` | id, display_name, base, shadow, accent, detail |
 | `AppearancePart` | `scripts/resources/appearance_part.gd` | id, display_name, slot (enum), texture, draw_order, uses_palette |
@@ -192,6 +193,7 @@ The root connects `Interactable.interacted` to `Openable.toggle()`, `Openable.op
 |---|---|---|
 | Base classes (variants of one kind of thing) | Next to the variants | `CharacterComponent`, `PassageView`, `Door` (base of `Gate`), `GymMechanic`, `OpenableComponent` (base for later slide/fade variants) |
 | Static helper classes (small functions used by unrelated scripts) | `scripts/utils/` | `ShapeUtils` (rect corners, line boxes, point-to-rect distance, keeping a box inside the screen for tooltips, pop-outs and draggable windows), `NodeUtils` (find a child component by type, free children, parent-to-global transform), `MoveInput` (movement keys and stick, Shift to run) |
+| Static services (state kept in static variables, no autoload) | `scripts/utils/` | `LocalizationDB` (player-facing text, Localization.md), `GameSettings` (`user://settings.cfg`) |
 | Topic helpers | With their topic | `UiStyle` (`scripts/ui/`): UI colours, labels, gain/loss colours. `CharacterSheet` (`scripts/characters/`): sheet layout and animation names |
 | Methods on the owner of the data | The resource or component | `EquipmentComponent.get_replaced_by()` / `get_bonus()`, `CharacterOptions.randomize_appearance()`, `CharacterSpriteBaker.apply_to()` |
 
@@ -231,6 +233,8 @@ For the **player only** (NPCs use hand-made sprites unless decided otherwise).
 ## Autoloads (singletons)
 
 **TBD.** Likely candidates to discuss: game state / save system, quest tracker, inventory, event bus, scene transitions.
+
+None so far. `LocalizationDB` and `GameSettings` are static classes that load themselves on first use instead (Claude's working choice, 2026-12-11, to avoid changing `project.godot`); the pause menu is a scene the level instances (the Gym has it as its last child, so it sees keys first). Either could become an autoload if that's decided.
 
 | Name | Script | Purpose |
 |---|---|---|

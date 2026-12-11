@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_item")
 id = &"leather_gloves"
-display_name = "Leather gloves"
-description = "Worn soft at the fingers."
+name_key = &"item.leather_gloves.name"
+description_key = &"item.leather_gloves.description"
 icon = ExtResource("2_icon")
 equip_type = 7
 rarity = 4

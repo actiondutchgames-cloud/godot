@@ -28,9 +28,9 @@ const PANEL_SOLID_COUNT: int = 8
 ## Extra distance a push moves past the panel, so the next frame starts clear.
 const PUSH_GAP: float = 0.5
 
-## Prompt shown while closed, and while open.
-@export var open_prompt: String = "Open"
-@export var close_prompt: String = "Close"
+## Prompt shown while closed, and while open (localization keys).
+@export var open_prompt: StringName = &"ui.prompt.open"
+@export var close_prompt: StringName = &"ui.prompt.close"
 ## How far the panel turns when fully open, in degrees from closed.
 @export_range(0.0, 180.0, 1.0) var open_angle_degrees: float = 80.0
 ## Gap between the side of the opening and the hinge (and the tip), in pixels:

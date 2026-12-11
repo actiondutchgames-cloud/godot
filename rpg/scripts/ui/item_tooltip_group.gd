@@ -7,7 +7,8 @@ extends HBoxContainer
 ## The caller decides where it goes: place_beside() puts it next to a rect,
 ## place_above() over a point; both keep it on screen.
 
-const EQUIPPED_HEADER: String = "Equipped"
+## Localization key of the tag over the worn item's card.
+const EQUIPPED_HEADER_KEY: StringName = &"ui.tooltip.equipped"
 ## Gap between the group and what it's placed next to, in pixels.
 const GAP: float = 8.0
 
@@ -35,12 +36,13 @@ func _init() -> void:
 
 
 ## Shows item, and equipped (if not null) beside it for comparison. footer is
-## a hint under the item, e.g. "Right-click to equip".
+## a hint under the item, e.g. "Right-click to equip", already in the
+## player's language.
 func show_items(item: ItemData, equipped: ItemData = null, footer: String = "") -> void:
 	_hovered.show_item(item, equipped, "", footer)
 	_equipped.visible = equipped != null
 	if equipped != null:
-		_equipped.show_item(equipped, null, EQUIPPED_HEADER)
+		_equipped.show_item(equipped, null, LocalizationDB.localize(EQUIPPED_HEADER_KEY))
 	reset_size()
 	show()
 

@@ -3,7 +3,8 @@ extends GymMechanic
 ## screen (owner, 2026-12-11: both keys work). Esc
 ## closes both. They can be open together, and items can be dragged from one
 ## to the other. The Gym is paused while either is open, so the player stands
-## still.
+## still. Esc is read in _input(), before the pause menu sees it, so Esc
+## closes the screens first and only opens the pause menu when none are open.
 ##
 ## Both screens show the player's Inventory, Equipment and Stats components.
 ## The name and the level line are placeholders.
@@ -17,10 +18,13 @@ const INVENTORY_KEYS: Array[Key] = [KEY_I, KEY_B]
 ## Tab also opens the character screen; it's read in _input().
 const CHARACTER_KEYS: Array[Key] = [KEY_C]
 
-## TODO: placeholder name until naming exists.
-@export var character_name: String = "Adventurer"
+## Localization key of the line under the name: {level}.
+const LEVEL_LINE_KEY: StringName = &"ui.character.level_line"
+
+## TODO: placeholder name (a localization key) until naming exists.
+@export var character_name_key: StringName = &"gym.character_name"
 ## TODO: placeholder until levels and classes reach the player.
-@export var level_line: String = "Level 1"
+@export var level: int = 1
 
 var _dim: ColorRect
 var _inventory_screen: InventoryScreen
@@ -29,10 +33,15 @@ var _character_screen: CharacterScreen
 
 ## Tab is read here, before the screens see it, because Godot's UI would
 ## otherwise use it to move focus between buttons. Left alone while typing in
-## a text box.
+## a text box. Esc is read here too, so it closes the screens before the pause
+## menu (which opens on an Esc nothing else used) sees it.
 func _input(event: InputEvent) -> void:
-	if _get_pressed_key(event) == KEY_TAB and not get_viewport().gui_get_focus_owner() is LineEdit:
+	var key := _get_pressed_key(event)
+	if key == KEY_TAB and not get_viewport().gui_get_focus_owner() is LineEdit:
 		toggle_character()
+		get_viewport().set_input_as_handled()
+	elif key == KEY_ESCAPE and _is_any_open():
+		close_all()
 		get_viewport().set_input_as_handled()
 
 
@@ -44,9 +53,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key in CHARACTER_KEYS:
 		toggle_character()
 		get_viewport().set_input_as_handled()
-	elif key == KEY_ESCAPE and _is_any_open():
-		close_all()
-		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	# The name and level line are set from here, so follow the language too.
+	if (
+			what == NOTIFICATION_TRANSLATION_CHANGED
+			and _character_screen != null and _character_screen.visible
+	):
+		_show_character_lines()
 
 
 func setup(new_context: GymContext) -> void:
@@ -74,7 +89,7 @@ func setup(new_context: GymContext) -> void:
 
 
 func get_help() -> String:
-	return "I/B: inventory, C/Tab: character (drag items, right-click to equip)"
+	return LocalizationDB.localize(&"gym.help.inventory")
 
 
 ## Opens the inventory if it's closed, closes it if it's open.
@@ -91,8 +106,7 @@ func toggle_character() -> void:
 	if _character_screen.visible:
 		_character_screen.hide()
 	else:
-		_character_screen.set_character_name(character_name)
-		_character_screen.set_level_line(level_line)
+		_show_character_lines()
 		_character_screen.set_portrait(_get_portrait())
 		_character_screen.show_for(context.inventory, context.equipment, context.stats)
 	_update_pause()
@@ -114,6 +128,13 @@ func _update_pause() -> void:
 	var is_open := _is_any_open()
 	_dim.visible = is_open
 	get_tree().paused = is_open
+
+
+## Shows the name and level line in the player's language.
+func _show_character_lines() -> void:
+	_character_screen.set_character_name(LocalizationDB.localize(character_name_key))
+	_character_screen.set_level_line(
+			LocalizationDB.localize_format(LEVEL_LINE_KEY, {"level": level}))
 
 
 ## Returns the player's current south-facing idle frame.

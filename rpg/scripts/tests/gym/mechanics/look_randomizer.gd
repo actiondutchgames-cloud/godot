@@ -13,5 +13,5 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func get_help() -> String:
-	return "R: random look   T: reset look"
+	return LocalizationDB.localize(&"gym.help.look")
 

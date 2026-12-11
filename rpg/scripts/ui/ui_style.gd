@@ -25,10 +25,20 @@ const COLOR_LOSS := Color("#e0605a")
 static func make_label(text: String, color: Color, font_size: int = 0) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override(&"font_color", color)
-	if font_size > 0:
-		label.add_theme_font_size_override(&"font_size", font_size)
+	_style_label(label, color, font_size)
+	return label
+
+
+## Returns a LocalizedLabel showing a localization key's text, styled like
+## make_label(). It updates itself when the language changes.
+static func make_localized_label(
+		key: StringName,
+		color: Color,
+		font_size: int = 0,
+) -> LocalizedLabel:
+	var label := LocalizedLabel.new()
+	label.key = key
+	_style_label(label, color, font_size)
 	return label
 
 
@@ -39,3 +49,10 @@ static func color_for_change(amount: int, neutral: Color = COLOR_TEXT_DIM) -> Co
 	if amount < 0:
 		return COLOR_LOSS
 	return neutral
+
+
+static func _style_label(label: Label, color: Color, font_size: int) -> void:
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override(&"font_color", color)
+	if font_size > 0:
+		label.add_theme_font_size_override(&"font_size", font_size)

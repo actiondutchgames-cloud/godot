@@ -43,8 +43,12 @@ const DIMMED_ALPHA: float = 0.25
 var kind: Kind = Kind.INVENTORY
 ## Bag slot index, the EquipmentComponent.Slot, or the container slot index.
 var index: int = 0
-## Shown when the slot is empty, e.g. "Head". Empty for bag slots.
-var label: String = ""
+## Localization key of the text shown when the slot is empty, e.g.
+## &"equip_slot.head". Empty for bag slots.
+var label_key: StringName = &"":
+	set(value):
+		label_key = value
+		_update_label()
 ## Returns whether a dragged slot's item may be dropped here:
 ## func(source: ItemSlot, target: ItemSlot) -> bool.
 var can_accept: Callable = func(_source: ItemSlot, _target: ItemSlot) -> bool: return true
@@ -61,6 +65,9 @@ var is_dimmed: bool = false:
 		queue_redraw()
 
 var _is_hovered: bool = false
+## label_key in the player's language, worked out when the key or the
+## language changes rather than on every draw.
+var _label: String = ""
 
 
 func _init() -> void:
@@ -81,16 +88,22 @@ func _draw() -> void:
 		var icon_rect := Rect2(((size - icon_size) * 0.5).floor(), icon_size)
 		draw_texture_rect(item.icon, icon_rect, false, tint)
 		return
-	if label.is_empty():
+	if _label.is_empty():
 		return
 	var font := get_theme_default_font()
 	var text_size := font.get_string_size(
-			label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE
+			_label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE
 	)
 	var baseline := Vector2(0.0, (size.y - text_size.y) * 0.5 + font.get_ascent(LABEL_FONT_SIZE))
 	draw_string(
-			font, baseline, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE, COLOR_LABEL
+			font, baseline, _label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE,
+			COLOR_LABEL
 	)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_update_label()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -124,6 +137,11 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	item_dropped.emit(data as ItemSlot, self)
+
+
+func _update_label() -> void:
+	_label = LocalizationDB.localize(label_key)
+	queue_redraw()
 
 
 func _on_mouse_entered() -> void:

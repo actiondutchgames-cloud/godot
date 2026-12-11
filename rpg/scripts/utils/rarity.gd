@@ -18,13 +18,14 @@ enum Tier {
 	MYTHIC,
 }
 
-const NAMES: Dictionary[Tier, String] = {
-	Tier.COMMON: "Common",
-	Tier.UNCOMMON: "Uncommon",
-	Tier.RARE: "Rare",
-	Tier.EPIC: "Epic",
-	Tier.LEGENDARY: "Legendary",
-	Tier.MYTHIC: "Mythic",
+## Localization keys of the tiers' names.
+const NAMES: Dictionary[Tier, StringName] = {
+	Tier.COMMON: &"rarity.common",
+	Tier.UNCOMMON: &"rarity.uncommon",
+	Tier.RARE: &"rarity.rare",
+	Tier.EPIC: &"rarity.epic",
+	Tier.LEGENDARY: &"rarity.legendary",
+	Tier.MYTHIC: &"rarity.mythic",
 }
 ## Text colour for each tier (item names, class names). The hues are the
 ## owner's; the exact values are placeholders tuned to read on the navy UI.

@@ -8,14 +8,28 @@ extends Node2D
 ##
 ## Input is read directly (MoveInput) so project.godot needs no input actions
 ## yet.
+##
+## All text comes from LocalizationDB. The help panel and status line are
+## rebuilt when the language changes (the pause menu's settings).
 
-const CORE_HELP: String = (
-		"Arrows / WASD / left stick: move   Shift: run\n"
-		+ "Ramps lead up onto walls; walk off a gold-edged ledge to drop down"
-)
+## The core controls' help lines (localization keys), above the mechanics'.
+const CORE_HELP: Array[StringName] = [
+	&"gym.help.move",
+	&"gym.help.ramps",
+	&"gym.help.pause",
+]
+## The status line with {fps}, {position}, {cell}, {level}, {elevation},
+## {facing} and {animation} (localization key).
+const STATUS_KEY: StringName = &"gym.status"
 
 @export var options: CharacterOptions
 @export var default_appearance: CharacterAppearance
+
+## The mechanics that were set up, for their help lines.
+var _active_mechanics: Array[GymMechanic] = []
+## The status line's text in the player's language, looked up when the
+## language changes rather than every frame.
+var _status_format: String = ""
 
 @onready var _map: GymMap = %Map
 @onready var _player: GridCharacter = %Player
@@ -40,7 +54,8 @@ func _ready() -> void:
 	_player.place_at(_map.player_start)
 	var context := GymContext.new(_player, _map, _camera, options, default_appearance)
 	context.rebake_player()
-	_help.text = "\n".join(_set_up_mechanics(context))
+	_set_up_mechanics(context)
+	_update_text()
 	_camera.position = _player.position
 
 
@@ -48,21 +63,25 @@ func _process(_delta: float) -> void:
 	_player.move_direction = MoveInput.read_direction()
 	_player.is_running = MoveInput.is_run_held()
 	_camera.position = _player.position
-	_status.text = "FPS %d   position %s   cell %s   level %d (%.2f)   facing %s   %s" % [
-		Engine.get_frames_per_second(),
-		_player.position.round(),
-		_player.cell,
-		_player.level,
-		_player.elevation,
-		_player.facing,
-		_player.sprite.animation,
-	]
+	_status.text = _status_format.format({
+		"fps": Engine.get_frames_per_second(),
+		"position": _player.position.round(),
+		"cell": _player.cell,
+		"level": _player.level,
+		"elevation": "%.2f" % _player.elevation,
+		"facing": _player.facing,
+		"animation": _player.sprite.animation,
+	})
 
 
-## Sets up every mechanic that's switched on and returns the help lines: the
-## core controls, then one line per mechanic.
-func _set_up_mechanics(context: GymContext) -> Array[String]:
-	var help_lines: Array[String] = [CORE_HELP]
+func _notification(what: int) -> void:
+	# Also sent when entering the tree, before the nodes below are ready.
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_update_text()
+
+
+## Sets up every mechanic that's switched on.
+func _set_up_mechanics(context: GymContext) -> void:
 	for child: Node in _mechanics.get_children():
 		if not child is GymMechanic:
 			push_warning("Gym: %s isn't a GymMechanic, skipping it." % child.name)
@@ -72,7 +91,18 @@ func _set_up_mechanics(context: GymContext) -> Array[String]:
 		if not mechanic.can_process():
 			continue
 		mechanic.setup(context)
+		_active_mechanics.append(mechanic)
+
+
+## Shows the help panel (the core controls, then one line per mechanic) and
+## looks up the status line, in the player's language.
+func _update_text() -> void:
+	_status_format = LocalizationDB.localize(STATUS_KEY)
+	var help_lines: Array[String] = []
+	for key: StringName in CORE_HELP:
+		help_lines.append(LocalizationDB.localize(key))
+	for mechanic: GymMechanic in _active_mechanics:
 		var help := mechanic.get_help()
 		if not help.is_empty():
 			help_lines.append(help)
-	return help_lines
+	_help.text = "\n".join(help_lines)

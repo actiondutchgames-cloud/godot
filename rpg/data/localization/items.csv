@@ -1,0 +1,27 @@
+keys,en,fr
+item.apple.name,Apple,Pomme
+item.apple.description,Crunchy.,Croquante.
+item.bone_amulet.name,Bone amulet,Amulette en os
+item.bone_amulet.description,A carved charm on a cord.,Un charme sculpté au bout d'un cordon.
+item.book.name,Book,Livre
+item.book.description,"It seems like a book, but I can't read.","On dirait un livre, mais je ne sais pas lire."
+item.cloth_trousers.name,Cloth trousers,Pantalon en toile
+item.cloth_trousers.description,Sturdy blue trousers.,Un solide pantalon bleu.
+item.copper_ring.name,Copper ring,Anneau de cuivre
+item.copper_ring.description,A copper band with a blue stone.,Un anneau de cuivre serti d'une pierre bleue.
+item.iron_sword.name,Sword,Épée
+item.iron_sword.description,A plain iron blade.,Une simple lame de fer.
+item.leather_boots.name,Leather boots,Bottes en cuir
+item.leather_boots.description,Good for long roads.,Idéales pour les longues routes.
+item.leather_cap.name,Cap,Bonnet
+item.leather_cap.description,Keeps the rain off.,Protège de la pluie.
+item.leather_gloves.name,Leather gloves,Gants en cuir
+item.leather_gloves.description,Worn soft at the fingers.,Usés et doux au bout des doigts.
+item.leather_pouch.name,Leather pouch,Bourse en cuir
+item.leather_pouch.description,Room for a few more things.,De la place pour quelques objets de plus.
+item.padded_tunic.name,Padded tunic,Tunique matelassée
+item.padded_tunic.description,"Thick, warm, a little itchy.","Épaisse, chaude, un peu rêche."
+item.rusty_dagger.name,Rusty dagger,Dague rouillée
+item.rusty_dagger.description,"Sharp enough, if you squint.","Assez tranchante, si on plisse les yeux."
+item.wooden_shield.name,Wooden shield,Bouclier en bois
+item.wooden_shield.description,Planks and a brass cross.,Des planches et une croix de laiton.

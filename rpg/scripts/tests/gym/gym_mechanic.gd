@@ -17,8 +17,10 @@ func setup(new_context: GymContext) -> void:
 	context = new_context
 
 
-## Returns one line for the Gym's help panel, e.g. "G: grid overlay".
-## Returns an empty string to show nothing.
+## Returns one line for the Gym's help panel in the player's language, e.g.
+## "G: grid overlay" (LocalizationDB.localize() a key from data/localization/
+## gym.csv). Asked again when the language changes. Returns an empty string to
+## show nothing.
 func get_help() -> String:
 	return ""
 

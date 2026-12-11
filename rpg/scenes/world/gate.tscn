@@ -7,8 +7,8 @@
 
 [node name="Gate" type="Node2D" node_paths=PackedStringArray("interactable", "openable", "view")]
 script = ExtResource("1_door")
-open_prompt = "Open gate"
-close_prompt = "Close gate"
+open_prompt = &"ui.prompt.open_gate"
+close_prompt = &"ui.prompt.close_gate"
 hinge_inset = 3.0
 interactable = NodePath("Interactable")
 openable = NodePath("Openable")
@@ -20,7 +20,7 @@ script = ExtResource("2_view")
 [node name="Interactable" type="Node" parent="." node_paths=PackedStringArray("target")]
 script = ExtResource("3_interactable")
 target = NodePath("..")
-prompt = "Open gate"
+prompt = &"ui.prompt.open_gate"
 
 [node name="Openable" type="Node" parent="."]
 script = ExtResource("4_openable")

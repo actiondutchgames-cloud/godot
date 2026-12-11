@@ -11,15 +11,16 @@ extends Node
 ## Emitted when a character uses this.
 signal interacted(actor: GridCharacter)
 ## Emitted when prompt changes, so anything showing it can update.
-signal prompt_changed(new_prompt: String)
+signal prompt_changed(new_prompt: StringName)
 
 ## Every InteractableComponent is in this group while it's in the tree.
 const GROUP: StringName = &"interactables"
 
 ## The entity in the world. area is in its parent's space.
 @export var target: Node2D
-## Short text shown next to the interact key, e.g. "Open".
-@export var prompt: String = "Use":
+## Localization key of the short text shown next to the interact key, e.g.
+## &"ui.prompt.open" ("Open"). Whatever shows it localizes it.
+@export var prompt: StringName = &"ui.prompt.use":
 	set(value):
 		if value == prompt:
 			return

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_item")
 id = &"cloth_trousers"
-display_name = "Cloth trousers"
-description = "Sturdy blue trousers."
+name_key = &"item.cloth_trousers.name"
+description_key = &"item.cloth_trousers.description"
 icon = ExtResource("2_icon")
 equip_type = 5
 armor = 2

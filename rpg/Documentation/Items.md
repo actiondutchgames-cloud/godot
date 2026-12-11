@@ -28,8 +28,8 @@ How items work in Weros: the item data, picking items up, the bag, what a charac
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | StringName | Same as the file name (`&"iron_sword"` ↔ `iron_sword.tres`) |
-| `display_name` | String | The tooltip's title ("Sword") |
-| `description` | String (multi-line) | Flavor text, at the bottom of the tooltip |
+| `name_key` | StringName | Localization key of the name, `&"item.<id>.name"` ("Sword"); shown with `get_display_name()`. Localization.md |
+| `description_key` | StringName | Localization key of the flavor text, `&"item.<id>.description"`, at the bottom of the tooltip (`get_description()`) |
 | `icon` | Texture2D | 16×16 icon, used in the inventory and on the ground |
 | `equip_type` | `ItemData.EquipType` | Where it can be worn: `NONE` (can't be), `MAIN_HAND`, `OFF_HAND`, `HEAD`, `CHEST`, `LEGS`, `FEET`, `HANDS`, `ACCESSORY` |
 | `category` | `ItemData.Category` | What an item that can't be worn is: `CONSUMABLE`, `QUEST_ITEM`, `JUNK`, `MATERIAL` or `CONTAINER`. Ignored for equippable items |
@@ -99,7 +99,7 @@ Thirteen placeholder items to exercise the system. Their substats and rarities a
 ### Adding an item
 
 1. Draw a 16×16 icon into `assets/sprites/items/<id>.png`. For a quick placeholder, add a pixel map to `ICONS` in `tools/sprite_gen/build_item_icons.py` and run it from the project folder (`python tools/sprite_gen/build_item_icons.py`, needs Pillow). It adds the navy outline and the right-edge shadow for you.
-2. In the editor: **FileSystem → data/items → New Resource → ItemData**, save as `<id>.tres`, fill in the fields.
+2. In the editor: **FileSystem → data/items → New Resource → ItemData**, save as `<id>.tres`, fill in the fields. Name and description are localization keys: set `name_key = &"item.<id>.name"` and `description_key = &"item.<id>.description"`, and add both rows (every language column) to `data/localization/items.csv` (Localization.md).
 3. To put it in a level, instance `scenes/items/item_pickup.tscn` and set its **Item**.
 
 The `/create-item` skill named in CLAUDE.md doesn't exist yet; when it's written it should follow these steps.

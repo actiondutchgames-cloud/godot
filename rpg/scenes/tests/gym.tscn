@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://scripts/tests/gym/mechanics/stat_training.gd" id="33_stat_training"]
 [ext_resource type="Resource" path="res://data/items/leather_pouch.tres" id="34_leather_pouch"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="35_safe_area"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="36_pause_menu"]
 [ext_resource type="Resource" path="res://data/items/rusty_dagger.tres" id="32_rusty_dagger"]
 [ext_resource type="Resource" path="res://data/items/iron_sword.tres" id="20_iron_sword"]
 [ext_resource type="Resource" path="res://data/items/wooden_shield.tres" id="21_wooden_shield"]
@@ -184,3 +185,5 @@ unique_name_in_owner = true
 
 [node name="Help" type="Label" parent="UI/SafeArea/Panel"]
 unique_name_in_owner = true
+
+[node name="PauseMenu" parent="." instance=ExtResource("36_pause_menu")]

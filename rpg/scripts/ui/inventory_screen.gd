@@ -14,10 +14,12 @@ const COLOR_BOX_TITLE := UiStyle.COLOR_TEXT_PALE
 const FONT_SIZE_BOX_TITLE: int = 14
 ## Gap between the window and a box that pops out of it, in pixels.
 const POP_OUT_GAP: float = 6.0
-## Shown in an empty container slot.
-const CONTAINER_SLOT_LABEL: String = "Bag"
-## How the money is written. TODO: one currency for now; names are open.
-const CURRENCY_FORMAT: String = "%d gold"
+## Localization keys. The container slot's label when empty; the money
+## ({amount}); the search box's placeholder. TODO: one currency for now;
+## names are open.
+const CONTAINER_SLOT_KEY: StringName = &"ui.inventory.container_slot"
+const CURRENCY_KEY: StringName = &"ui.inventory.currency"
+const SEARCH_KEY: StringName = &"ui.inventory.search"
 
 ## Bag slots on screen, by bag index: the base slots in the window, then the
 ## container's slots in the pop-out box.
@@ -39,7 +41,7 @@ var _extra_grid: GridContainer
 func _ready() -> void:
 	super()
 	for index: int in InventoryComponent.CONTAINER_SLOT_COUNT:
-		var slot := _make_slot(ItemSlot.Kind.CONTAINER, index, CONTAINER_SLOT_LABEL)
+		var slot := _make_slot(ItemSlot.Kind.CONTAINER, index, CONTAINER_SLOT_KEY)
 		_bag_slot_holder.add_child(slot)
 		_container_slots.append(slot)
 	_build_extra_box()
@@ -69,8 +71,13 @@ func _refresh() -> void:
 		_update_bag_slot(slot)
 	for slot: ItemSlot in _container_slots:
 		_update_slot(slot)
-	_currency.text = CURRENCY_FORMAT % _inventory.currency
+	_currency.text = LocalizationDB.localize_format(CURRENCY_KEY, {"amount": _inventory.currency})
 	_refresh_extra_box()
+
+
+func _update_text() -> void:
+	_search.placeholder_text = LocalizationDB.localize(SEARCH_KEY)
+	super()
 
 
 ## Adds or removes bag slots on screen to match the bag's size (which changes
@@ -85,7 +92,7 @@ func _sync_bag_slots() -> void:
 		slot.queue_free()
 	while _bag_slots.size() < count:
 		var index := _bag_slots.size()
-		var slot := _make_slot(ItemSlot.Kind.INVENTORY, index, "")
+		var slot := _make_slot(ItemSlot.Kind.INVENTORY, index, &"")
 		var grid := _grid if index < _inventory.base_slot_count else _extra_grid
 		grid.add_child(slot)
 		_bag_slots.append(slot)
@@ -97,10 +104,11 @@ func _update_bag_slot(slot: ItemSlot) -> void:
 	slot.is_dimmed = slot.item != null and not _matches_search(slot.item)
 
 
-## Returns true if the item matches the search text (or there's none).
+## Returns true if the item's name in the player's language matches the
+## search text (or there's none).
 func _matches_search(item: ItemData) -> bool:
 	var query := _search.text.strip_edges()
-	return query.is_empty() or item.display_name.containsn(query)
+	return query.is_empty() or item.get_display_name().containsn(query)
 
 
 ## Builds the pop-out box for a container's slots: its name, then a grid like
@@ -129,7 +137,7 @@ func _refresh_extra_box() -> void:
 	_extra_box.visible = container != null
 	if container == null:
 		return
-	_extra_title.text = container.display_name
+	_extra_title.text = container.get_display_name()
 	_extra_title.add_theme_color_override(&"font_color", Rarity.COLORS[container.rarity])
 	# After the box's new size has been worked out.
 	_place_extra_box.call_deferred()

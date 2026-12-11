@@ -8,6 +8,10 @@ extends ItemScreen
 ## The stats list is built once. When an attribute's substats unlock, their
 ## rows appear under it in the list, which scrolls: the window never resizes
 ## (ItemScreen).
+##
+## Section titles and stat names are LocalizedLabels, so they follow the
+## language by themselves. The name and level line are set from outside
+## (set_character_name(), set_level_line()) in the player's language.
 
 ## Equipment slots down the left of the character, down the right, and
 ## underneath.
@@ -26,26 +30,27 @@ const BOTTOM_SLOTS: Array[EquipmentComponent.Slot] = [
 	EquipmentComponent.Slot.MAIN_HAND,
 	EquipmentComponent.Slot.OFF_HAND,
 ]
-## Section titles in the stats list, top to bottom.
-const SECTION_GENERAL: String = "General"
-const SECTION_ATTRIBUTES: String = "Attributes"
-const SECTION_OFFENSE: String = "Offense"
-const SECTION_DEFENSE: String = "Defense"
-const SECTIONS: Array[String] = [
+## Section titles in the stats list, top to bottom (localization keys).
+const SECTION_GENERAL: StringName = &"ui.character.section.general"
+const SECTION_ATTRIBUTES: StringName = &"ui.character.section.attributes"
+const SECTION_OFFENSE: StringName = &"ui.character.section.offense"
+const SECTION_DEFENSE: StringName = &"ui.character.section.defense"
+const SECTIONS: Array[StringName] = [
 	SECTION_GENERAL,
 	SECTION_ATTRIBUTES,
 	SECTION_OFFENSE,
 	SECTION_DEFENSE,
 ]
-const ROW_HEALTH: String = "Health"
-const ROW_MANA: String = "Mana"
-const ROW_MOVEMENT_SPEED: String = "Movement speed"
-const ROW_DAMAGE: String = "Damage"
-const ROW_ARMOR: String = "Armor"
+## The plain rows, by the localization key of their name.
+const ROW_HEALTH: StringName = &"stat.health"
+const ROW_MANA: StringName = &"stat.mana"
+const ROW_MOVEMENT_SPEED: StringName = &"stat.movement_speed"
+const ROW_DAMAGE: StringName = &"stat.damage"
+const ROW_ARMOR: StringName = &"stat.armor"
 ## Rows of the plain sections (everything but Attributes), by section. Their
 ## values come from _get_plain_value(). TODO: resistances go under Defense
 ## once they exist.
-const PLAIN_ROWS: Dictionary[String, Array] = {
+const PLAIN_ROWS: Dictionary[StringName, Array] = {
 	SECTION_GENERAL: [ROW_HEALTH, ROW_MANA, ROW_MOVEMENT_SPEED],
 	SECTION_OFFENSE: [ROW_DAMAGE],
 	SECTION_DEFENSE: [ROW_ARMOR],
@@ -72,7 +77,7 @@ const STAT_VALUE_MIN_WIDTH: float = 52.0
 
 var _equipment_slots: Dictionary[EquipmentComponent.Slot, ItemSlot] = {}
 ## Value labels, built once; a change only updates their text and colour.
-var _plain_values: Dictionary[String, Label] = {}
+var _plain_values: Dictionary[StringName, Label] = {}
 var _stat_values: Dictionary[Stats.Stat, Label] = {}
 var _substat_values: Dictionary[Stats.Substat, Label] = {}
 ## Attribute -> the rows of its substats, shown once unlocked.
@@ -145,14 +150,14 @@ func _build_stat_list() -> void:
 	_section_style.bg_color = COLOR_SECTION_BACKGROUND
 	_section_style.content_margin_top = SECTION_TITLE_MARGIN
 	_section_style.content_margin_bottom = SECTION_TITLE_MARGIN
-	for title: String in SECTIONS:
+	for title: StringName in SECTIONS:
 		if _stat_list.get_child_count() > 0:
 			_stat_list.add_child(_make_gap(SECTION_GAP))
 		_stat_list.add_child(_make_section_title(title))
 		if title == SECTION_ATTRIBUTES:
 			_build_attribute_rows()
 			continue
-		for row_name: String in PLAIN_ROWS[title]:
+		for row_name: StringName in PLAIN_ROWS[title]:
 			_plain_values[row_name] = _add_stat_row(
 					_stat_list, row_name, COLOR_STAT_NAME, FONT_SIZE_STATS)
 
@@ -177,7 +182,7 @@ func _build_attribute_rows() -> void:
 ## Shows every value. Attributes and substats are green when equipment raises
 ## them above base and red when it lowers them; unlocked substats show.
 func _refresh_stats() -> void:
-	for row_name: String in _plain_values:
+	for row_name: StringName in _plain_values:
 		_plain_values[row_name].text = _get_plain_value(row_name)
 	for stat: Stats.Stat in _stat_values:
 		_show_value(_stat_values[stat], _stats.get_total(stat), _stats.get_base(stat))
@@ -188,7 +193,7 @@ func _refresh_stats() -> void:
 
 
 ## Returns the text for one of PLAIN_ROWS.
-func _get_plain_value(row_name: String) -> String:
+func _get_plain_value(row_name: StringName) -> String:
 	match row_name:
 		ROW_HEALTH:
 			return str(_stats.max_health)
@@ -218,20 +223,23 @@ func _make_gap(height: float) -> Control:
 	return gap
 
 
-func _make_section_title(title: String) -> Control:
+func _make_section_title(title_key: StringName) -> Control:
 	var band := PanelContainer.new()
 	band.add_theme_stylebox_override(&"panel", _section_style)
-	var label := UiStyle.make_label(title, COLOR_SECTION_TITLE)
+	var label := UiStyle.make_localized_label(title_key, COLOR_SECTION_TITLE)
+	# Long titles in some languages are cut short rather than widen the window.
+	label.clip_text = true
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	band.add_child(label)
 	return band
 
 
-## Adds one stat line to parent: its name on the left (indented by indent
-## pixels), its value on the right. Returns the label for the value.
+## Adds one stat line to parent: its name (a localization key) on the left,
+## indented by indent pixels, and its value on the right. Returns the label
+## for the value.
 func _add_stat_row(
 		parent: Container,
-		stat_name: String,
+		name_key: StringName,
 		name_color: Color,
 		font_size: int,
 		indent: float = 0.0,
@@ -241,8 +249,11 @@ func _add_stat_row(
 		var spacer := Control.new()
 		spacer.custom_minimum_size.x = indent
 		row.add_child(spacer)
-	var name_label := UiStyle.make_label(stat_name, name_color, font_size)
+	var name_label := UiStyle.make_localized_label(name_key, name_color, font_size)
 	name_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	# A long name in some languages is cut short rather than widen the window.
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var value_label := UiStyle.make_label("", COLOR_STAT_VALUE, font_size)
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value_label.custom_minimum_size.x = STAT_VALUE_MIN_WIDTH
