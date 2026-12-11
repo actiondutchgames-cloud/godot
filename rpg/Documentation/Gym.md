@@ -11,10 +11,12 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Part | Script | What it does |
 |---|---|---|
 | Gym (root) | `gym.gd` | Reads movement input, follows the player with the camera, shows the status line and help panel, and sets up every mechanic |
-| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, with height levels: raised blocks, stacked walls, ramps and one-way ledges (World.md → "Height levels"), plus buildings, fences, doors and gates (World.md → "Buildings, doors and fences"). Everything is y-sorted by the feet. Split in three: `gym_layout.gd` (`GymLayout`) reads the layout and holds the rules (heights, ramps, ledges, buildings, `can_enter`), with no nodes; `gym_block_builder.gd` (`GymBlockBuilder`) builds the wall tops, faces, ramps and lintels; `GymMap` builds the rest (floors, fences, doors, gates, roofs) and is what the player and mechanics talk to. Roofs (`gym_roof.gd`) and fence cells (`gym_fence.gd`, which also gives its own solids) are small drawing nodes it creates. |
+| Map | `gym_map.gd` (`GymMap`) | The room: a grid read from a text layout, with ground (grass, dirt paths, dark grass) and trees (World.md → "Ground and trees"), height levels: raised blocks, stacked walls, ramps and one-way ledges (World.md → "Height levels"), plus buildings, fences, doors and gates (World.md → "Buildings, doors and fences"). Everything is y-sorted by the feet. Split in three: `gym_layout.gd` (`GymLayout`) reads the layout and holds the rules (heights, ramps, ledges, buildings, `can_enter`), with no nodes; `gym_block_builder.gd` (`GymBlockBuilder`) builds the wall tops, faces, ramps and lintels; `GymMap` builds the rest (the ground layer, floors, fences, doors, gates, trees, roofs) and is what the player and mechanics talk to. Roofs (`gym_roof.gd`) and fence cells (`gym_fence.gd`, which also gives its own solids) are small drawing nodes it creates. |
+| Trees | `scenes/world/tree.tscn` (`TreeProp`) | Placed by the map on `T` and `Y` cells (Map → Tree Scene). Solid trunk, walk behind the crown (WorldArt.md → "Trees") |
 | Doors and gates | `scenes/world/door.tscn`, `gate.tscn` | Placed by the map on `D` and `G` cells (Map → Door Scene / Gate Scene). Built from components (Architecture.md → "Components") |
 | Player | `scripts/characters/grid_character.gd` | Free movement (CharacterController.md) |
 | Player/Elevation | `scripts/characters/elevation_view.gd` (`ElevationView`) | Component: draws the player at its height (raise, size, hop) |
+| Player/Shadow, Player/Dust | `scripts/characters/ground_shadow.gd`, `dust_puffs.gd` (`GroundShadow`, `DustPuffs`) | Components: the shadow under the player and the dust when running or landing a hop (CharacterController.md → "Shadow and dust") |
 | Player/Interactor | `scripts/components/interaction/interactor_component.gd` (`InteractorComponent`) | Component: finds the door, gate, item or other interactable in reach |
 | Player/Inventory, Player/Equipment, Player/Stats | `scripts/components/inventory/`, `scripts/components/stats/` | Components: the player's bag (20 slots), what they're wearing, and their stats with equipment bonuses (Items.md) |
 | Pickup_* (under Map) | `scenes/items/item_pickup.tscn` | Fourteen test items lying in a row east of the player start (row 2, cells 6–19): one for each equipment slot type, two accessories, an apple (consumable), a book (quest item), a rusty dagger (a second weapon, to try comparisons) and two leather pouches (containers, +5 bag slots each; there's one container slot, so the second is for trying a swap). Walk up to one to see its tooltip; F picks it up |
@@ -28,6 +30,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Shift | Run | core |
 | Esc | Pause menu: Resume, Settings (language: English / Français, switches live and is remembered), Quit. With the inventory or character screen open, Esc closes those first. While the menu is open the Gym's other keys do nothing | `PauseMenu` (scenes/ui/pause_menu.tscn, last child of the Gym) |
 | R / T | Random look / reset look | `LookRandomizer` |
+| Space / H / V (hold) / K / L | Try the player's actions: jump, hit, crouch while held, die (K again to get up), climb in place (L again to stop). The player can't walk while one plays (CharacterController.md → "Actions") | `ActionPreview` |
 | G | Toggle the grid overlay (cell lines and the player's cell) | `GridOverlay` |
 | — | Camera lifts with the player's height (no key) | `LevelCamera` |
 | X | Toggle the see-through circle: walls in front of the player, and higher than where they stand, fade in a small soft circle around them. Off while the player is in a building or its doorway | `SeeThroughCircle` |
@@ -36,7 +39,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | 1–6 | Debug level-up: the level's points straight into Strength, Constitution, Dexterity, Intelligence, Will or Faith, once that attribute is unlocked | `StatTraining` |
 | I or B | Open or close the inventory: bag, search, Sort, container slot, gold. Esc closes both screens. The Gym is dimmed and paused while either is open. Drag items between slots, also from one screen to the other; right-click or double-click equips a bag item or takes off a worn one. Hover over an item to see its tooltip, side by side with what you wear in that slot | `Inventory` |
 | C or Tab | Open or close the character screen: name, equipment and the scrolling stats list. Can be open next to the inventory | `Inventory` |
-| — | Walking into a building hides its roof and its south wall's top, and darkens everything outside it; walking out brings them back (no key). In the doorway the player disappears into the dark opening | `InteriorView` |
+| — | Walking into a building hides its roof and its south wall's top, and darkens everything outside it, and the camera eases out a little; walking out brings them back and zooms back in (no key). In the doorway the player disappears into the dark opening | `InteriorView` |
 
 The help panel in the top-left lists the controls of every mechanic that is switched on, in the chosen language (Localization.md).
 
@@ -55,14 +58,27 @@ Select the **Map** node and edit **Layout** in the Inspector. One character per 
 | `D` | Door (a `door.tscn`), in a wall. Blocked while closed. The wall above it (lintel) is as high as the walls beside it |
 | `=` | Fence: blocks movement, drawn as a low post-and-rail fence that links to neighbouring fences and gates |
 | `G` | Gate (a `gate.tscn`), in a fence. Blocked while closed |
+| `:` | Dirt path (floor). Edges toward other ground are drawn by themselves |
+| `;` | Dark grass (floor) |
+| `T` / `Y` | Leafy tree / pine, on a floor cell. Its trunk is solid; characters walk behind its crown |
 | `P` | Player start (floor) |
-| anything else (`.`) | Floor |
+| anything else (`.`) | Floor (grass) |
 
 Without a `P`, the player starts on the first floor cell and a warning is printed.
 
-The default room (42×16) has: a level-1 platform reached by the `^` ramp, whose front row is south ledges (gold edge); a `>` ramp on the platform leading up to a level-2 area; free-standing stacked walls (`222`, a `2` and a `3` pillar) to show height; a house (6×4 indoor floor, door in the middle of its south wall) on the right; and a fenced field below it with a gate in its north fence.
+The default room (42×16) has: a level-1 platform reached by the `^` stairs, whose front row is south ledges (gold edge); a `>` stair on the platform leading up to a level-2 area; free-standing stacked walls (`222`, a `2` and a `3` pillar) to show height; a house (6×4 indoor floor, door in the middle of its south wall) on the right; a fenced field below it with a gate in its north fence, dark grass beds and a path down the middle; a dirt path from the player start past the stairs to the door and the gate; a patch of dark grass bottom left; a small level-1 mound bottom right with stairs on three sides (`v`, `<`, `^`); and six trees (four leafy, two pines) to walk behind.
 
 Buildings are found from the indoor floor, so a building needs at least one `,` cell. Doors and gates work in walls and fences running either way: one in an east–west wall is seen from the front, one in a north–south wall edge-on.
+
+### Art
+
+| Node | Setting | Default | Effect |
+|---|---|---|---|
+| Map | `tree_scene` | `scenes/world/tree.tscn` | Scene placed on `T` / `Y` cells |
+| Map → Art | `ground_tileset` | `assets/sprites/tiles/ground_tileset.tres` | Ground tiles. Empty: the old placeholder checkerboard |
+| Map → Art | `cliff_texture`, `stairs_texture` | `cliff.png`, `stairs.png` | Block faces and stairs. Empty: placeholder colours. Block tops are grass when `ground_tileset` is set |
+
+How often flowers and strands show is set in the tile set (WorldArt.md → "Decorations").
 
 ### Tuning height
 
@@ -104,7 +120,8 @@ To add an item to the room, instance `scenes/items/item_pickup.tscn` under **Map
 | Door / Gate scene (root) | `open_prompt`, `close_prompt` | `&"ui.prompt.open"`/`close`, `&"ui.prompt.open_gate"`/`close_gate` | Prompt text (localization keys) |
 | Mechanics/Interaction | `prompt_height` | 28 px | How high over the bottom of the door's cell or item the prompt points (map pixels). The prompt and item tooltips are drawn at screen size on their own layer |
 | Mechanics/InteriorView | `outside_shade` | dark blue-grey (0.25, 0.25, 0.35) | Tint for everything outside the building while inside |
-| Mechanics/InteriorView | `fade_duration` | 0.3 s | How long the roof and the dark take to fade |
+| Mechanics/InteriorView | `inside_zoom` | 0.9 | Camera zoom inside a building, as a share of the Camera's own zoom (3⅓×). Lower zooms out further; 1 turns it off. 0.8 keeps pixels even at 1920×1080 (4×) |
+| Mechanics/InteriorView | `fade_duration` | 0.3 s | How long the roof, the dark and the zoom take to change (eased in and out) |
 
 A closed door's cell is blocked from the moment it starts closing until it's fully open. Fences and gates don't block whole cells: their posts and rails are thin solids (`GymMap.get_solids()`). Door and gate panels are solid at rest (fully open or fully shut) and have no collision while they swing. If one comes to rest on you, you're moved a little to one side of it. Doors swing outward. Standing in the doorway counts as outside: the roof comes back there.
 

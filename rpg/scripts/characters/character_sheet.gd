@@ -4,11 +4,12 @@ extends RefCounted
 ##
 ## Part PNGs hold the 5 drawn directions (rows 0-4). Baked sheets add the 3
 ## west-facing directions (rows 5-7) by mirroring their east-facing twins.
-## Every row has the same columns: idle, then walk, then run.
+## Every row has the same columns, one block per animation (ANIMATIONS). The generator
+## (tools/sprite_gen/build_parts.py, ANIMS) writes the same layout.
 ## See Documentation/ArtStyle.md for the drawing rules.
 
 const FRAME_SIZE: int = 32
-const COLUMNS: int = 11
+const COLUMNS: int = 44
 ## Rows in a part PNG.
 const DRAWN_ROWS: int = 5
 ## Row order of a baked sheet. The first DRAWN_ROWS are drawn, the rest mirrored.
@@ -30,11 +31,32 @@ const DIRECTION_VECTORS: Dictionary[StringName, Vector2i] = {
 const IDLE: StringName = &"idle"
 const WALK: StringName = &"walk"
 const RUN: StringName = &"run"
-## Animation -> [first column, frame count, frames per second].
+const JUMP: StringName = &"jump"
+const HIT: StringName = &"hit"
+const CROUCH: StringName = &"crouch"
+## Climbing always shows the back view, whatever the facing.
+const CLIMB: StringName = &"climb"
+const DIE: StringName = &"die"
+## Animation -> [first column, frame count, frames per second, loops].
+## One walk cycle (8 frames at 16 fps) and one run cycle (8 at 24 fps) each
+## cover two tiles at GridCharacter's default speeds; change them together.
+## Animations that don't loop stop on their last frame (GridCharacter actions).
 const ANIMATIONS: Dictionary[StringName, Array] = {
-	IDLE: [0, 1, 1.0],
-	WALK: [1, 4, 8.0],
-	RUN: [5, 6, 18.0],
+	IDLE: [0, 4, 4.0, true],
+	WALK: [4, 8, 16.0, true],
+	RUN: [12, 8, 24.0, true],
+	JUMP: [20, 8, 12.0, false],
+	HIT: [28, 3, 10.0, false],
+	CROUCH: [31, 3, 12.0, false],
+	CLIMB: [34, 4, 6.0, true],
+	DIE: [38, 6, 8.0, false],
+}
+## Animation -> the frames on which a foot lands (for dust and, later, footstep
+## sounds). The same in every direction. A jump lands on frame 6.
+const STEP_FRAMES: Dictionary[StringName, Array] = {
+	WALK: [0, 4],
+	RUN: [0, 4],
+	JUMP: [6],
 }
 
 ## Animation -> direction -> its name in the baked SpriteFrames. Built once,

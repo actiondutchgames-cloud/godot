@@ -26,6 +26,9 @@
 [ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="35_safe_area"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="36_pause_menu"]
 [ext_resource type="Resource" path="res://data/items/rusty_dagger.tres" id="32_rusty_dagger"]
+[ext_resource type="Script" path="res://scripts/characters/ground_shadow.gd" id="37_ground_shadow"]
+[ext_resource type="Script" path="res://scripts/characters/dust_puffs.gd" id="38_dust_puffs"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/action_preview.gd" id="39_action_preview"]
 [ext_resource type="Resource" path="res://data/items/iron_sword.tres" id="20_iron_sword"]
 [ext_resource type="Resource" path="res://data/items/wooden_shield.tres" id="21_wooden_shield"]
 [ext_resource type="Resource" path="res://data/items/leather_cap.tres" id="22_leather_cap"]
@@ -36,6 +39,10 @@
 [ext_resource type="Resource" path="res://data/items/copper_ring.tres" id="27_copper_ring"]
 [ext_resource type="Resource" path="res://data/items/bone_amulet.tres" id="28_bone_amulet"]
 [ext_resource type="Resource" path="res://data/items/apple.tres" id="29_apple"]
+[ext_resource type="PackedScene" path="res://scenes/world/tree.tscn" id="40_tree"]
+[ext_resource type="TileSet" path="res://assets/sprites/tiles/ground_tileset.tres" id="41_ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/cliff.png" id="42_cliff"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/stairs.png" id="43_stairs"]
 
 [node name="Gym" type="Node2D"]
 texture_filter = 1
@@ -49,6 +56,10 @@ y_sort_enabled = true
 script = ExtResource("4_map")
 door_scene = ExtResource("12_door")
 gate_scene = ExtResource("13_gate")
+tree_scene = ExtResource("40_tree")
+ground_tileset = ExtResource("41_ground")
+cliff_texture = ExtResource("42_cliff")
+stairs_texture = ExtResource("43_stairs")
 
 [node name="Player" type="Node2D" parent="Map" node_paths=PackedStringArray("sprite")]
 unique_name_in_owner = true
@@ -61,6 +72,16 @@ sprite = NodePath("Sprite")
 unique_name_in_owner = true
 script = ExtResource("8_elevation_view")
 character = NodePath("..")
+
+[node name="Shadow" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "elevation_view")]
+script = ExtResource("37_ground_shadow")
+character = NodePath("..")
+elevation_view = NodePath("../Elevation")
+
+[node name="Dust" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "elevation_view")]
+script = ExtResource("38_dust_puffs")
+character = NodePath("..")
+elevation_view = NodePath("../Elevation")
 
 [node name="Interactor" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
 unique_name_in_owner = true
@@ -138,13 +159,16 @@ item = ExtResource("34_leather_pouch")
 
 [node name="Camera" type="Camera2D" parent="."]
 unique_name_in_owner = true
-zoom = Vector2(4, 4)
+zoom = Vector2(3.3333333, 3.3333333)
 
 [node name="Mechanics" type="Node" parent="."]
 unique_name_in_owner = true
 
 [node name="LookRandomizer" type="Node" parent="Mechanics"]
 script = ExtResource("6_look_randomizer")
+
+[node name="ActionPreview" type="Node" parent="Mechanics"]
+script = ExtResource("39_action_preview")
 
 [node name="GridOverlay" type="Node" parent="Mechanics"]
 script = ExtResource("7_grid_overlay")

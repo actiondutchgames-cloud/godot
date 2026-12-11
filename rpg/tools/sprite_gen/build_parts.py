@@ -4,8 +4,9 @@ Run from anywhere:  python tools/sprite_gen/build_parts.py
 Overwrites assets/sprites/characters/parts/<slot>/<id>.png. See Documentation/CharacterArt.md.
 
 
-Sheet layout (every part PNG): 11 columns x 5 rows of 32x32 frames.
-  columns: 0 idle | 1-4 walk | 5-10 run
+Sheet layout (every part PNG): 44 columns x 5 rows of 32x32 frames.
+  columns: 0-3 idle | 4-11 walk | 12-19 run | 20-27 jump | 28-30 hit | 31-33 crouch | 34-37 climb | 38-43 die
+  (ANIMS below; CharacterSheet.ANIMATIONS in Godot must match)
   rows:    0 S | 1 SE | 2 E | 3 NE | 4 N   (SW, W, NW are mirrored in the engine)
 Grey keys as before: 240 accent, 200 base, 120 shadow, 60 detail; navy outline, belt, buckle, glint fixed.
 
@@ -24,7 +25,10 @@ PROJECT = Path(__file__).resolve().parents[2]
 ROOT = str(PROJECT / "assets" / "sprites" / "characters" / "parts")
 W = 32
 DIRS = ["s", "se", "e", "ne", "n"]
-COLS = 11
+# (name, first column, frame count); must match CharacterSheet.ANIMATIONS in Godot
+ANIMS = [("idle", 0, 4), ("walk", 4, 8), ("run", 12, 8), ("jump", 20, 8), ("hit", 28, 3),
+         ("crouch", 31, 3), ("climb", 34, 4), ("die", 38, 6)]
+COLS = sum(n for _, _, n in ANIMS)
 NAVY = (0x23, 0x23, 0x3d, 255); BELT = (0x6b, 0x42, 0x26, 255); BUCK = (0xea, 0xc4, 0x5c, 255)
 GLINT = (0xff, 0xfb, 0xf0, 255)
 KEY = {'w': GLINT, 'A': (240, 240, 240, 255), 'b': (200, 200, 200, 255), 'S': (120, 120, 120, 255),
@@ -136,47 +140,102 @@ HEAD = {
                18: (6, "osss" + h(12) + "ssso"), 19: (7, "o" * 18)}),
 }
 
+# Rounder skull and chin: outline extents (first, last column) per row. Pixels outside are cut
+# and the cut edge gets a new outline, so the head reads as a ball rather than a box.
+ROUND = {d: {6: (11, 20), 7: (9, 22), 8: (8, 23), 9: (7, 24), 18: (7, 24), 19: (8, 23)}
+         for d in ("s", "se", "ne", "n")}
+ROUND["e"] = {7: (12, 19), 8: (10, 21), 9: (9, 22)}
+
+
+def round_head(g, profile):
+    g = [r[:] for r in g]
+    for y, (x0, x1) in profile.items():
+        for x in range(W):
+            if not x0 <= x <= x1:
+                g[y][x] = '.'
+    out = [r[:] for r in g]
+    for y in range(W):
+        for x in range(W):
+            if g[y][x] not in '.o' and any(g[ny][nx] == '.' for ny, nx in n4(y, x)):
+                out[y][x] = 'o'
+    return out
+
+
+HEAD_SQUARE = HEAD   # the first heads, before rounding: the "classic" hair style keeps their top
+HEAD = {d: round_head(g, ROUND[d]) for d, g in HEAD.items()}
+# The side view's skull bulges out at the back (rows 11-14) and tucks in towards the nape,
+# so the back of the head is an arc instead of a flat edge.
+for y in range(11, 15):
+    HEAD["e"][y][7] = 'o'
+    HEAD["e"][y][8] = 'h'
+for y, x in ((17, 8), (18, 9)):
+    HEAD["e"][y][x] = '.'
+    HEAD["e"][y][x + 1] = 'o'
+# Fringe tips: a few hair pixels hanging below the fringe line, so the bangs look cut, not ruled.
+FRINGE_TIPS = {"s": (13, 14, 18), "se": (15, 16, 20)}
+for d, tips in FRINGE_TIPS.items():
+    for x in tips:
+        HEAD[d][13][x] = 'h'
+# The head (and everything on it) is drawn this many rows lower than the labels above, because
+# the torso is one row shorter than it was (see TORSO). Rows below are given before the drop.
+HEAD_DROP = 1
+
+
 # eyes: (x, y, width, outer side -1 left / +1 right)
 EYES = {"s": [(10, 15, 2, -1), (20, 15, 2, 1)], "se": [(12, 15, 2, -1), (21, 15, 2, 1)],
         "e": [(19, 15, 2, -1)], "ne": [], "n": []}
 
 
 def hair_overlay(d, style):
-    """Edits on top of the head labels for long / spiky hair."""
+    """Edits on top of the head labels for short (a cowlick), long and spiky hair."""
     g = blank()
     def put(y, x, ch): g[y][x] = ch
+    if style == "classic":   # the first short hair: squarer top, straight fringe, no cowlick
+        top = [y for y in ROUND[d] if y < 12]
+        for y in top:
+            for x in range(W):
+                if HEAD_SQUARE[d][y][x] != '.':
+                    put(y, x, HEAD_SQUARE[d][y][x])
+        for x in FRINGE_TIPS.get(d, ()):
+            put(13, x, 's')
+    if style == "short":   # a small tuft swept to the right, opening the top outline
+        tx, dy = {"s": (15, 0), "se": (16, 0), "e": (14, 1), "ne": (16, 0), "n": (15, 0)}[d]
+        for x, y, ch in ((tx + 1, 3, 'o'), (tx + 2, 3, 'o'), (tx, 4, 'o'), (tx + 1, 4, 'l'), (tx + 2, 4, 'h'),
+                         (tx + 3, 4, 'o'), (tx - 1, 5, 'o'), (tx, 5, 'h'), (tx + 1, 5, 'h'), (tx + 2, 5, 'o'),
+                         (tx, 6, 'h'), (tx + 1, 6, 'h')):
+            put(y + dy, x, ch)
     if style == "long":
         left = d in ("s", "se", "n")
         if left or d == "n":
-            for y in range(14, 23):
+            for y in range(14, 22):
                 put(y, 5, 'o'); put(y, 6, 'h')
-            for y in list(range(14, 17)) + list(range(20, 23)):
+            for y in list(range(14, 17)) + list(range(20, 22)):
                 put(y, 7, 'h')
-            put(23, 6, 'o')
+            put(22, 6, 'o')
         if d in ("s", "n"):
-            for y in range(14, 23):
+            for y in range(14, 22):
                 put(y, 26, 'o'); put(y, 25, 'h')
-            for y in list(range(14, 17)) + list(range(20, 23)):
+            for y in list(range(14, 17)) + list(range(20, 22)):
                 put(y, 24, 'h')
-            put(23, 25, 'o')
+            put(22, 25, 'o')
         if d == "s":   # side-swept fringe (as on the locked front)
             put(12, 11, 'h'); put(12, 12, 'h'); put(12, 18, 's'); put(12, 19, 's'); put(12, 20, 's')
         if d == "se":
-            for y in range(14, 23):
+            for y in range(14, 22):
                 put(y, 26, 'o'); put(y, 25, 'h')
-            put(23, 25, 'o')
+            put(22, 25, 'o')
         if d == "e":
-            for y in range(14, 23):
+            for y in range(14, 22):
                 put(y, 7, 'o')
                 for x in range(8, 12): put(y, x, 'h')
                 if y >= 17: put(y, 12, 'o')
-            for x in range(7, 13): put(23, x, 'o')
+            for x in range(7, 13): put(22, x, 'o')
         if d in ("ne", "n"):
             lo, hi = (8, 21) if d == "ne" else (7, 24)
-            for y in range(17, 23):
+            for y in range(17, 22):
                 put(y, lo - 1, 'o'); put(y, hi + 1, 'o')
                 for x in range(lo, hi + 1): put(y, x, 'h')
-            for x in range(lo, hi + 1): put(23, x, 'o')
+            for x in range(lo, hi + 1): put(22, x, 'o')
             if d == "ne":
                 for y in range(14, 17): put(y, 5, 'o'); put(y, 6, 'h')
     if style == "spiky":
@@ -214,6 +273,27 @@ TORSO = {
 }
 
 
+def slim_torso(g, d):
+    """Makes a torso template smaller: 2px narrower (1px in the side view) by cutting core
+    columns, and one row shorter by dropping the upper-chest row (21) and moving the shoulder
+    row (20) down into its place."""
+    cut = (12,) if d == "e" else (11, 20)
+    mid = 16
+    out = blank()
+    for y in range(W):
+        for x in range(W):
+            if x in cut or g[y][x] == '.':
+                continue
+            nx = x + sum(1 for c in cut if c < mid and x < c) - sum(1 for c in cut if c >= mid and x > c)
+            out[y][nx] = g[y][x]
+    out[21] = out[20]
+    out[20] = ['.'] * W
+    return out
+
+
+TORSO = {d: slim_torso(g, d) for d, g in TORSO.items()}
+
+
 SIDE_ARM = {
     0: {21: (13, "ouuL"), 22: (13, "ouuL"), 23: (13, "offL"), 24: (13, "oxxo"), 25: (14, "oo")},
     # upper arm leans forward, elbow bends a little
@@ -232,8 +312,8 @@ def side_arm(pose):
 
 
 # arm columns for front-type views: (interior columns, outline column); inner cell is next to the body
-FRONT_ARMS = {"s": [((9, 8), 7), ((22, 23), 24)], "n": [((9, 8), 7), ((22, 23), 24)],
-              "se": [((9, 8), 7), ((22,), 23)], "ne": [((9, 8), 7), ((22,), 23)]}
+FRONT_ARMS = {"s": [((10, 9), 8), ((21, 22), 23)], "n": [((10, 9), 8), ((21, 22), 23)],
+              "se": [((10, 9), 8), ((21,), 22)], "ne": [((10, 9), 8), ((21,), 22)]}
 
 
 def set_arm_length(g, cols, outline, d):
@@ -253,9 +333,9 @@ def set_arm_length(g, cols, outline, d):
 
 # ------------------------------------------------------------------ legs
 
-def leg(hip_x, foot_x, lift, width, toe):
+def leg(hip_x, foot_x, lift, width, toe, foot_rows=2):
     """Returns a grid with one leg. hip_x/foot_x = leftmost interior column at top/bottom.
-    toe: -1 extends foot left, +1 right, 0 none."""
+    toe: -1 extends foot left, +1 right, 0 none. foot_rows: rows of boot under the cuff."""
     g = blank()
     top, bottom = 25, 30 - lift          # bottom = outline row
     last = bottom - 1
@@ -264,7 +344,7 @@ def leg(hip_x, foot_x, lift, width, toe):
         t = (y - top) / max(1, last - top)
         x0 = round(hip_x + (foot_x - hip_x) * t)
         for x in range(x0, x0 + width):
-            lab = 'F' if y >= bottom - 2 else ('C' if y == bottom - 3 else 'p')
+            lab = 'F' if y >= bottom - foot_rows else ('C' if y == bottom - foot_rows - 1 else 'p')
             g[y][x] = lab; interior.add((y, x))
         if y == last and toe:
             tx = x0 - 1 if toe < 0 else x0 + width
@@ -281,37 +361,135 @@ def leg(hip_x, foot_x, lift, width, toe):
     return out
 
 # poses ---------------------------------------------------------------
-# front-type: (lift_left, lift_right, bob, arm_left, arm_right); arm < 0 = hand up (shorter)
-FRONT = {"idle": [(0, 0, 0, 0, 0)],
-         "walk": [(1, 0, -1, 1, -1), (0, 0, 0, 0, 0), (0, 1, -1, -1, 1), (0, 0, 0, 0, 0)],
-         "run": [(2, 0, -1, 1, -2), (1, 0, 0, 0, -1), (0, 1, 0, -1, 0),
-                 (0, 2, -1, -2, 1), (0, 1, 0, -1, 0), (1, 0, 0, 0, -1)]}
-# side: (near_foot_x, near_lift, far_foot_x, far_lift, bob, arm_pose, head_lean); both hips at x=14
-SIDE = {"idle": [(15, 0, 13, 0, 0, 0, 0)],
-        "walk": [(16, 0, 12, 0, 0, -1, 0), (14, 0, 15, 1, -1, 0, 0),
-                 (12, 0, 16, 0, 0, 1, 0), (15, 1, 13, 0, -1, 0, 0)],
-        "run": [(18, 0, 10, 1, 0, -2, 1), (15, 0, 12, 2, 0, -1, 1), (11, 1, 17, 2, -1, 1, 1),
-                (10, 1, 18, 0, 0, 2, 1), (12, 2, 15, 0, 0, 1, 1), (17, 2, 11, 1, -1, -1, 1)]}
-ANIMS = [("idle", 0), ("walk", 1), ("run", 5)]
+# Every frame is a pose: a dict made by F() (front, back and diagonal views) or S() (side view).
+# Shared fields:
+#   bob     body offset in px; negative is up. Feet stay down unless `legs` moves them.
+#   head    head offset; defaults to bob. It may lag the body by a frame (the head sinks into the
+#           collar, then catches up) for follow-through, but is never higher than the body.
+#   legs    moves both legs up (negative) for airborne frames; lifts then tuck the feet.
+#   squint  eyes shut (hit, die), whatever the eye style.
+#   lie     None, or lying flat: the standing pose turned on its side, head behind, and moved
+#           this many px from resting on the ground (negative is up).
+# F(): ll / lr lift the left / right foot; al / ar change the left / right arm length (negative =
+#   hand up); spread moves both feet outward (crouch, landing); hands = (left, right) hands
+#   raised above the head: 0 no, 1 holding, 2 reaching (climbing).
+# S(): nf / ff = near / far foot x, nl / fl their lifts (both hips at x=14); arm = SIDE_ARM pose;
+#   lean moves head and body forward (negative: back).
 
 
-def legs_for(d, anim, i):
-    """Returns (legs grid, bob, arm pose, head lean)."""
+def F(ll=0, lr=0, bob=0, al=0, ar=0, head=None, legs=0, spread=0, squint=False, hands=(0, 0), lie=None):
+    return dict(ll=ll, lr=lr, bob=bob, al=al, ar=ar, head=bob if head is None else head, legs=legs,
+                spread=spread, squint=squint, hands=hands, lie=lie)
+
+
+def S(nf=15, nl=0, ff=13, fl=0, bob=0, arm=0, lean=0, head=None, legs=0, squint=False, lie=None):
+    return dict(nf=nf, nl=nl, ff=ff, fl=fl, bob=bob, arm=arm, lean=lean, head=bob if head is None else head,
+                legs=legs, squint=squint, lie=lie)
+
+
+FRONT = {
+    # breathing: shoulders rise, hands stay, head lags a frame
+    "idle": [F(), F(), F(bob=-1, al=1, ar=1, head=0), F(bob=-1, al=1, ar=1)],
+    "walk": [F(), F(1, 0, -1, 1, -1, 0), F(1, 0, -1, 1, -1, -1), F(1, 0, 0, 0, 0, 0),
+             F(), F(0, 1, -1, -1, 1, 0), F(0, 1, -1, -1, 1, -1), F(0, 1, 0, 0, 0, 0)],
+    # contact, recoil, pass, high (airborne) for each foot; the left foot lands on 0, the right on 4
+    "run": [F(0, 1, 0, -2, 1), F(0, 2, 0, -1, 1), F(0, 2, -1, 0, 0, 0), F(1, 0, -2, 1, -1, -1, legs=-1),
+            F(1, 0, 0, 1, -2), F(2, 0, 0, 1, -1), F(2, 0, -1, 0, 0, 0), F(0, 1, -2, -1, 1, -1, legs=-1)],
+    # anticipation, crouch, stretch, rise (knees tucked), top, fall, land (squash), recover
+    "jump": [F(bob=1, al=1, ar=1), F(bob=2, al=1, ar=1, spread=1), F(bob=-1, al=-2, ar=-2, head=0),
+             F(2, 2, -3, -2, -2, -2, legs=-3), F(3, 3, -4, -1, -1, legs=-4), F(1, 1, -2, -2, -2, legs=-2),
+             F(bob=2, al=1, ar=1, spread=1), F(bob=1)],
+    # flinch with the hands up, sag, recover
+    "hit": [F(al=-2, ar=-2, squint=True), F(bob=1, al=-1, ar=-1, head=2, squint=True), F(bob=1, head=1)],
+    # down in two steps, then held (the last frame holds while crouching)
+    "crouch": [F(bob=1, head=1), F(bob=2, head=2, spread=1), F(bob=2, head=3, spread=1)],
+    # back view: one hand reaches up while the other foot steps up
+    "climb": [F(0, 2, -1, -2, -2, hands=(2, 1)), F(hands=(1, 1), al=-2, ar=-2),
+              F(2, 0, -1, -2, -2, hands=(1, 2)), F(hands=(1, 1), al=-2, ar=-2)],
+    # struck, knees buckle, slump, fall flat (bounce), lie still (the last frame holds)
+    "die": [F(al=-2, ar=-2, squint=True), F(bob=2, al=1, ar=1, head=3, squint=True),
+            F(bob=3, al=1, ar=1, head=4, spread=1, squint=True), F(squint=True, lie=-2),
+            F(squint=True, lie=0), F(squint=True, lie=0)],
+}
+SIDE = {
+    "idle": [S(), S(), S(bob=-1, head=0), S(bob=-1)],
+    "walk": [S(17, 0, 11, 0, 0, -1), S(16, 0, 12, 1, -1, -1, head=0), S(13, 0, 15, 2, -1, 0, head=-1),
+             S(12, 0, 16, 1, 0, 1), S(11, 0, 17, 0, 0, 1), S(12, 1, 16, 0, -1, 1, head=0),
+             S(15, 2, 13, 0, -1, 0, head=-1), S(16, 1, 12, 0, 0, -1)],
+    # contact (long stride), recoil (knee bends under the body), pass (knee up), high (airborne)
+    "run": [S(19, 0, 9, 1, 0, -2, 1), S(16, 0, 11, 2, 0, -1, 1), S(14, 0, 15, 3, -1, 1, 1, head=0),
+            S(11, 1, 17, 2, -2, 2, 1, head=-1, legs=-1), S(9, 1, 19, 0, 0, 2, 1), S(11, 2, 16, 0, 0, 1, 1),
+            S(15, 3, 14, 0, -1, -1, 1, head=0), S(17, 2, 11, 1, -2, -2, 1, head=-1, legs=-1)],
+    "jump": [S(bob=1, arm=-1, lean=1), S(16, 0, 12, 0, 2, -2, 1), S(16, 0, 12, 1, -1, 2, 1, head=0),
+             S(16, 2, 13, 3, -3, 2, head=-2, legs=-3), S(15, 3, 13, 3, -4, 1, legs=-4),
+             S(16, 1, 12, 1, -2, 2, legs=-2), S(17, 0, 11, 0, 2, -1, 1), S(bob=1)],
+    "hit": [S(lean=-1, arm=-1, squint=True), S(14, 0, 12, 0, 1, -1, -1, head=2, squint=True), S(bob=1, head=1)],
+    "crouch": [S(16, 0, 12, 0, 1, lean=1, head=1), S(17, 0, 11, 0, 2, lean=1, head=2),
+               S(17, 0, 11, 0, 2, lean=1, head=3)],
+    "die": [S(lean=-1, arm=-2, squint=True), S(16, 0, 12, 0, 2, head=3, squint=True),
+            S(17, 0, 11, 0, 3, lean=1, head=4, squint=True), S(squint=True, lie=-2), S(squint=True, lie=0),
+            S(squint=True, lie=0)],
+}
+# Views that use another view's poses: climbing always shows the back, facing the ladder.
+VIEW_FOR = {"climb": "n"}
+
+
+# Front-type legs: 3px wide under the slimmer torso. Hip column (leftmost interior) per side.
+FRONT_HIPS = {"s": (11, 18), "n": (11, 18), "se": (11, 17), "ne": (11, 17)}
+
+
+def front_leg(d, side, lift, spread):
+    """One leg in a front, back or 3/4 view. A lifted foot comes toward the viewer: it rises,
+    the boot is drawn 1 row shorter (foreshortened, toe hidden) so the trouser and cuff still
+    show, and it moves 1px in under the body. Toes point outward (front, back) or right (3/4)."""
+    hip = FRONT_HIPS[d][side]
+    out = 1 if side else -1
+    toe = out if d in ("s", "n") else 1
+    foot = hip + out * spread
+    if lift:
+        foot -= out
+        return leg(hip, foot, lift, 3, 0, foot_rows=1)
+    return leg(hip, foot, 0, 3, toe)
+
+
+def legs_for(d, p):
+    """Returns the legs grid for a pose."""
     if d == "e":
-        nf, nl, ff, fl, bob, arm, lean = SIDE[anim][i]
-        g = over(leg(14, ff, fl, 3, 1), leg(14, nf, nl, 3, 1))
-        return g, bob, arm, lean
-    ll, lr, bob, al, ar = FRONT[anim][i]
-    if d in ("s", "n"):
-        left, right = leg(10, 10, ll, 4, -1), leg(18, 18, lr, 4, 1)
-    else:  # 3/4 views: both feet point right; lifted foot steps forward 1px
-        left = leg(10, 10 + (1 if ll else 0), ll, 4, 1)
-        right = leg(17, 17 + (1 if lr else 0), lr, 4, 1)
-    return over(left, right), bob, (al, ar), 0
+        g = over(leg(14, p["ff"], p["fl"], 3, 1), leg(14, p["nf"], p["nl"], 3, 1))
+    else:
+        g = over(front_leg(d, 0, p["ll"], p["spread"]), front_leg(d, 1, p["lr"], p["spread"]))
+    return shift(g, dy=p["legs"])
+
+
+# Raised hands (climbing): skin pixels of the left hand at each height, as written before
+# HEAD_DROP; the right hand is the mirror image. Holding: the hand rests on the side of the head.
+# Reaching: higher, with the wrist still touching the head so the arm reads as behind it.
+HANDS = {1: ((7, 6), (8, 6), (7, 7), (8, 7)),
+         2: ((7, 4), (8, 4), (7, 5), (8, 5), (8, 6), (8, 7))}
+
+
+def raised_hands(hands, dy):
+    g = blank()
+    for side, height in enumerate(hands):
+        for x, y in HANDS.get(height, ()):
+            x = W - 1 - x if side else x
+            if 0 <= y + dy < W:
+                g[y + dy][x] = 'x'
+    return auto_outline(g)
+
+
+# Lying down: the standing frame turned a quarter left (head behind), then moved so it rests on
+# the ground line (row 30).
+LIE_SHIFT = (-1, 4)
+
+
+def lie_down(g, dy):
+    turned = [[g[x][W - 1 - y] for x in range(W)] for y in range(W)]
+    return shift(turned, dx=LIE_SHIFT[0], dy=LIE_SHIFT[1] + dy)
 
 
 def skirt(d):
-    x0, x1 = {"s": (8, 23), "n": (8, 23), "se": (8, 22), "ne": (8, 22), "e": (10, 20)}[d]
+    x0, x1 = {"s": (9, 22), "n": (9, 22), "se": (9, 21), "ne": (9, 21), "e": (11, 20)}[d]
     mid = (x0 + x1) // 2
     g = blank()
     for x in range(x0, x1 + 1): g[27][x] = 'b'
@@ -325,25 +503,35 @@ def skirt(d):
 
 class Frame:
     def __init__(self, d, anim, i):
+        d = VIEW_FOR.get(anim, d)
+        p = (SIDE if d == "e" else FRONT)[anim][i]
         self.d = d
-        legs, bob, arm, lean = legs_for(d, anim, i)
-        self.bob = bob
-        self.lean = lean
-        self.legs = legs
+        self.bob = p["bob"]
+        self.head_bob = p["head"]
+        self.lean = p.get("lean", 0)
+        self.squint = p["squint"]
+        self.lie = p["lie"]
+        legs = legs_for(d, p)
         torso = TORSO[d]
         if d == "e":
-            torso = over(torso, side_arm(arm))
+            torso = over(torso, side_arm(p["arm"]))
         else:
-            for (cols, outline), length in zip(FRONT_ARMS[d], arm):
+            for (cols, outline), length in zip(FRONT_ARMS[d], (p["al"], p["ar"])):
                 torso = set_arm_length(torso, cols, outline, length)
-        self.torso = shift(torso, dx=lean, dy=bob)   # running leans the upper body forward
-        self.head = shift(HEAD[d], dx=lean, dy=bob)
+        self.torso = shift(torso, dx=self.lean, dy=self.bob)   # running leans the upper body forward
+        self.head = shift(HEAD[d], dx=self.lean, dy=self.head_bob + HEAD_DROP)
+        # hands raised above the head (climbing) are skin, so they belong to the body
+        self.hands = raised_hands(p.get("hands", (0, 0)), self.head_bob + HEAD_DROP)
         # legs only show below the torso (keeps trousers/boots off a bare chest)
         self.legs = [[('.' if self.torso[y][x] != '.' else legs[y][x]) for x in range(W)] for y in range(W)]
 
+    def finish(self, g):
+        """Applied to every part's finished grid: lays it down for lying frames."""
+        return g if self.lie is None else lie_down(g, self.lie)
+
     # body: everything in skin
     def body(self):
-        lab = over(over(self.legs, self.torso), self.head)
+        lab = over(over(over(self.legs, self.torso), self.head), self.hands)
         g = blank()
         for y in range(W):
             for x in range(W):
@@ -359,8 +547,7 @@ class Frame:
 
     def hair(self, style):
         lab = self.head
-        if style != "short":
-            lab = over(lab, shift(hair_overlay(self.d, style), dx=self.lean, dy=self.bob))
+        lab = over(lab, shift(hair_overlay(self.d, style), dx=self.lean, dy=self.head_bob + HEAD_DROP))
         g = blank()
         for y in range(W):
             for x in range(W):
@@ -374,9 +561,9 @@ class Frame:
         g = blank()
         for (x, y, w, outer) in EYES[self.d]:
             x += self.lean
-            y += self.bob
+            y += self.head_bob + HEAD_DROP
             inner = 1 if outer < 0 else -1
-            if style == "closed":
+            if style == "closed" or self.squint:
                 for i in range(w): g[y + 1][x + i] = 'e'
                 continue
             for yy in (y, y + 1):
@@ -481,7 +668,7 @@ class Frame:
 
 PARTS = {
     "body/body": lambda f: f.body(),
-    **{f"hair/{n}": (lambda n: lambda f: f.hair(n))(n) for n in ("short", "long", "spiky")},
+    **{f"hair/{n}": (lambda n: lambda f: f.hair(n))(n) for n in ("short", "classic", "long", "spiky")},
     **{f"eyes/{n}": (lambda n: lambda f: f.eyes(n))(n) for n in ("plain", "lashes", "glint", "angry", "closed")},
     **{f"tops/{n}": (lambda n: lambda f: f.top(n))(n) for n in ("tunic", "tee", "dress_shirt", "tank_top", "no_shirt")},
     **{f"bottoms/{n}": (lambda n: lambda f: f.bottoms(n))(n) for n in ("trousers", "skirt")},
@@ -491,8 +678,7 @@ PARTS = {
 
 def frames():
     for r, d in enumerate(DIRS):
-        for anim, start in ANIMS:
-            n = {"idle": 1, "walk": 4, "run": 6}[anim]
+        for anim, start, n in ANIMS:
             for i in range(n):
                 yield r, start + i, Frame(d, anim, i)
 
@@ -501,7 +687,7 @@ def build(root=ROOT):
     sheets = {k: Image.new("RGBA", (COLS * W, len(DIRS) * W), (0, 0, 0, 0)) for k in PARTS}
     for r, col, fr in frames():
         for name, fn in PARTS.items():
-            g = fn(fr)
+            g = fr.finish(fn(fr))
             px = sheets[name].load()
             for y in range(W):
                 for x in range(W):

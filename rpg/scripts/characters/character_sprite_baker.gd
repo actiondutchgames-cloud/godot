@@ -77,7 +77,8 @@ static func apply_to(
 		sprite.play(CharacterSheet.animation_name(CharacterSheet.IDLE, facing))
 
 
-## SpriteFrames with idle/walk/run in all 8 directions ("idle_s", "run_nw", ...).
+## SpriteFrames with every CharacterSheet animation in all 8 directions
+## ("idle_s", "run_nw", "jump_e", ...).
 static func bake_sprite_frames(
 		appearance: CharacterAppearance,
 		options: CharacterOptions,
@@ -92,7 +93,7 @@ static func bake_sprite_frames(
 			var animation_name: StringName = CharacterSheet.animation_name(animation, direction)
 			frames.add_animation(animation_name)
 			frames.set_animation_speed(animation_name, info[2])
-			frames.set_animation_loop(animation_name, true)
+			frames.set_animation_loop(animation_name, info[3])
 			for i: int in info[1]:
 				var atlas := AtlasTexture.new()
 				atlas.atlas = texture

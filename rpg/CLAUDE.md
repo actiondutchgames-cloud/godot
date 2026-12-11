@@ -27,6 +27,7 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/Architecture.md` | Creating files/folders, scenes, autoloads, Resource classes, components (behaviour on NPCs, enemies, items, doors), or wiring systems together |
 | `Documentation/CodeStyle.md` | Writing or reviewing any GDScript (includes the reuse / no-duplication and performance rules) |
 | `Documentation/ArtStyle.md` | Making or editing any art: overall style, palette, colour rules |
+| `Documentation/WorldArt.md` | Changing ground tiles (grass, paths, dark grass), stairs, cliffs or trees, the tile generator `tools/sprite_gen/build_tiles.py`, or `TerrainPainter` / `TreeProp` |
 | `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, or the sprite generator in `tools/sprite_gen/` |
 | `Documentation/CharacterController.md` | Character movement (free movement, 8-direction sprites, walk/run, `GridCharacter`) |
 | `Documentation/World.md` | The tile grid, levels, terrain, blocking, height levels (ramps, ledges, stacked walls), buildings, doors, gates, fences |
@@ -46,7 +47,7 @@ res://
     npcs/
     items/           # item_pickup.tscn (one scene for every item on the ground)
     ui/              # screens and popups (inventory_screen.tscn, character_screen.tscn, pause_menu.tscn, settings_panel.tscn)
-    world/           # world entities (door.tscn, gate.tscn)
+    world/           # world entities (door.tscn, gate.tscn, tree.tscn)
     tests/           # test scenes (gym.tscn is the main sandbox)
   data/              # .tres data resources, grouped by kind
     characters/      # player customization options + default look
@@ -56,22 +57,25 @@ res://
     quests/
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
-    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, Stats, Grade)
+    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, Stats, Grade)
     components/      # Components shared across entities (CharacterComponent base; interaction/: Interactable, Interactor, Openable;
                      #   inventory/: Inventory, Equipment, Collectible; stats/: Stats)
     items/           # Item entities' scripts (ItemPickup)
     ui/              # Screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup,
                      #   PauseMenu, SettingsPanel, LocalizedLabel, LocalizedButton) + UiStyle, SafeArea
     utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity, LocalizationDB, GameSettings)
-    world/           # World entities' scripts (Door, Gate and their views)
+    world/           # World entities' scripts (Door, Gate and their views, TreeProp) and TerrainPainter
     tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
   assets/
     sprites/
       characters/    # Character sprites (base_character.png is the template)
-        parts/       # Layered player customization parts: 11×5 animation sheets (grey palette keys)
+        parts/       # Layered player customization parts: 44×5 animation sheets (grey palette keys)
+      effects/       # Ground shadow and dust puff (tools/sprite_gen/build_effects.py)
       items/         # 16×16 item icons (placeholders from tools/sprite_gen/build_item_icons.py)
+      tiles/         # Ground tiles + ground_tileset.tres, stairs, cliffs (tools/sprite_gen/build_tiles.py)
+      world/         # World props: trees and their shadow (same script)
   Documentation/     # Design + technical docs (markdown)
-  tools/             # Not game content (.gdignore). sprite_gen/ = character sprite generator
+  tools/             # Not game content (.gdignore). sprite_gen/ = sprite generators (characters, items, tiles)
   .claude/           # Claude settings and skills (gitignored)
 ```
 Full details and rationale live in `Documentation/Architecture.md`.

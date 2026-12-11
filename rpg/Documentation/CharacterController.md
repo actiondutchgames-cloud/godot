@@ -90,9 +90,14 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 ### Animation
 
 - It plays `idle_<facing>`, `walk_<facing>` or `run_<facing>` from the `SpriteFrames` that `CharacterSpriteBaker.bake_sprite_frames()` builds.
-- When switching between walk and run, or turning, it keeps the same point in the step cycle (frame 2 of 4 walking becomes frame 3 of 6 running), so the feet don't jump.
+- When switching between walk and run, or turning, it keeps the same point in the step cycle (frame 4 of 8 walking becomes frame 3 of 6 running), so the feet don't jump. Starting to move or stopping begins the new animation at its first frame.
+- `animation` holds what is playing (`CharacterSheet.IDLE`, `WALK` or `RUN`), whatever the facing; components such as `DustPuffs` read it.
 - With an analog stick pushed part way, the animation slows down by the same amount (`speed_scale`), so the feet don't slide.
-- **Speeds are tuned together:** at the default speeds one walk cycle (8 fps × 4 frames) covers two tiles, as does one run cycle (18 fps × 6 frames). Change the speeds and the fps in `CharacterSheet.ANIMATIONS` together, or the feet will slide.
+- **Speeds are tuned together:** at the default speeds one walk cycle (16 fps × 8 frames) covers two tiles, as does one run cycle (18 fps × 6 frames). Change the speeds and the fps in `CharacterSheet.ANIMATIONS` together, or the feet will slide.
+
+### Actions
+
+`play_action(action_name, hold = false)` plays `CharacterSheet.JUMP`, `HIT`, `CROUCH`, `CLIMB` or `DIE` in place, facing the way the character faces. While an action plays, `action` holds its name, the character doesn't move and `move_direction` is ignored. Without `hold` the action ends when its animation does (a jump, a hit); with `hold` it stays until `stop_action()` (crouching while a key is held, climbing, lying dead). Either way `action_finished(action_name)` is emitted, and walking and idling take over. Starting another action replaces the current one. The animations are cosmetic: a jump doesn't leave the ground in the game yet, and nothing deals hits yet.
 
 ## Hooking up a character
 
@@ -100,10 +105,11 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 2. **Sprite frames:** `sprite.sprite_frames = CharacterSpriteBaker.bake_sprite_frames(appearance, options)`. Re-bake only when the look changes.
 3. **Blocking and height:** set `can_enter` and `elevation_at` from the world (see World.md). In the Gym these are `GymMap.can_enter` and `GymMap.elevation_at`, plus `GymMap.get_solids` for fences and gates.
 4. **Drawing at height:** add an `ElevationView` child (see below) with `character` pointing at the character, and its `level_height` matching the map. Without it, a character on a raised level is drawn at floor height.
-5. **Start position:** call `place_at(start_cell)`. (Without it, the character keeps the position set in the editor; `cell` is worked out from it.)
-6. **Each frame:** set `move_direction` and `is_running` from input or AI. For AI following a path of cells, point `move_direction` at the next cell's centre (`cell_to_position(next) - get_feet_position()`).
-7. **Pixel art:** set **Nearest** texture filtering (the test scene sets it on its root node).
-8. **Camera:** if a camera follows the character from a parent's `_process`, make the character move first (`process_priority = -1` on the character), or the camera lags a frame behind. The Gym does this.
+5. **Shadow and dust (optional):** add a `GroundShadow` and a `DustPuffs` child (see "Shadow and dust" below) with `character` pointing at the character, and `elevation_view` at its `ElevationView` if it has one.
+6. **Start position:** call `place_at(start_cell)`. (Without it, the character keeps the position set in the editor; `cell` is worked out from it.)
+7. **Each frame:** set `move_direction` and `is_running` from input or AI. For AI following a path of cells, point `move_direction` at the next cell's centre (`cell_to_position(next) - get_feet_position()`).
+8. **Pixel art:** set **Nearest** texture filtering (the test scene sets it on its root node).
+9. **Camera:** if a camera follows the character from a parent's `_process`, make the character move first (`process_priority = -1` on the character), or the camera lags a frame behind. The Gym does this.
 
 ## `ElevationView` (component)
 
@@ -121,7 +127,22 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 | `drop_duration` | 0.22 s | Time for a one-level drop; longer drops take a little longer |
 | `hop_height` | 6 px | Arc above the straight line down |
 
-`shown_elevation` is the height it is drawing at right now (eases during a drop).
+`shown_elevation` is the height it is drawing at right now (eases during a drop). `hop_offset` is how many pixels a hop lifts the sprite above that right now, and `get_ground_offset()` is where the ground under the character is drawn (the sprite's offset without the hop). Signal `landed` fires when a hop touches down.
+
+## Shadow and dust
+
+Two small components that make characters sit on the ground. The art and its rules are in [CharacterArt.md](CharacterArt.md) → "Ground shadow and dust". Both extend `CharacterComponent` and take an optional `elevation_view`: an explicit, Inspector-set link to the character's `ElevationView`, like `character` itself, so they follow raised ground and hops. Without it they stay at floor height.
+
+**`GroundShadow`** (`scripts/characters/ground_shadow.gd`): adds a Sprite2D as the character's first child, so the shadow draws under the sprite and sorts with the character. It sits on the ground the character is drawn on, scales with the sprite on higher levels, and shrinks a little during a hop (`shrink_per_pixel`, 0.03).
+
+**`DustPuffs`** (`scripts/characters/dust_puffs.gd`): a puff starts behind the feet on each frame where a running foot lands (`CharacterSheet.STEP_FRAMES`), alternating left and right foot, and drifts back. Landing a hop kicks up two puffs to the sides. The puffs are a pool of `pool_size` (6) Sprite2Ds built once and added next to the character (its parent), so they stay where they were kicked up and y-sort with everything else; they are freed with the component.
+
+| Setting | Default | Notes |
+|---|---|---|
+| `frame_time` | 0.07 s | Per puff frame (4 frames) |
+| `drift_speed` | 14 px/s | Backwards from the run |
+| `spawn_offset` | (4, 3) | Pixels behind and beside the feet |
+| `pool_size` | 6 | Puffs showing at once; the oldest is reused |
 
 ## Test scene
 

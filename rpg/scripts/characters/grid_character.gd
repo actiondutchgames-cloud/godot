@@ -22,6 +22,9 @@ extends Node2D
 ## fence rails or a gate (get_solids). Something moving, like a closing gate,
 ## can push the character with nudge().
 ##
+## Actions (jump, hit, crouch, climb, die) interrupt walking: play_action()
+## plays one in place, and movement waits until it ends (see play_action()).
+##
 ## Expects an AnimatedSprite2D whose SpriteFrames come from
 ## CharacterSpriteBaker.bake_sprite_frames().
 
@@ -30,6 +33,9 @@ signal cell_changed(old_cell: Vector2i, new_cell: Vector2i)
 ## Emitted when the character's level (elevation rounded to a whole level)
 ## changes: walking up a ramp, or dropping off a ledge.
 signal level_changed(old_level: int, new_level: int)
+## Emitted when an action from play_action() ends: on its own (a jump or a hit
+## playing out) or by stop_action().
+signal action_finished(action_name: StringName)
 
 ## Gap kept between the collision box and a blocked cell, so touching a wall
 ## doesn't count as being inside it.
@@ -77,11 +83,22 @@ var elevation: float = 0.0
 var level: int = 0
 ## The direction the sprite faces, one of CharacterSheet.DIRECTIONS.
 var facing: StringName = &"s"
+## The animation playing (a CharacterSheet animation such as IDLE, WALK, RUN or
+## an action), whatever the facing.
+var animation: StringName = CharacterSheet.IDLE
+## The action playing (see play_action()), or empty when there is none.
+var action: StringName = &""
+
+## True when the action stays until stop_action() instead of ending with its
+## animation.
+var _is_action_held: bool = false
 ## Speed and direction actually moved last frame, after blocking.
 var velocity: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
+	if sprite != null:
+		sprite.animation_finished.connect(_on_sprite_animation_finished)
 	# Keep the position set in the editor; only work out which cell it's in.
 	cell = position_to_cell(get_feet_position())
 	elevation = elevation_at.call(get_feet_position())
@@ -89,6 +106,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not action.is_empty():
+		velocity = Vector2.ZERO
+		return
 	var input: Vector2 = move_direction.limit_length(1.0)
 	if input == Vector2.ZERO or delta <= 0.0:
 		velocity = Vector2.ZERO
@@ -103,6 +123,34 @@ func _process(delta: float) -> void:
 		_play(CharacterSheet.IDLE, 1.0)
 	else:
 		_play(CharacterSheet.RUN if is_running else CharacterSheet.WALK, input.length())
+
+
+## Plays an action animation (CharacterSheet.JUMP, HIT, CROUCH, CLIMB, DIE) in
+## place, facing the way the character faces now. The character doesn't move
+## until it ends. Without hold it ends when its animation does (looping ones,
+## like climbing, never do). With hold it stays (on its last frame, or looping)
+## until stop_action(): crouching while a key is held, lying dead. Starting
+## another action replaces the current one.
+func play_action(action_name: StringName, hold: bool = false) -> void:
+	action = action_name
+	_is_action_held = hold
+	animation = action_name
+	velocity = Vector2.ZERO
+	if sprite == null or sprite.sprite_frames == null:
+		return
+	sprite.speed_scale = 1.0
+	sprite.stop()   # so playing the same action again starts it over
+	sprite.play(CharacterSheet.animation_name(action_name, facing))
+
+
+## Ends the action playing, if any; walking and idling take over again.
+func stop_action() -> void:
+	if action.is_empty():
+		return
+	var finished: StringName = action
+	action = &""
+	animation = CharacterSheet.IDLE
+	action_finished.emit(finished)
 
 
 ## Puts the character's feet at the centre of a cell immediately. Emits
@@ -256,18 +304,27 @@ func _update_ground() -> void:
 		level_changed.emit(old_level, new_level)
 
 
+func _on_sprite_animation_finished() -> void:
+	if not action.is_empty() and not _is_action_held:
+		stop_action()
+
+
 ## Plays an animation for the current facing. speed_scale slows the walk or run
 ## cycle when the stick is only pushed part way, so the feet don't slide.
-func _play(animation: StringName, speed_scale: float) -> void:
+func _play(new_animation: StringName, speed_scale: float) -> void:
+	var was_stepping: bool = animation != CharacterSheet.IDLE
+	animation = new_animation
 	if sprite == null or sprite.sprite_frames == null:
 		return
 	sprite.speed_scale = speed_scale
-	var animation_name: StringName = CharacterSheet.animation_name(animation, facing)
+	var animation_name: StringName = CharacterSheet.animation_name(new_animation, facing)
 	if sprite.animation != animation_name:
 		# Keep the step rhythm when switching between walk and run or turning.
+		# Starting or stopping begins the new cycle at its first frame.
 		var frame_ratio: float = 0.0
 		var frame_count: int = sprite.sprite_frames.get_frame_count(sprite.animation)
-		if sprite.is_playing() and frame_count > 1:
+		var is_stepping: bool = new_animation != CharacterSheet.IDLE
+		if was_stepping and is_stepping and sprite.is_playing() and frame_count > 1:
 			frame_ratio = float(sprite.frame) / frame_count
 		sprite.play(animation_name)
 		sprite.frame = int(frame_ratio * sprite.sprite_frames.get_frame_count(animation_name))

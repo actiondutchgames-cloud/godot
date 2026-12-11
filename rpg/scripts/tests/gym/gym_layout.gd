@@ -10,7 +10,12 @@ extends RefCounted
 ## levels: 0 is the floor, walls are raised blocks you can stand on once a ramp
 ## leads up to them. Ledges are one-way: you can drop off them but not climb
 ## them. Building walls ring an indoor floor; each connected patch of indoor
-## floor, with the walls and doors around it, is one building.
+## floor, with the walls and doors around it, is one building. Floor cells also
+## say what ground they are (grass, dirt path, dark grass) and may hold a tree.
+
+## What the ground of a cell is. The numbers are the terrains of
+## assets/sprites/tiles/ground_tileset.tres.
+enum Ground { GRASS, PATH, DARK_GRASS }
 
 const WALL_CHAR: String = "#"
 const PLAYER_START_CHAR: String = "P"
@@ -19,6 +24,13 @@ const INDOOR_FLOOR_CHAR: String = ","
 const DOOR_CHAR: String = "D"
 const GATE_CHAR: String = "G"
 const FENCE_CHAR: String = "="
+const PATH_CHAR: String = ":"
+const DARK_GRASS_CHAR: String = ";"
+## Tree symbol -> the kind of tree. A tree stands on grass at floor height.
+const TREE_CHARS: Dictionary[String, TreeProp.Variant] = {
+	"T": TreeProp.Variant.LEAFY,
+	"Y": TreeProp.Variant.PINE,
+}
 ## Ramp symbol -> the direction the ramp goes up toward.
 const RAMP_CHARS: Dictionary[String, Vector2i] = {
 	"^": Vector2i.UP,
@@ -32,6 +44,11 @@ const LEDGE_CHARS: Dictionary[String, Vector2i] = {
 	"s": Vector2i.DOWN,
 	"w": Vector2i.LEFT,
 	"e": Vector2i.RIGHT,
+}
+## Ground symbol -> its terrain.
+const GROUND_CHARS: Dictionary[String, Ground] = {
+	PATH_CHAR: Ground.PATH,
+	DARK_GRASS_CHAR: Ground.DARK_GRASS,
 }
 ## The four sides of a cell.
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
@@ -54,6 +71,10 @@ var _doors: Dictionary[Vector2i, bool] = {}
 var _gates: Dictionary[Vector2i, bool] = {}
 ## Door cell -> height of the wall above it (the lintel), in levels.
 var _lintels: Dictionary[Vector2i, int] = {}
+## Cell -> its ground, for cells that aren't grass.
+var _ground: Dictionary[Vector2i, Ground] = {}
+## Tree cell -> the kind of tree on it.
+var _trees: Dictionary[Vector2i, TreeProp.Variant] = {}
 ## Indoor floor cells.
 var _indoor: Dictionary[Vector2i, bool] = {}
 ## Every cell of a building (indoor floor, walls, doors) -> building index.
@@ -116,6 +137,18 @@ func is_door(cell: Vector2i) -> bool:
 ## Returns true if the cell is a gate.
 func is_gate(cell: Vector2i) -> bool:
 	return _gates.has(cell)
+
+
+## Returns the ground of a cell: grass unless the layout says otherwise (also
+## outside the room, so paths reaching the edge don't get a border there).
+func get_ground(cell: Vector2i) -> Ground:
+	var ground: Ground = _ground.get(cell, Ground.GRASS)
+	return ground
+
+
+## Returns the cells that have a tree, each with its kind of tree.
+func get_trees() -> Dictionary[Vector2i, TreeProp.Variant]:
+	return _trees
 
 
 ## Returns true if a fence on the cell connects toward side: there is a fence
@@ -264,6 +297,10 @@ func _parse(text: String, building_wall_height: int) -> void:
 				_gates[cell] = true
 			elif symbol == FENCE_CHAR:
 				_fences[cell] = true
+			elif GROUND_CHARS.has(symbol):
+				_ground[cell] = GROUND_CHARS[symbol]
+			elif TREE_CHARS.has(symbol):
+				_trees[cell] = TREE_CHARS[symbol]
 			elif symbol == PLAYER_START_CHAR:
 				player_start = cell
 				has_player_start = true
@@ -276,6 +313,8 @@ func _parse(text: String, building_wall_height: int) -> void:
 		_set_ramp_height(cell)
 	for cell: Vector2i in _doors:
 		_set_lintel(cell)
+	for cell: Vector2i in _trees:
+		_set_tree_ground(cell)
 	_find_buildings()
 	if not has_player_start:
 		player_start = _find_first_floor()
@@ -294,6 +333,21 @@ func _set_ramp_height(cell: Vector2i) -> void:
 	if high != base + 1:
 		push_warning("GymLayout: the ramp at %s rises from level %d to %d, but leads to level %d."
 				% [cell, base, base + 1, high])
+
+
+## A tree takes the ground most of the cells beside it have, so a tree in a
+## patch of dark grass stands in dark grass. Ties go to grass.
+func _set_tree_ground(cell: Vector2i) -> void:
+	var counts: Dictionary[Ground, int] = {}
+	for side: Vector2i in SIDES:
+		var ground := get_ground(cell + side)
+		counts[ground] = counts.get(ground, 0) + 1
+	var best := Ground.GRASS
+	for ground: Ground in counts:
+		if counts[ground] > counts.get(best, 0):
+			best = ground
+	if best != Ground.GRASS:
+		_ground[cell] = best
 
 
 ## A door's lintel is as high as the walls on either side of it.

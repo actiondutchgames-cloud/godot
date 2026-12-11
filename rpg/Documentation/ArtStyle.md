@@ -2,7 +2,7 @@
 
 The overall look of Weros: palette, shading, outlines and the design choices every piece of art follows. Anything marked **TBD** is still open; ask before deciding it.
 
-**Characters** (base body, views, animation, customization parts, the sprite generator) have their own guide: **[CharacterArt.md](CharacterArt.md)**.
+**Characters** (base body, views, animation, customization parts, the sprite generator) have their own guide: **[CharacterArt.md](CharacterArt.md)**. **World art** (ground tiles, stairs, cliffs, trees and their generator) has **[WorldArt.md](WorldArt.md)**.
 
 ## Status
 
@@ -11,11 +11,12 @@ The overall look of Weros: palette, shading, outlines and the design choices eve
 | Overall style (this page) | **Locked** (2026-12-09) | here |
 | Base body for the player and most NPCs | **Locked** | CharacterArt.md |
 | Player customization (layered, recoloured parts) | **In place** | CharacterArt.md |
-| Facing directions and animation (idle, walk, run) | **In place** | CharacterArt.md |
-| More animations (attack, hurt, talk…) | **TBD** | |
+| Facing directions and animation (idle, walk, run) | **In place** (enhanced 2026-12-11: rounder head, breathing idle, 8-frame walk) | CharacterArt.md |
+| Ground shadow and run dust | **In place** (2026-12-11) | CharacterArt.md |
+| More animations | Jump, hit, crouch, climb, die **in place** (2026-12-11). Attack, talk and others **TBD** | CharacterArt.md |
 | NPC variations | Allowed: keep the rules here, change the details | CharacterArt.md |
 | Monsters | Any size and shape; keep the outline and shading rules unless a family gets its own rule | |
-| Tiles and environment art | **TBD** | World.md |
+| Tiles and environment art | **First pass in place** (2026-12-11): grass, dark grass, flowers and strands, dirt paths, stairs, grassy cliffs, a leafy tree and a pine. Claude's working choices listed there to confirm | WorldArt.md |
 | UI art, icons, fonts | **TBD**. Placeholder item icons (16×16, outline and left-light shading) and a plain navy inventory screen are in place | Items.md |
 
 ## Look and feel
@@ -76,7 +77,7 @@ Full four-tone values for each set are in `tools/sprite_gen/palettes.py`, the so
 
 ## Open questions (TBD)
 
-- Environment palette: same sets as characters, or its own (and how much contrast between characters and ground)?
+- Environment palette: a first set of its own is in WorldArt.md → "Environment colours" (softer than clothes so characters stand out). Claude's working choice: confirm or change.
 - Lighting or time-of-day tints, and whether they affect sprites.
 - UI style, icon size and fonts.
 - Monster families and any family-specific rules.

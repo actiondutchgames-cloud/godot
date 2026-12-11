@@ -39,23 +39,27 @@ const BUILDING_META: StringName = &"building"
 const FEET_OFFSET: float = 14.0
 const DEFAULT_LAYOUT: String = """
 ##########################################
-#........................................#
+#..................................T.....#
 #..P.....................................#
-#...........#####.........BBBBBBBB.......#
-#......#######22#....3....B,,,,,,B.......#
-#......####>2222#.........B,,,,,,B.......#
-#......#########.....2....B,,,,,,B.......#
-#......ssss^#####.........B,,,,,,B.......#
-#.........................BBBDBBBB.......#
-#..#.....................................#
-#.........222..........=====G====........#
-#....######............=........=........#
-#..................#...=........=........#
-#..................#...=........=........#
-#......................==========........#
+#..:........#####.........BBBBBBBB.......#
+#..:...#######22#....3....B,,,,,,B...T...#
+#..:...####>2222#.........B,,,,,,B.......#
+#..:...#########.....2....B,,,,,,B.....Y.#
+#..:...ssss^#####.........B,,,,,,B.......#
+#..:::::::::::::::::::::::BBBDBBBB.......#
+#..#......:::::::::::::::::::::::::......#
+#.........222..........=====G====....v...#
+#;;;;######............=;;;;:;;;=..####<.#
+#;;;;;;;;;;;.......#...=;;;;:;;;=..####..#
+#;;T;;;;;;.........#...=;;;;:;;;=...^..Y.#
+#;;;;;;;Y..............==========........#
 ##########################################
 """
-## Placeholder colours. TODO: replace with real tile art.
+## How high a tree counts as, in levels, for the see-through circle: taller
+## than any block in the Gym, so it fades for a player standing on one too.
+const TREE_LEVEL: int = 4
+## Placeholder colours, for the floor when no ground_tileset is set and for
+## indoor floors. TODO: replace with real indoor floor art.
 const COLOR_FLOOR_LIGHT := Color("#c9d4b0")
 const COLOR_FLOOR_DARK := Color("#bcc8a2")
 const COLOR_INDOOR_LIGHT := Color("#c9a77a")
@@ -73,6 +77,16 @@ const COLOR_INDOOR_DARK := Color("#bd9a6c")
 ## Scenes placed on door ("D") and gate ("G") cells. Their root must be a Door.
 @export var door_scene: PackedScene
 @export var gate_scene: PackedScene
+## Scene placed on tree ("T", "Y") cells. Its root must be a TreeProp.
+@export var tree_scene: PackedScene
+@export_group("Art")
+## The outdoor ground: grass, dirt paths and dark grass, picked by TerrainPainter
+## from the layout. Without it the floor is a placeholder checkerboard.
+@export var ground_tileset: TileSet
+## The front face of raised blocks (one segment per level) and the stairs drawn
+## on ramps. Without them blocks and ramps are drawn in placeholder colours.
+@export var cliff_texture: Texture2D
+@export var stairs_texture: Texture2D
 
 ## Width and height of the map, in cells.
 var size := Vector2i.ZERO
@@ -89,17 +103,28 @@ var _passages: Dictionary[Vector2i, Door] = {}
 var _fences: Dictionary[Vector2i, GymFence] = {}
 ## Building index -> its roof.
 var _roofs: Array[GymRoof] = []
+## Tree cell -> its tree.
+var _trees: Dictionary[Vector2i, TreeProp] = {}
+## Picks the ground tiles. Null without a ground_tileset.
+var _ground: TerrainPainter
 
 
 func _ready() -> void:
 	_layout = GymLayout.new(layout, building_wall_height)
 	size = _layout.size
 	player_start = _layout.player_start
+	if ground_tileset != null:
+		_ground = TerrainPainter.new(ground_tileset)
+		_ground.joins[GymLayout.Ground.DARK_GRASS] = [GymLayout.Ground.PATH]
 	_blocks = GymBlockBuilder.new(self, _layout, level_height, door_height)
+	_blocks.set_art(_ground, cliff_texture, stairs_texture)
 	# The floor gets its own node so overlays can draw between it and the walls.
 	# Each building gets its own floor, so its inside can stay lit while the
 	# outside darkens.
-	_add_floor("Floor", -1)
+	if _ground != null:
+		_add_ground()
+	else:
+		_add_floor("Floor", -1)
 	for building: int in _layout.get_building_count():
 		_add_floor("Floor_Building_%d" % building, building)
 	for y: int in size.y:
@@ -107,6 +132,9 @@ func _ready() -> void:
 			_build_cell(Vector2i(x, y))
 	for building: int in _layout.get_building_count():
 		_add_roof(building)
+	var trees := _layout.get_trees()
+	for cell: Vector2i in trees:
+		_add_tree(cell, trees[cell])
 
 
 ## Returns the ground y a block's top (or a ramp) sorts at: just inside its back
@@ -219,7 +247,8 @@ func elevation_at(point: Vector2) -> float:
 
 
 ## Returns the solid rectangles that may touch an area (this node's space):
-## fence posts and rails, and the panels and posts of doors and gates. Pass
+## fence posts and rails, tree trunks, and the panels and posts of doors and
+## gates. Pass
 ## this as GridCharacter.get_solids. Only cells near the area are looked at,
 ## so the cost doesn't grow with the size of the map.
 func get_solids(area: Rect2) -> Array[Rect2]:
@@ -237,6 +266,8 @@ func get_solids(area: Rect2) -> Array[Rect2]:
 			)
 			if is_in_area and _fences.has(cell):
 				solids.append_array(_fences[cell].get_solids())
+			if is_in_area and _trees.has(cell):
+				solids.append_array(_trees[cell].get_solids())
 			var passage: Door = _passages.get(cell, null)
 			if passage != null and passage.area.grow(TILE).intersects(area):
 				solids.append_array(passage.get_solids())
@@ -308,6 +339,46 @@ func _add_fence(cell: Vector2i) -> void:
 	fence.set_meta(BUILDING_META, -1)
 	add_child(fence)
 	_fences[cell] = fence
+
+
+## Adds a tree: it sorts by its trunk base in the middle of the cell, its trunk
+## is solid, and the see-through circle can fade it.
+func _add_tree(cell: Vector2i, variant: TreeProp.Variant) -> void:
+	if tree_scene == null:
+		push_warning("GymMap: no tree scene set; leaving out the tree at %s." % cell)
+		return
+	var tree := tree_scene.instantiate() as TreeProp
+	if tree == null:
+		push_error("GymMap: the tree scene doesn't have a TreeProp root.")
+		return
+	tree.name = "Tree_%d_%d" % [cell.x, cell.y]
+	tree.variant = variant
+	tree.feet_offset = FEET_OFFSET
+	tree.position = Vector2(cell.x * TILE + TILE * 0.5, get_middle_sort_y(cell) - FEET_OFFSET)
+	tree.set_meta(BUILDING_META, -1)
+	add_child(tree)
+	_blocks.register_shape(tree.sprite, TREE_LEVEL)
+	_trees[cell] = tree
+
+
+## Adds the outdoor ground: a TileMapLayer filled with grass, dirt path and
+## dark grass tiles from the layout, edges matched by TerrainPainter. Cells of
+## buildings are left empty: their own floors draw them.
+func _add_ground() -> void:
+	var ground := TileMapLayer.new()
+	ground.name = "Ground"
+	ground.tile_set = ground_tileset
+	ground.z_index = FLOOR_Z_INDEX
+	ground.set_meta(BUILDING_META, -1)
+	add_child(ground)
+	_ground.paint(ground, Rect2i(Vector2i.ZERO, size), _get_ground_terrain)
+
+
+## Returns the terrain of a cell for the ground layer, or -1 for building cells.
+func _get_ground_terrain(cell: Vector2i) -> int:
+	if _layout.is_part_of_building(cell):
+		return -1
+	return _layout.get_ground(cell)
 
 
 ## Adds a floor node that draws the cells of one building, or (-1) every cell

@@ -1,10 +1,11 @@
 keys,en,fr
 gym.help.move,Arrows / WASD / left stick: move   Shift: run,Flèches / WASD / stick gauche : se déplacer   Maj : courir
-gym.help.ramps,Ramps lead up onto walls; walk off a gold-edged ledge to drop down,Les rampes mènent en haut des murs ; quittez un rebord doré pour descendre
+gym.help.ramps,Stairs lead up onto raised ground; walk off a gold-edged ledge to drop down,Les escaliers mènent en hauteur ; quittez un rebord doré pour descendre
 gym.help.pause,"Esc: pause menu (resume, settings, quit)","Échap : menu pause (reprendre, paramètres, quitter)"
 gym.help.grid_overlay,G: grid overlay,G : grille
 gym.help.see_through,X: see-through circle,X : cercle transparent
 gym.help.look,R: random look   T: reset look,R : apparence aléatoire   T : apparence d'origine
+gym.help.actions,"Space: jump   H: hit   hold V: crouch   K: die / get up   L: climb / stop","Espace : sauter   H : coup reçu   V maintenu : s'accroupir   K : mourir / se relever   L : grimper / arrêter"
 gym.help.interaction,"F: interact (open and close doors and gates, pick up items)","F : interagir (ouvrir et fermer portes et portails, ramasser des objets)"
 gym.help.inventory,"I/B: inventory, C/Tab: character (drag items, right-click to equip)","I/B : inventaire, C/Tab : personnage (glisser les objets, clic droit pour équiper)"
 gym.help.stat_training,P / M: level up into Physical / Mental (Shift: x{levels}). 1-6: into one substat once unlocked at {threshold} (debug),P / M : monter de niveau en Physique / Mental (Maj : x{levels}). 1-6 : dans une sous-statistique une fois débloquée à {threshold} (debug)

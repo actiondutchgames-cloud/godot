@@ -11,7 +11,7 @@ How Weros is put together. Sections marked **TBD** are open decisions — fill t
 | Dimension | 2.5D | 2D at heart, with 3D elements / 3D space where useful. See "2.5D approach". |
 | Renderer | **TBD** | Currently Forward+ (project default). With a 2D-first game, Compatibility or Mobile would be lighter, but Forward+ keeps the most options open for 3D particles later. |
 | Physics | **TBD** | Gameplay is 2D, so Godot Physics 2D applies if physics is used. Jolt (3D) is set but not needed for now. |
-| Base resolution / stretch | **1280×720** (owner, 2026-12-11; was 1152×648, then 1920×1080 for a few hours) | The game opens windowed at 1280×720 for testing. Stretch mode `canvas_items`, aspect `expand`: a 1920×1080 window shows the same layout scaled up 1.5×, sharp because it's drawn at the window's real size; a wider or taller window shows more at the edges. **Safe zone:** HUD anchored to screen edges goes under a `SafeArea` (`scripts/ui/safe_area.gd`), which keeps it in the centred 1280×720 area (the Gym's status and help panel do). UI is laid out in 1280×720 units: item slots 48×48 with 2× icons. The Gym camera is at 4× zoom, so pixels stay even at both 1280×720 (4×) and 1920×1080 (6×) |
+| Base resolution / stretch | **1280×720** (owner, 2026-12-11; was 1152×648, then 1920×1080 for a few hours) | The game opens windowed at 1280×720 for testing. Stretch mode `canvas_items`, aspect `expand`: a 1920×1080 window shows the same layout scaled up 1.5×, sharp because it's drawn at the window's real size; a wider or taller window shows more at the edges. **Safe zone:** HUD anchored to screen edges goes under a `SafeArea` (`scripts/ui/safe_area.gd`), which keeps it in the centred 1280×720 area (the Gym's status and help panel do). UI is laid out in 1280×720 units: item slots 48×48 with 2× icons. The Gym camera is at 3⅓× zoom (owner, 2026-12-11: 20% further out than the earlier 4×), so pixels are even at 1920×1080 (5×) and slightly uneven at 1280×720; inside a building it eases out a little more (Gym.md → InteriorView) |
 
 ## 2.5D approach
 
@@ -19,7 +19,7 @@ How Weros is put together. Sections marked **TBD** are open decisions — fill t
 
 Still open:
 - **How 3D pieces get in** when the first one is needed (for example a `SubViewport`, or 3D particles), and which systems use them.
-- **Camera:** fixed top-down or angled view, and whether it ever rotates. The Gym uses a plain `Camera2D` at 4× zoom (6× on screen at 1920×1080).
+- **Camera:** fixed top-down or angled view, and whether it ever rotates. The Gym uses a plain `Camera2D` at 3⅓× zoom (5× on screen at 1920×1080), eased out to 0.9 of that inside buildings.
 - **Elevation:** height levels exist for movement and drawing (World.md → "Height levels", built in the Gym). Whether height matters for tactics or line of sight is still open.
 - **Physics and collision:** characters currently collide with blocked grid cells through `GridCharacter` itself, not physics bodies. Whether to move to `CharacterBody2D` + physics later is open.
 
@@ -46,11 +46,11 @@ res://
     items/           one .tres per item (ItemData)
     localization/    the localization tables (CSV: key, en, fr…), see Localization.md
     quests/          one .tres per quest (QuestData)
-  scenes/world/      world entities: door.tscn, gate.tscn
+  scenes/world/      world entities: door.tscn, gate.tscn, tree.tscn
   scenes/tests/      test scenes: gym.tscn (the sandbox, see Gym.md), character_creator_test.tscn, grid_movement_test.tscn (superseded by the Gym)
   scripts/
     resources/       Resource class definitions
-    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView)
+    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs)
     components/      components shared by many entities, one subfolder per kind;
                      character_component.gd (CharacterComponent) is the base for components that act on a GridCharacter
       interaction/   InteractableComponent, InteractorComponent, OpenableComponent
@@ -59,17 +59,20 @@ res://
     items/           item entities' scripts (ItemPickup)
     ui/              screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) and UiStyle (shared UI colours and labels)
     utils/           static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput); see "Shared code"
-    world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView)
+    world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView, TreeProp) and TerrainPainter (picks ground tiles from a TileSet's terrains)
     tests/           scripts for test scenes; gym/ = the Gym (GymLayout, GymBlockBuilder, GymMap…) and gym/mechanics/ = one script per mechanic
   assets/
     sprites/
       characters/    character sprites; base_character.png is the template
         parts/       layered customization parts (animation sheets): body/ hair/ eyes/ tops/ bottoms/ footwear/
+      effects/       ground shadow and dust puff (built by tools/sprite_gen/build_effects.py)
       items/         16×16 item icons (placeholders, built by tools/sprite_gen/build_item_icons.py)
+      tiles/         ground tiles (ground.png + ground_tileset.tres), stairs.png, cliff.png (built by tools/sprite_gen/build_tiles.py, see WorldArt.md)
+      world/         world props: trees.png, tree_shadow.png (same script)
                      (other asset folders, e.g. audio/, fonts/: TBD)
   Documentation/
   tools/             not game content; has a .gdignore so Godot skips it
-    sprite_gen/      Python generator for character part sheets (see CharacterArt.md)
+    sprite_gen/      Python generators: character part sheets (CharacterArt.md), item icons, world tiles and trees (WorldArt.md)
 ```
 
 Rules:
@@ -151,7 +154,9 @@ These are the intended shapes, not built yet. Names and fields are **TBD** until
 | Component | Script | What it does |
 |---|---|---|
 | `CharacterComponent` | `scripts/components/character_component.gd` | Base class, not used on its own: a component that acts on a `GridCharacter` (`character` export). Warns and stops processing when no character is set. `ElevationView` and `InteractorComponent` extend it; movement and AI components should too |
-| `ElevationView` | `scripts/characters/elevation_view.gd` | Draws a `GridCharacter` at its height (raise, size, hop) |
+| `ElevationView` | `scripts/characters/elevation_view.gd` | Draws a `GridCharacter` at its height (raise, size, hop); signal `landed` when a hop touches down |
+| `GroundShadow` | `scripts/characters/ground_shadow.gd` | A soft shadow under a character's feet, on the ground it's drawn on. Optional `elevation_view` export (Inspector-set, like `character`) |
+| `DustPuffs` | `scripts/characters/dust_puffs.gd` | Dust kicked up where a running foot lands and when landing a hop; a pool of sprites next to the character. Optional `elevation_view` export |
 | `InteractableComponent` | `scripts/components/interaction/interactable_component.gd` | Makes its entity usable: has a `prompt`, a ground `area`, a `level`, `is_enabled`, and emits `interacted(actor)`. Joins the `interactables` group. Doesn't know what using it does |
 | `InteractorComponent` | `scripts/components/interaction/interactor_component.gd` | On a character: each frame picks the closest enabled interactable within `reach` (20 px) of its feet, on the same level, as `focus` (`focus_changed`). `interact()` uses it. Input stays outside: the Gym's F key calls it |
 | `OpenableComponent` | `scripts/components/interaction/openable_component.gd` | Open/closed state; animates `open_amount` 0→1 over `open_duration`. Signals: `opening_started`, `opened`, `closing_started`, `closed`, `open_amount_changed`. Draws and blocks nothing itself. Base for later variants (slide, fade, scene change) |
@@ -213,7 +218,7 @@ For the **player only** (NPCs use hand-made sprites unless decided otherwise).
 - **Options:** `data/characters/character_options.tres` (`CharacterOptions`) lists every part and palette. Parts and palettes are sub-resources inside that one file.
 - **A player's look:** a `CharacterAppearance` holding option **ids** (e.g. `hair = &"long"`). Ids keep save files small and survive reordering the option lists. Starting look: `data/characters/default_appearance.tres`.
 - **Rendering:** `CharacterSpriteBaker` recolours each part (grey keys → palette) and stacks them by `draw_order`. Bake once when the look changes (a full sheet takes about 20 ms):
-  - `bake_sprite_frames(appearance, options)` → `SpriteFrames` with 24 animations named `<anim>_<dir>`: `idle`, `walk`, `run` × `s, se, e, ne, n, nw, w, sw` (e.g. `run_nw`). Works on an `AnimatedSprite2D` or `AnimatedSprite3D`, so it fits either 2.5D approach.
+  - `bake_sprite_frames(appearance, options)` → `SpriteFrames` with 64 animations named `<anim>_<dir>`: `idle`, `walk`, `run`, `jump`, `hit`, `crouch`, `climb`, `die` × `s, se, e, ne, n, nw, w, sw` (e.g. `run_nw`). Works on an `AnimatedSprite2D` or `AnimatedSprite3D`, so it fits either 2.5D approach.
   - `bake_sheet_image()` → the full 8-row sheet as an `Image` (west-facing rows mirrored).
   - `bake()` / `bake_image()` → one idle, south-facing frame (portraits, the creator).
 - **Sheet layout:** `CharacterSheet` (`scripts/characters/character_sheet.gd`) holds the frame size, columns, direction order, mirroring and animation speeds. Art rules and the sprite generator: `Documentation/CharacterArt.md`.
@@ -224,7 +229,7 @@ For the **player only** (NPCs use hand-made sprites unless decided otherwise).
 **TBD:**
 - The real player-facing character creator screen.
 - Where the player's `CharacterAppearance` is stored at runtime and in save files.
-- More animations (attack, hurt, talk…): add columns to the sheet layout for every part.
+- More animations (attack, talk…): add columns to the sheet layout for every part (jump, hit, crouch, climb and die are in; CharacterArt.md → "Actions").
 
 ## IDs and references
 
@@ -269,6 +274,7 @@ None so far. `LocalizationDB` and `GameSettings` are static classes that load th
 | 2026-12-09 | Customization is for the player only | Owner's choice |
 | 2026-12-09 | 8 facing directions: 5 drawn (S, SE, E, NE, N), 3 mirrored | Owner's choice: about 40% less art per part |
 | 2026-12-09 | Animations: idle 1 frame, walk 4, run 6; every part is an 11×5 sheet | Owner's choice |
+| 2026-12-11 | Character art enhanced: rounder head, cowlick and fringe tips, idle 4 frames (breathing), walk 8 frames with head follow-through, run 6; every part is an 18×5 sheet. Ground shadow and run dust as two components (`GroundShadow`, `DustPuffs`). Torso 2 px narrower and 1 row shorter; the first short hair kept as the "classic" option. Then: run 8 frames (contact, recoil, pass, high) and new actions jump, hit, crouch, climb, die (44×5 sheets), played by `GridCharacter.play_action()`; 32×32 kept | Owner asked to enhance the art and animation, keeping the existing system (reference: Sunnyside devlog on 4/6/8-way movement) |
 | 2026-12-09 | Movement test: 2D grid, 32 px tiles, tile-to-tile in 8 directions, hold Shift to run | Owner's choice; the 2.5D approach itself is still open |
 | 2026-12-09 | New top-level `tools/` folder; `tools/sprite_gen/` holds the character sprite generator | Owner's choice: keep the generator with the project so parts can be rebuilt |
 | 2026-12-09 | Docs split: ArtStyle.md (overall style and palette), CharacterArt.md, CharacterController.md, World.md | Owner's choice |
@@ -292,4 +298,5 @@ None so far. `LocalizationDB` and `GameSettings` are static classes that load th
 | 2026-12-11 | Base resolution 1920×1080 (from 1152×648), stretch `canvas_items` / `expand`, `SafeArea` for edge-anchored HUD, Gym camera 5× | Owner's request |
 | 2026-12-11 | Character screen (C) split from the inventory (I). Inventory: bag, search (greys out non-matches), Sort (smart grouping), one container slot whose slots pop out in a box to the right, currency placeholder. Character screen: name, level line, equipment around the character, scrolling stats list (General, Attributes with substat lines once unlocked, Offense, Defense). The substat pop-out is gone. `damage` on weapons, `armor` on armor pieces. Shared base `ItemScreen`, so items drag between the two. Standing rule: windows never resize; new information goes in boxes outside or in room already inside (CLAUDE.md, Items.md) | Owner's request, modelled on a WoW character screen in the game's own look |
 | 2026-12-11 | Base resolution back to 1280×720, with 1920×1080 as the same layout scaled up (replaces the 1920×1080 base). UI resized to fit 1280×720 (slots 48, portrait 128); Gym camera 4×. Inventory and character windows can be dragged around the screen | Owner: keep quality while testing at 1280×720; the pop-ups were too small at 1920×1080 |
+| 2026-12-11 | World art, first pass: grass, dark grass (flowers, strands), dirt paths as a TileSet with terrains (47-tile edges), stone stairs on ramps, grassy cliffs on outdoor blocks, leafy and pine trees (`TreeProp`, walk behind the crown, solid trunk). The Gym's outdoor floor is now a `TileMapLayer` filled by `TerrainPainter`. Art in `assets/sprites/tiles/` and `assets/sprites/world/`, generated by `tools/sprite_gen/build_tiles.py`. Working choices to confirm in WorldArt.md | Owner asked for grass, paths, stairs, darker grass, grass variants and trees "to add depth" |
 | 2026-12-10 | Component-based architecture: behaviour is split into child-node components (movement, enemy AI, collectible, lock/open…) that can be swapped per entity. Node composition, not strict ECS | Owner's choice: isolate behaviours and systems, reuse them across NPCs, enemies, items and doors |

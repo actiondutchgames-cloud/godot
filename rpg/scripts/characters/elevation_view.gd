@@ -10,6 +10,9 @@ extends CharacterComponent
 ## character (from CharacterComponent) is the character to draw; its sprite is
 ## moved and scaled.
 
+## Emitted when a hop down a ledge touches the ground.
+signal landed
+
 ## Shortest drop, in seconds, so a zero drop_duration can't divide by zero.
 const MIN_DURATION: float = 0.001
 
@@ -26,6 +29,9 @@ const MIN_DURATION: float = 0.001
 ## The elevation the character is drawn at, in levels. Follows
 ## character.elevation, but eases down during a drop.
 var shown_elevation: float = 0.0
+## Pixels the sprite is lifted above shown_elevation by a hop right now (0 when
+## not hopping). The ground shadow stays down while the sprite is up.
+var hop_offset: float = 0.0
 
 ## The drop in progress, if any: where it started and how far along it is (0-1).
 var _drop_from: float = 0.0
@@ -54,15 +60,25 @@ func _process(delta: float) -> void:
 		var fall: float = _drop_progress * _drop_progress
 		shown_elevation = lerpf(_drop_from, target, fall)
 		arc = sin(_drop_progress * PI) * hop_height
+		if _drop_progress >= 1.0:
+			landed.emit()
 	else:
 		shown_elevation = target
 	_apply(arc)
 
 
+## Pixels the ground under the character is drawn above the floor right now
+## (negative is up, like a position). Unlike the sprite's offset it leaves out
+## a hop, so things on the ground (the shadow, dust) stay down during one.
+func get_ground_offset() -> float:
+	return -shown_elevation * level_height
+
+
 ## Moves and scales the sprite for shown_elevation, plus arc pixels of hop.
 func _apply(arc: float) -> void:
+	hop_offset = arc
 	var sprite := character.sprite
 	if sprite == null:
 		return
-	sprite.position.y = -shown_elevation * level_height - arc
+	sprite.position.y = get_ground_offset() - arc
 	sprite.scale = Vector2.ONE * (1.0 + maxf(0.0, shown_elevation) * scale_per_level)

@@ -3,7 +3,8 @@
 Run:  python tools/sprite_gen/preview.py
 Writes into tools/sprite_gen/previews/ (ignored by Godot):
   sheet_<n>.png       full 8-direction sheet per sample look, scaled up
-  walk_run.gif        every sample look walking (left) and running (right) in 8 directions
+  walk_run.gif        every sample look idling, walking and running in 8 directions,
+                      with the ground shadow and run dust from build_effects.py
 Edit LOOKS below to preview other combinations.
 """
 from pathlib import Path
@@ -11,9 +12,14 @@ import sys
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from palettes import HAIR, SKIN, CLOTH, LEATHER
+from build_parts import ANIMS, W
 
 HERE = Path(__file__).resolve().parent
 PARTS = HERE.parents[1] / "assets" / "sprites" / "characters" / "parts"
+EFFECTS = HERE.parents[1] / "assets" / "sprites" / "effects"
+# Must match CharacterSheet.ANIMATIONS (fps) and STEP_FRAMES in Godot.
+FPS = {"idle": 4, "walk": 16, "run": 24, "jump": 12, "hit": 10, "crouch": 12, "climb": 6, "die": 8}
+STEP_FRAMES = [0, 4]
 OUT = HERE / "previews"
 DRAW_ORDER = {"body": 0, "trousers": 10, "none": 10, "skirt": 25, "footwear": 20, "tops": 30, "eyes": 40, "hair": 50}
 LOOKS = [
@@ -24,6 +30,7 @@ LOOKS = [
     dict(hair="long", hc="black", eyes="closed", top="tee", tc="red", bottom="trousers", bc="grey", foot="boots", skin="light"),
     dict(hair="spiky", hc="blonde", top="tunic", tc="blue", bottom="skirt", bc="green", foot="tall_boots", skin="tan"),
     dict(hair="short", hc="black", eyes="lashes", top="tee", tc="pink", bottom="trousers", bc="purple", foot="slippers", fc="black", skin="deep"),
+    dict(hair="classic", hc="brown", eyes="glint", top="dress_shirt", tc="blue", bottom="trousers", bc="brown", foot="boots", skin="tan"),
 ]
 
 
@@ -57,12 +64,42 @@ def bake(hair="short", hc="brown", eyes="plain", skin="light", top="tunic", tc="
 
 def full8(sheet):
     """5 drawn rows -> 8 rows (s, se, e, ne, n, nw, w, sw), mirroring like the Godot baker."""
-    out = Image.new("RGBA", (sheet.width, 32 * 8), (0, 0, 0, 0))
+    out = Image.new("RGBA", (sheet.width, W * 8), (0, 0, 0, 0))
     out.paste(sheet, (0, 0))
     for r, src in ((5, 3), (6, 2), (7, 1)):
         for c in range(sheet.width // 32):
             fr = sheet.crop((c * 32, src * 32, c * 32 + 32, src * 32 + 32)).transpose(Image.FLIP_LEFT_RIGHT)
             out.paste(fr, (c * 32, r * 32))
+    return out
+
+
+def animate(sheets, bg, scale=3, tick_ms=20, length_ms=1000):
+    """GIF frames: one row per look; idle, walk and run blocks of 8 directions each.
+    Draws the ground shadow under every frame and a dust puff where a run step lands."""
+    shadow = Image.open(EFFECTS / "ground_shadow.png").convert("RGBA")
+    dust = Image.open(EFFECTS / "dust_puff.png").convert("RGBA")
+    dust_n = dust.width // dust.height
+    run_start, run_n = next((s, n) for a, s, n in ANIMS if a == "run")
+    block = W * 8 + 8
+    out = []
+    for t in range(0, length_ms, tick_ms):
+        im = Image.new("RGBA", (block * len(ANIMS), W * len(sheets)), bg)
+        for li, sh in enumerate(sheets):
+            for k, (anim, start, n) in enumerate(ANIMS):
+                frame_ms = 1000 / FPS[anim]
+                c = start + int(t // frame_ms) % n
+                for r in range(8):
+                    x, y = k * block + r * W, li * W
+                    im.alpha_composite(shadow, (x + 16 - shadow.width // 2, y + 30 - shadow.height // 2))
+                    im.alpha_composite(sh.crop((c * W, r * W, c * W + W, r * W + W)), (x, y))
+                    if anim == "run":   # puff from the last landing, if it is still playing
+                        since = (t / frame_ms) % run_n
+                        last = max(f for f in STEP_FRAMES if f <= since)
+                        age = int((since - last) * frame_ms // 70)
+                        if age < dust_n:
+                            fr = dust.crop((age * dust.height, 0, (age + 1) * dust.height, dust.height))
+                            im.alpha_composite(fr, (x + 4 + (8 if last else 0) - age, y + 31 - dust.height - age // 2))
+        out.append(im.resize((im.width * scale, im.height * scale), Image.NEAREST).convert("P", palette=Image.ADAPTIVE))
     return out
 
 
@@ -73,14 +110,6 @@ if __name__ == "__main__":
     for i, sh in enumerate(sheets):
         im = Image.new("RGBA", sh.size, bg); im.alpha_composite(sh)
         im.resize((sh.width * 4, sh.height * 4), Image.NEAREST).save(OUT / f"sheet_{i}.png")
-    frames = []
-    for t in range(12):   # 50 ms ticks: walk changes every 3 ticks (4 frames), run every 2 (6 frames)
-        im = Image.new("RGBA", (32 * 16 + 8, 32 * len(sheets)), bg)
-        for li, sh in enumerate(sheets):
-            for k, (start, n, div) in enumerate(((1, 4, 3), (5, 6, 2))):
-                c = start + (t // div) % n
-                for r in range(8):
-                    im.alpha_composite(sh.crop((c * 32, r * 32, c * 32 + 32, r * 32 + 32)), (k * (32 * 8 + 8) + r * 32, li * 32))
-        frames.append(im.resize((im.width * 3, im.height * 3), Image.NEAREST).convert("P", palette=Image.ADAPTIVE))
-    frames[0].save(OUT / "walk_run.gif", save_all=True, append_images=frames[1:], duration=50, loop=0)
+    frames = animate(sheets, bg)
+    frames[0].save(OUT / "walk_run.gif", save_all=True, append_images=frames[1:], duration=20, loop=0)
     print(f"Previews written to {OUT}")

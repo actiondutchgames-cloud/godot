@@ -20,6 +20,7 @@ The tile-based world: the grid everything stands on, how cells map to positions,
 | Height and the camera | Going up a level lifts the camera and makes the character slightly bigger, as a small effect to tune later | Owner (2026-12-10) |
 | Doors and gates | Opened with F (interact). A door leads into a building, a gate through a fence. Closed ones block their cell | Owner (2026-12-10), built in the Gym |
 | Going inside | Walking into a building hides its roof and darkens everything outside it; walking out shows the roof again | Owner (2026-12-10), built in the Gym |
+| Ground and trees | Grass, dark grass (with flowers and strands), dirt paths, stairs and trees, as tiles and props; trees are walked behind | Owner asked for them (2026-12-11); how they're drawn: WorldArt.md |
 
 ## Grid conventions (used by the code today)
 
@@ -68,6 +69,15 @@ A character standing right behind a raised block is partly hidden: a level-1 wal
 
 With `TileMapLayer` later, the same idea needs tops and faces on separate y-sorted layers (or tiles) with different Y Sort Origins.
 
+## Ground and trees
+
+Built in the Gym (layout symbols in Gym.md), art and generator in [WorldArt.md](WorldArt.md).
+
+- **Ground:** every floor cell has a ground: grass (default), dirt path (`:`) or dark grass (`;`). The Gym draws it on a `TileMapLayer` ("Ground", at `FLOOR_Z_INDEX`) with the tile set `assets/sprites/tiles/ground_tileset.tres`, edges and flowers picked by `TerrainPainter`. Ground is only looks for now: it doesn't change movement (terrain cost is still open, below).
+- **Raised blocks** outdoors are grass-topped earth cliffs and **ramps** are stone stairs. The rules for both are unchanged.
+- **Trees** (`T` leafy, `Y` pine) stand on floor cells. A tree sorts by its trunk base in the middle of its cell, so characters walk behind its crown, and only its trunk is solid (`GymMap.get_solids`). A tree takes the ground most of its side neighbours have, so a tree in dark grass stands in dark grass. The see-through circle fades a crown in front of the player.
+- This is a first step toward real levels using `TileMapLayer` (open question below): the ground is already one. Walls, ramps and trees are still built as nodes from the layout.
+
 ## Buildings, doors and fences
 
 Built in the Gym (`GymMap`, layout symbols in Gym.md). Placeholder art throughout.
@@ -94,7 +104,7 @@ Walls come in three kinds of shape, and every cell's look depends on which neigh
 
 - The **bottom edge** is the wall's front face, drawn below the top and darker than the other edges (4 px). Since height levels (below) it is one segment of `level_height` (16 px) per level, and the top is raised by the same amount, so walls read as raised blocks in the 2.5D view. Edges are drawn where the neighbour is **lower**, which for flat walls is the same as "not a wall".
 - With `TileMapLayer` later, this is what a **terrain set** in "Match Sides" mode does automatically (plus corners for inner corners): one tile per edge combination, picked by Godot as walls are painted.
-- Wall art itself (colours, texture, outline) is still **TBD**; the test scene uses flat placeholder colours.
+- Wall art: outdoor walls in the Gym are grassy cliffs (WorldArt.md → "Cliff faces and block tops"); building walls and the movement test still use flat placeholder colours.
 
 ## The movement test world
 
@@ -112,7 +122,7 @@ In `scenes/tests/grid_movement_test.tscn`:
 
 ### Tiles and terrain
 
-- **Tile art:** style, palette and how it contrasts with characters. See ArtStyle.md → open questions.
+- **Tile art:** a first pass exists (WorldArt.md), with working choices to confirm. Indoor floors, buildings and water are still to do.
 - **Layers:** ground, decoration, things drawn above characters (tree tops, roofs), collision.
 - **Elevation in gameplay:** height levels exist for movement (above). Does height also matter for combat, such as range, line of sight or AoE that hits only one level?
 - **Pathfinding with height:** AI paths need to follow the same `can_enter` rules (ramps, one-way ledges).

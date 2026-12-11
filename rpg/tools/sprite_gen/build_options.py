@@ -14,7 +14,7 @@ PART="res://assets/sprites/characters/parts"
 SLOT={"BODY":0,"HAIR":1,"EYES":2,"TOP":3,"BOTTOMS":4,"FOOTWEAR":5}
 parts={  # list_name: [(id, name, file, slot, order)]
  "body":[("body","Body","body/body.png","BODY",0)],
- "hair_styles":[("short","Short","hair/short.png","HAIR",50),("long","Long","hair/long.png","HAIR",50),("spiky","Spiky","hair/spiky.png","HAIR",50)],
+ "hair_styles":[("short","Short","hair/short.png","HAIR",50),("classic","Classic","hair/classic.png","HAIR",50),("long","Long","hair/long.png","HAIR",50),("spiky","Spiky","hair/spiky.png","HAIR",50)],
  "eye_styles":[("plain","Plain","eyes/plain.png","EYES",40),("lashes","Lashes","eyes/lashes.png","EYES",40),("glint","Glint","eyes/glint.png","EYES",40),("angry","Angry","eyes/angry.png","EYES",40),("closed","Closed","eyes/closed.png","EYES",40)],
  "tops":[("tunic","Tunic","tops/tunic.png","TOP",30),("tee","Tee","tops/tee.png","TOP",30),("dress_shirt","Dress shirt","tops/dress_shirt.png","TOP",30),("tank_top","Tank top","tops/tank_top.png","TOP",30),("no_shirt","No shirt","tops/no_shirt.png","TOP",30)],
  "bottoms":[("trousers","Trousers","bottoms/trousers.png","BOTTOMS",10),("skirt","Skirt","bottoms/skirt.png","BOTTOMS",25),("none","None",None,"BOTTOMS",10)],

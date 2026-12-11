@@ -4,6 +4,8 @@
 [ext_resource type="Resource" path="res://data/characters/character_options.tres" id="2_options"]
 [ext_resource type="Resource" path="res://data/characters/default_appearance.tres" id="3_default"]
 [ext_resource type="Script" path="res://scripts/characters/grid_character.gd" id="4_grid_character"]
+[ext_resource type="Script" path="res://scripts/characters/ground_shadow.gd" id="5_ground_shadow"]
+[ext_resource type="Script" path="res://scripts/characters/dust_puffs.gd" id="6_dust_puffs"]
 
 [node name="GridMovementTest" type="Node2D"]
 texture_filter = 1
@@ -19,6 +21,14 @@ script = ExtResource("4_grid_character")
 sprite = NodePath("Sprite")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="World/GridCharacter"]
+
+[node name="Shadow" type="Node" parent="World/GridCharacter" node_paths=PackedStringArray("character")]
+script = ExtResource("5_ground_shadow")
+character = NodePath("..")
+
+[node name="Dust" type="Node" parent="World/GridCharacter" node_paths=PackedStringArray("character")]
+script = ExtResource("6_dust_puffs")
+character = NodePath("..")
 
 [node name="Camera2D" type="Camera2D" parent="."]
 zoom = Vector2(3, 3)
