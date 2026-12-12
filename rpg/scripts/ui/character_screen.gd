@@ -5,6 +5,14 @@ extends ItemScreen
 ## them (armour down the left, hands and accessories down the right, weapons
 ## underneath), and a scrolling stats list on the right.
 ##
+## Next to the helm, torso and legs slots is a small eye (EyeToggle) that
+## hides that slot's item on the character without taking it off (owner,
+## 2026-12-12; EquipmentComponent.HIDEABLE_SLOTS). The other left slots get an
+## empty space the same size, so the slots stay in line.
+##
+## While a two-handed weapon is in the main hand, the off-hand slot is greyed
+## out (owner, 2026-12-12; EquipmentComponent.is_off_hand_blocked()).
+##
 ## The stats list is built once. When an attribute's substats unlock, their
 ## rows appear under it in the list, which scrolls: the window never resizes
 ## (ItemScreen).
@@ -30,6 +38,11 @@ const BOTTOM_SLOTS: Array[EquipmentComponent.Slot] = [
 	EquipmentComponent.Slot.MAIN_HAND,
 	EquipmentComponent.Slot.OFF_HAND,
 ]
+## The eye toggles' tooltips: what clicking does (localization keys).
+const HIDE_LOOK_KEY: StringName = &"ui.character.hide_look"
+const SHOW_LOOK_KEY: StringName = &"ui.character.show_look"
+## Space between an eye toggle and its slot, in pixels.
+const EYE_TOGGLE_GAP: int = 2
 ## Section titles in the stats list, top to bottom (localization keys).
 const SECTION_GENERAL: StringName = &"ui.character.section.general"
 const SECTION_ATTRIBUTES: StringName = &"ui.character.section.attributes"
@@ -76,6 +89,7 @@ const SUBSTAT_INDENT: float = 14.0
 const STAT_VALUE_MIN_WIDTH: float = 52.0
 
 var _equipment_slots: Dictionary[EquipmentComponent.Slot, ItemSlot] = {}
+var _eye_toggles: Dictionary[EquipmentComponent.Slot, EyeToggle] = {}
 ## Value labels, built once; a change only updates their text and colour.
 var _plain_values: Dictionary[StringName, Label] = {}
 var _stat_values: Dictionary[Stats.Stat, Label] = {}
@@ -97,7 +111,7 @@ var _section_style: StyleBoxFlat
 func _ready() -> void:
 	super()
 	for slot: EquipmentComponent.Slot in LEFT_SLOTS:
-		_left_slots.add_child(_make_equipment_slot(slot))
+		_left_slots.add_child(_make_left_row(slot))
 	for slot: EquipmentComponent.Slot in RIGHT_SLOTS:
 		_right_slots.add_child(_make_equipment_slot(slot))
 	for slot: EquipmentComponent.Slot in BOTTOM_SLOTS:
@@ -122,18 +136,46 @@ func set_level_line(text: String) -> void:
 
 func _connect_components() -> void:
 	_equipment.changed.connect(_on_equipment_changed)
+	_equipment.look_shown_changed.connect(_on_look_shown_changed)
 	_stats.changed.connect(_on_stats_changed)
 
 
 func _disconnect_components() -> void:
 	_equipment.changed.disconnect(_on_equipment_changed)
+	_equipment.look_shown_changed.disconnect(_on_look_shown_changed)
 	_stats.changed.disconnect(_on_stats_changed)
 
 
 func _refresh() -> void:
 	for slot: ItemSlot in _equipment_slots.values():
 		_update_slot(slot)
+	_update_off_hand_block()
+	for slot: EquipmentComponent.Slot in _eye_toggles:
+		_eye_toggles[slot].show_state(_equipment.is_look_shown(slot))
 	_refresh_stats()
+
+
+## Returns one row of the left column: the eye toggle (or an empty space the
+## same size, for slots that can't be hidden), then the slot.
+func _make_left_row(slot: EquipmentComponent.Slot) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", EYE_TOGGLE_GAP)
+	var toggle_space: Control
+	if slot in EquipmentComponent.HIDEABLE_SLOTS:
+		var toggle := EyeToggle.new()
+		toggle.shown_tooltip_key = HIDE_LOOK_KEY
+		toggle.hidden_tooltip_key = SHOW_LOOK_KEY
+		toggle.toggled.connect(_on_eye_toggled.bind(slot))
+		_eye_toggles[slot] = toggle
+		toggle_space = toggle
+	else:
+		toggle_space = Control.new()
+		toggle_space.custom_minimum_size = EyeToggle.BUTTON_SIZE
+		toggle_space.mouse_filter = MOUSE_FILTER_IGNORE
+	toggle_space.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(toggle_space)
+	row.add_child(_make_equipment_slot(slot))
+	return row
 
 
 func _make_equipment_slot(slot: EquipmentComponent.Slot) -> ItemSlot:
@@ -263,9 +305,26 @@ func _add_stat_row(
 	return value_label
 
 
+## Greys the off-hand slot out while a two-handed weapon is worn.
+func _update_off_hand_block() -> void:
+	_equipment_slots[EquipmentComponent.Slot.OFF_HAND].is_blocked = _equipment.is_off_hand_blocked()
+
+
 func _on_equipment_changed(slot: EquipmentComponent.Slot) -> void:
 	_update_slot(_equipment_slots[slot])
+	if slot == EquipmentComponent.Slot.MAIN_HAND:
+		_update_off_hand_block()
 	_refresh_tooltip()
+
+
+func _on_look_shown_changed(slot: EquipmentComponent.Slot) -> void:
+	if _eye_toggles.has(slot):
+		_eye_toggles[slot].show_state(_equipment.is_look_shown(slot))
+
+
+func _on_eye_toggled(is_shown: bool, slot: EquipmentComponent.Slot) -> void:
+	if _equipment != null:
+		_equipment.set_look_shown(slot, is_shown)
 
 
 func _on_stats_changed() -> void:

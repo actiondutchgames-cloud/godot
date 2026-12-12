@@ -81,6 +81,21 @@ static func animation_name(animation: StringName, direction: StringName) -> Stri
 	return StringName("%s_%s" % [animation, direction])
 
 
+## Returns the row of a part sheet (0 to DRAWN_ROWS - 1) that shows a
+## direction. West-facing directions use their east-facing twin's row, drawn
+## flipped (is_mirrored()). For sheets drawn over a character, like a held
+## umbrella or a weapon being taken out.
+static func get_drawn_row(direction: StringName) -> int:
+	var row: int = maxi(DIRECTIONS.find(direction), 0)
+	return MIRROR_OF.get(row, row)
+
+
+## Returns true if a direction is drawn as a flipped copy of another
+## (get_drawn_row()).
+static func is_mirrored(direction: StringName) -> bool:
+	return MIRROR_OF.has(DIRECTIONS.find(direction))
+
+
 ## Direction id for a grid step, or an empty StringName for Vector2i.ZERO.
 static func direction_from_vector(step: Vector2i) -> StringName:
 	var clamped := Vector2i(signi(step.x), signi(step.y))

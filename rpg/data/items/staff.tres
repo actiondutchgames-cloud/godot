@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/item_staff.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/gear/char_gear_staff_held.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"staff"
+name_key = &"item.staff.name"
+description_key = &"item.staff.description"
+icon = ExtResource("2_icon")
+equip_type = 1
+damage = 4
+is_two_handed = true
+substat_bonuses = Dictionary[int, int]({3: 1, 4: 1})
+held_texture = ExtResource("3_held")

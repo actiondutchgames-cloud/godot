@@ -15,6 +15,7 @@ ui.inventory.container_slot,Bag,Sac
 ui.inventory.currency,{amount} gold,{amount} or
 ui.item.equip_hint,Right-click to equip,Clic droit pour équiper
 ui.item.unequip_hint,Right-click to take off,Clic droit pour retirer
+ui.item.both_hands_hint,Your weapon takes both hands,Votre arme prend les deux mains
 ui.tooltip.equipped,Equipped,Équipé
 ui.tooltip.kind,{rarity} {kind},{kind} ({rarity})
 ui.tooltip.combat_value,{value} {stat},{value} {stat}
@@ -40,6 +41,8 @@ ui.character.section.general,General,Général
 ui.character.section.attributes,Attributes,Attributs
 ui.character.section.offense,Offense,Attaque
 ui.character.section.defense,Defense,Défense
+ui.character.hide_look,Hide on character,Masquer sur le personnage
+ui.character.show_look,Show on character,Afficher sur le personnage
 stat.health,Health,Vie
 stat.mana,Mana,Mana
 stat.movement_speed,Movement speed,Déplacement
@@ -69,6 +72,7 @@ equip_slot.feet,Feet,Pieds
 equip_slot.hands,Hands,Mains
 equip_slot.accessory,Accessory,Bijou
 item_type.main_hand,One Handed Weapon,Arme à une main
+item_type.two_handed,Two Handed Weapon,Arme à deux mains
 item_type.off_hand,Off hand,Main secondaire
 item_type.head,Head piece,Coiffe
 item_type.chest,Chest piece,Torse

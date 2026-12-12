@@ -1,8 +1,10 @@
 class_name GymContext
 extends RefCounted
 ## What the Gym hands to each GymMechanic in setup(): the player, the map, the
-## camera, the day/night clock and the weather, the player's interactor, bag, equipment and stats, and the player's
-## look. Add fields here when a new mechanic needs something more.
+## camera, the day/night clock and the weather, the player's interactor, bag,
+## equipment, stats, combat state and the component that draws their gear,
+## and the player's look. Add fields here when a new mechanic needs something
+## more.
 
 var player: GridCharacter
 var map: GymMap
@@ -18,6 +20,10 @@ var inventory: InventoryComponent
 var equipment: EquipmentComponent
 ## The player's stats (base plus equipment).
 var stats: StatsComponent
+## Whether the player is engaged in combat.
+var combat: CombatComponent
+## Draws the player's look with their gear, and their weapons in combat.
+var equipment_look: EquipmentLook
 var options: CharacterOptions
 ## The player's current look. A copy, so mechanics may change it freely.
 var appearance: CharacterAppearance
@@ -43,11 +49,17 @@ func _init(
 	inventory = InventoryComponent.find_on(player)
 	equipment = EquipmentComponent.find_on(player)
 	stats = NodeUtils.find_child_of_type(player, StatsComponent) as StatsComponent
+	combat = NodeUtils.find_child_of_type(player, CombatComponent) as CombatComponent
+	equipment_look = NodeUtils.find_child_of_type(player, EquipmentLook) as EquipmentLook
 	options = new_options
 	default_appearance = new_default_appearance
 	appearance = new_default_appearance.duplicate()
 
 
-## Rebuilds the player's sprite from appearance, keeping the current animation.
+## Rebuilds the player's sprite from appearance, with what they wear, keeping
+## the current animation.
 func rebake_player() -> void:
-	CharacterSpriteBaker.apply_to(player.sprite, appearance, options, player.facing)
+	if equipment_look != null:
+		equipment_look.set_look(appearance, options)
+	else:
+		CharacterSpriteBaker.apply_to(player.sprite, appearance, options, player.facing)

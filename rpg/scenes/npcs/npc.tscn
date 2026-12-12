@@ -9,6 +9,8 @@
 [ext_resource type="Script" path="res://scripts/components/dialogue/dialogue_component.gd" id="8_dialogue"]
 [ext_resource type="Script" path="res://scripts/characters/held_umbrella.gd" id="9_umbrella"]
 
+[sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
+
 [node name="Npc" type="Node2D" node_paths=PackedStringArray("sprite", "interactable", "dialogue", "speech_bubble", "umbrella")]
 script = ExtResource("1_npc")
 sprite = NodePath("Sprite")
@@ -19,6 +21,7 @@ speech_bubble = NodePath("SpeechBubble")
 umbrella = NodePath("Umbrella")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = SubResource("SpriteFrames_empty")
 
 [node name="Elevation" type="Node" parent="." node_paths=PackedStringArray("character")]
 script = ExtResource("4_elevation")

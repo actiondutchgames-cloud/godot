@@ -13,6 +13,7 @@ The overall look of Weros: palette, shading, outlines and the design choices eve
 | Player customization (layered, recoloured parts) | **In place** | CharacterArt.md |
 | Facing directions and animation (idle, walk, run) | **In place** (enhanced 2026-12-11: rounder head, breathing idle, 8-frame walk) | CharacterArt.md |
 | Ground shadow and run dust | **In place** (2026-12-11) | CharacterArt.md |
+| Equipment on the character | **Rule** (owner, 2026-12-12): all worn gear shows on the character; eye toggles hide helm, torso and legs; weapons and shields only show in combat, taken out with an animation. First pass of the art **in place** for the test items | CharacterArt.md → Equipment on the character |
 | More animations | Jump, hit, crouch, climb, die **in place** (2026-12-11). Attack, talk and others **TBD** | CharacterArt.md |
 | NPC variations | Allowed: keep the rules here, change the details | CharacterArt.md |
 | Monsters | Any size and shape; keep the outline and shading rules unless a family gets its own rule | |

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/item_dagger.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/gear/char_gear_dagger_held.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"dagger"
+name_key = &"item.dagger.name"
+description_key = &"item.dagger.description"
+icon = ExtResource("2_icon")
+equip_type = 1
+damage = 3
+substat_bonuses = Dictionary[int, int]({2: 1})
+held_texture = ExtResource("3_held")

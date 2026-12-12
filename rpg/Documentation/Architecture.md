@@ -50,7 +50,7 @@ res://
   scenes/tests/      test scenes: gym.tscn (the sandbox, see Gym.md), character_creator_test.tscn, grid_movement_test.tscn (superseded by the Gym)
   scripts/
     resources/       Resource class definitions
-    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella)
+    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, EquipmentLook)
     components/      components shared by many entities, one subfolder per kind;
                      character_component.gd (CharacterComponent) is the base for components that act on a GridCharacter
       interaction/   InteractableComponent, InteractorComponent, OpenableComponent
@@ -58,16 +58,18 @@ res://
       stats/         StatsComponent
       dialogue/      DialogueComponent, SpeechBubbleComponent
       quests/        QuestLogComponent
+      combat/        CombatComponent (engaged or not; Combat.md)
     npcs/            NPC entities' scripts (Npc)
     items/           item entities' scripts (ItemPickup)
-    ui/              screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) and UiStyle (shared UI colours and labels)
+    ui/              screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup, EyeToggle) and UiStyle (shared UI colours and labels)
     utils/           static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput); see "Shared code"
-    world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView, TreeProp), TerrainPainter (picks ground tiles from a TileSet's terrains), and the day/night cycle: DayNightCycle, ScreenGrade, ShadowLayer, shadows/ (shadow casters); see DayNight.md
+    world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView, TreeProp, TrainingDummy), TerrainPainter (picks ground tiles from a TileSet's terrains), and the day/night cycle: DayNightCycle, ScreenGrade, ShadowLayer, shadows/ (shadow casters); see DayNight.md
     tests/           scripts for test scenes; gym/ = the Gym (GymLayout, GymBlockBuilder, GymMap…) and gym/mechanics/ = one script per mechanic
   assets/
     sprites/
       characters/    character sprites; char_base.png is the template
         parts/       layered customization parts (animation sheets): body/ hair/ eyes/ tops/ bottoms/ footwear/
+        gear/        equipment on the character (built by tools/sprite_gen/build_gear.py, see CharacterArt.md)
       effects/       ground shadow and dust puff (built by tools/sprite_gen/build_effects.py)
       items/         16×16 item icons (placeholders, built by tools/sprite_gen/build_item_icons.py)
       tiles/         ground tiles (tile_ground.png + ground_tileset.tres), tile_stairs.png, tile_cliff.png (built by tools/sprite_gen/build_tiles.py, see WorldArt.md)
@@ -318,3 +320,4 @@ None so far. `LocalizationDB` and `GameSettings` are static classes that load th
 | 2026-12-12 | First NPC: the Gym's old man (`scenes/npcs/old_man.tscn` + `data/npcs/old_man.tres`). Walk up and press F to talk; a speech bubble over his head shows one line for 4 s. Built from components: `Npc` root (extends `GridCharacter`), `InteractableComponent`, new `SpeechBubbleComponent`; `NpcData` first fields (id, name_key, appearance, line_key). His look uses the player's layered parts (silver classic hair, closed eyes, brown tunic, grey trousers, slippers), so no new art. Standing NPCs are solid in the Gym | Owner asked for an old man to talk to with F. Working choices to confirm: NPCs reuse the player's parts; one line per NPC until dialogue is designed; the bubble times out after 4 s and he can't be talked to again until it does |
 | 2026-12-12 | Dialogue: NPCs talk in pages (`DialogueComponent`); the bubble shows "F  Next page..." (animated) while there's more and "F  End" on the last page, and F on it closes the bubble (replaces the 4 s timeout). Lines are rich text with colour tags (`RichText`: `[quest]`, `[item]`, `[place]`). NPCs can offer a quest after their lines: Accept / Deny buttons clicked with the mouse; accepted quests go in the player's `QuestLogComponent`. `QuestData` first fields. NPC scenes inherit a base `npc.tscn`. Gym: the old man has four pages; a second NPC (`quest_giver`, placeholder) offers a test quest, "The Lost Book" | Owner asked for multi-page dialogue, rich-text colours and quest offers. Working choices to confirm: walking away ends a conversation; only the mouse picks a choice (F waits); the quest log is a component on the player, not an autoload; the tag names and colours; the quest giver and quest are placeholders (TODO: real names and lore) |
 | 2026-12-12 | Quests can be handed in: talking to the quest giver with the quest's item in the bag (or a container's slots) takes the item and pays `reward_currency` into `InventoryComponent.currency` (1 gold for the test quest). A bridge (`H` in the Gym layout, art `prop_bridge.png`) crosses the Gym's river; the quest's book lies on the far side | Owner's request. Working choices to confirm: hand-in happens as soon as you talk to her (no extra button); the item is matched by id |
+| 2026-12-12 | Equipment shows on the character (standing rule): worn items are extra layers baked into the character's frames (`ItemData.worn_texture`, `EquipmentLook`); helm, torso and legs can be hidden with eye toggles on the character screen; weapons and shields only show while engaged in combat, taken out with an animation (`draw_texture`). New `CombatComponent` (engage near a target, disengage further away) and a training dummy north in the Gym. Combat.md, CharacterArt.md → "Equipment on the character" | Owner's request. Working choices to confirm: gear in fixed item colours, not recolourable; engage at 48 px, disengage at 80 px |

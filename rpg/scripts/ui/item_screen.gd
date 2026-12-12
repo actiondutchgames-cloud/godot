@@ -27,6 +27,7 @@ extends Control
 ## Localization keys of the tooltip hints.
 const EQUIP_HINT_KEY: StringName = &"ui.item.equip_hint"
 const UNEQUIP_HINT_KEY: StringName = &"ui.item.unequip_hint"
+const BOTH_HANDS_HINT_KEY: StringName = &"ui.item.both_hands_hint"
 
 var _inventory: InventoryComponent = null
 var _equipment: EquipmentComponent = null
@@ -150,8 +151,12 @@ func _show_tooltip(slot: ItemSlot) -> void:
 	elif item.is_container():
 		hint_key = EQUIP_HINT_KEY
 	elif item.is_equippable():
-		hint_key = EQUIP_HINT_KEY
-		replaced = _equipment.get_replaced_by(item)
+		# An off-hand item while a two-handed weapon is worn can't be put on.
+		if _equipment.find_slot_for(item) < 0:
+			hint_key = BOTH_HANDS_HINT_KEY
+		else:
+			hint_key = EQUIP_HINT_KEY
+			replaced = _equipment.get_replaced_by(item)
 	_tooltip.show_items(item, replaced, LocalizationDB.localize(hint_key))
 	_tooltip.place_beside(slot.get_global_rect(), _tooltips.get_global_rect())
 
@@ -176,11 +181,35 @@ func _fits(slot: ItemSlot, item: ItemData) -> bool:
 
 
 ## Returns true if source's item can move to target, with target's item (if
-## any) going back to source.
+## any) going back to source. A two-handed weapon going into the main hand
+## also needs room in the bag for the off-hand item it takes off.
 func _can_move(source: ItemSlot, target: ItemSlot) -> bool:
 	if _is_container_move(source, target):
 		return _can_move_container(source, target)
-	return _fits(target, _item_in(source)) and _fits(source, _item_in(target))
+	if not (_fits(target, _item_in(source)) and _fits(source, _item_in(target))):
+		return false
+	if _get_displaced(source, target) == null:
+		return true
+	# The bag slot the weapon leaves gets what the main hand held; if that's
+	# nothing, the off-hand item can go there.
+	var bag_slot := source if source.kind == ItemSlot.Kind.INVENTORY else target
+	var other := target if bag_slot == source else source
+	return _inventory.get_first_empty() >= 0 or _item_in(other) == null
+
+
+## Returns the off-hand item that swapping source and target would take off
+## (a two-handed weapon going into the main hand), or null.
+func _get_displaced(source: ItemSlot, target: ItemSlot) -> ItemData:
+	var displaced := _get_cleared_by(target, _item_in(source))
+	return displaced if displaced != null else _get_cleared_by(source, _item_in(target))
+
+
+## Returns what has to come off for item to go in slot (EquipmentComponent.
+## get_cleared_by()), or null. Bag slots never clear anything.
+func _get_cleared_by(slot: ItemSlot, item: ItemData) -> ItemData:
+	if slot.kind != ItemSlot.Kind.EQUIPMENT:
+		return null
+	return _equipment.get_cleared_by(_equipment_slot_of(slot), item)
 
 
 ## Returns true if either slot is a container slot. Those moves change the
@@ -206,11 +235,13 @@ func _move(source: ItemSlot, target: ItemSlot) -> void:
 	if _is_container_move(source, target):
 		_move_container(source, target)
 	else:
+		var displaced := _take_off_displaced(_get_displaced(source, target))
 		var moving := _item_in(source)
 		var replaced := _item_in(target)
 		_put(source, null)
 		_put(target, moving)
 		_put(source, replaced)
+		_store(displaced)
 	_refresh_tooltip()
 
 
@@ -266,13 +297,34 @@ func _take_off(slot: ItemSlot) -> void:
 
 
 ## Wears the item from bag slot index; whatever it replaces takes its place
-## in the bag.
+## in the bag. A two-handed weapon also takes off the off-hand item, into the
+## first free bag slot; with no room for it, nothing happens.
 func _wear(index: int, item: ItemData) -> void:
 	var target := _equipment.find_slot_for(item)
 	if target < 0:
 		return
-	var replaced := _equipment.equip(target as EquipmentComponent.Slot, item)
+	var slot := target as EquipmentComponent.Slot
+	var displaced := _equipment.get_cleared_by(slot, item)
+	if displaced != null and _inventory.get_first_empty() < 0 and _equipment.get_item(slot) != null:
+		return
+	_take_off_displaced(displaced)
+	var replaced := _equipment.equip(slot, item)
 	_inventory.set_item(index, replaced)
+	_store(displaced)
+
+
+## Takes the off-hand item off if it's displaced (not null), and returns it.
+func _take_off_displaced(displaced: ItemData) -> ItemData:
+	if displaced != null:
+		_equipment.unequip(EquipmentComponent.Slot.OFF_HAND)
+	return displaced
+
+
+## Puts an item in the first empty bag slot (callers check there is one).
+## Does nothing for null.
+func _store(item: ItemData) -> void:
+	if item != null:
+		_inventory.set_item(_inventory.get_first_empty(), item)
 
 
 ## Puts the container in a bag slot into the first empty container slot, or

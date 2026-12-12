@@ -52,6 +52,29 @@
 [ext_resource type="PackedScene" path="res://scenes/npcs/old_man.tscn" id="49_old_man"]
 [ext_resource type="PackedScene" path="res://scenes/npcs/quest_giver.tscn" id="50_quest_giver"]
 [ext_resource type="Script" path="res://scripts/components/quests/quest_log_component.gd" id="51_quest_log"]
+[ext_resource type="Script" path="res://scripts/components/combat/combat_component.gd" id="53_combat"]
+[ext_resource type="Script" path="res://scripts/characters/equipment_look.gd" id="54_equipment_look"]
+[ext_resource type="PackedScene" path="res://scenes/world/training_dummy.tscn" id="55_training_dummy"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/combat.gd" id="56_combat_mechanic"]
+[ext_resource type="Resource" path="res://data/items/wizard_hat.tres" id="60_wizard_hat"]
+[ext_resource type="Resource" path="res://data/items/warrior_helmet.tres" id="61_warrior_helmet"]
+[ext_resource type="Resource" path="res://data/items/archer_cloak.tres" id="62_archer_cloak"]
+[ext_resource type="Resource" path="res://data/items/wizard_robe.tres" id="63_wizard_robe"]
+[ext_resource type="Resource" path="res://data/items/platebody.tres" id="64_platebody"]
+[ext_resource type="Resource" path="res://data/items/chainmail.tres" id="65_chainmail"]
+[ext_resource type="Resource" path="res://data/items/robe_skirt.tres" id="66_robe_skirt"]
+[ext_resource type="Resource" path="res://data/items/platelegs.tres" id="67_platelegs"]
+[ext_resource type="Resource" path="res://data/items/greatsword.tres" id="68_greatsword"]
+[ext_resource type="Resource" path="res://data/items/longsword.tres" id="69_longsword"]
+[ext_resource type="Resource" path="res://data/items/bow.tres" id="70_bow"]
+[ext_resource type="Resource" path="res://data/items/staff.tres" id="71_staff"]
+[ext_resource type="Resource" path="res://data/items/spear.tres" id="72_spear"]
+[ext_resource type="Resource" path="res://data/items/mace.tres" id="73_mace"]
+[ext_resource type="Resource" path="res://data/items/shield.tres" id="74_shield"]
+[ext_resource type="Resource" path="res://data/items/spellbook.tres" id="75_spellbook"]
+[ext_resource type="Resource" path="res://data/items/offhand_dagger.tres" id="76_offhand_dagger"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
 
 [node name="Gym" type="Node2D"]
 texture_filter = 1
@@ -79,6 +102,7 @@ script = ExtResource("5_grid_character")
 sprite = NodePath("Sprite")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Map/Player"]
+sprite_frames = SubResource("SpriteFrames_empty")
 
 [node name="Elevation" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
 unique_name_in_owner = true
@@ -117,67 +141,150 @@ equipment = NodePath("../Equipment")
 unique_name_in_owner = true
 script = ExtResource("51_quest_log")
 
+[node name="Combat" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
+unique_name_in_owner = true
+script = ExtResource("53_combat")
+character = NodePath("..")
+
+[node name="Look" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "equipment", "combat")]
+unique_name_in_owner = true
+script = ExtResource("54_equipment_look")
+character = NodePath("..")
+equipment = NodePath("../Equipment")
+combat = NodePath("../Combat")
+
 [node name="Pickup_IronSword" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(208, 66)
+position = Vector2(208, 290)
 item = ExtResource("20_iron_sword")
 
 [node name="Pickup_WoodenShield" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(240, 66)
+position = Vector2(240, 290)
 item = ExtResource("21_wooden_shield")
 
 [node name="Pickup_LeatherCap" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(272, 66)
+position = Vector2(272, 290)
 item = ExtResource("22_leather_cap")
 
 [node name="Pickup_PaddedTunic" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(304, 66)
+position = Vector2(304, 290)
 item = ExtResource("23_padded_tunic")
 
 [node name="Pickup_ClothTrousers" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(336, 66)
+position = Vector2(336, 290)
 item = ExtResource("24_cloth_trousers")
 
 [node name="Pickup_LeatherBoots" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(368, 66)
+position = Vector2(368, 290)
 item = ExtResource("25_leather_boots")
 
 [node name="Pickup_LeatherGloves" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(400, 66)
+position = Vector2(400, 290)
 item = ExtResource("26_leather_gloves")
 
 [node name="Pickup_CopperRing" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(432, 66)
+position = Vector2(432, 290)
 item = ExtResource("27_copper_ring")
 
 [node name="Pickup_BoneAmulet" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(464, 66)
+position = Vector2(464, 290)
 item = ExtResource("28_bone_amulet")
 
 [node name="Pickup_Apple" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(496, 66)
+position = Vector2(496, 290)
 item = ExtResource("29_apple")
 
 [node name="Pickup_Book" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(1584, 290)
+position = Vector2(1584, 514)
 item = ExtResource("31_book")
 
 [node name="Pickup_RustyDagger" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(560, 66)
+position = Vector2(560, 290)
 item = ExtResource("32_rusty_dagger")
 
 [node name="Pickup_LeatherPouch" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(592, 66)
+position = Vector2(592, 290)
 item = ExtResource("34_leather_pouch")
 
 [node name="Pickup_LeatherPouch2" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(624, 66)
+position = Vector2(624, 290)
 item = ExtResource("34_leather_pouch")
 
-[node name="OldMan" parent="Map" instance=ExtResource("49_old_man")]
+[node name="Pickup_WizardHat" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(208, 226)
+item = ExtResource("60_wizard_hat")
+
+[node name="Pickup_WarriorHelmet" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(240, 226)
+item = ExtResource("61_warrior_helmet")
+
+[node name="Pickup_ArcherCloak" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(272, 226)
+item = ExtResource("62_archer_cloak")
+
+[node name="Pickup_WizardRobe" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(304, 226)
+item = ExtResource("63_wizard_robe")
+
+[node name="Pickup_Platebody" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(336, 226)
+item = ExtResource("64_platebody")
+
+[node name="Pickup_Chainmail" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(368, 226)
+item = ExtResource("65_chainmail")
+
+[node name="Pickup_RobeSkirt" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(400, 226)
+item = ExtResource("66_robe_skirt")
+
+[node name="Pickup_Platelegs" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(432, 226)
+item = ExtResource("67_platelegs")
+
+[node name="Pickup_Greatsword" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(464, 226)
+item = ExtResource("68_greatsword")
+
+[node name="Pickup_Longsword" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(496, 226)
+item = ExtResource("69_longsword")
+
+[node name="Pickup_Bow" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(528, 226)
+item = ExtResource("70_bow")
+
+[node name="Pickup_Staff" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(560, 226)
+item = ExtResource("71_staff")
+
+[node name="Pickup_Spear" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(592, 226)
+item = ExtResource("72_spear")
+
+[node name="Pickup_Mace" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(624, 226)
+item = ExtResource("73_mace")
+
+[node name="Pickup_Shield" parent="Map" instance=ExtResource("19_item_pickup")]
 position = Vector2(656, 226)
+item = ExtResource("74_shield")
+
+[node name="Pickup_Spellbook" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(688, 226)
+item = ExtResource("75_spellbook")
+
+[node name="Pickup_OffhandDagger" parent="Map" instance=ExtResource("19_item_pickup")]
+position = Vector2(720, 226)
+item = ExtResource("76_offhand_dagger")
+
+[node name="OldMan" parent="Map" instance=ExtResource("49_old_man")]
+position = Vector2(656, 450)
 
 [node name="QuestGiver" parent="Map" instance=ExtResource("50_quest_giver")]
-position = Vector2(592, 162)
+position = Vector2(592, 386)
+
+[node name="TrainingDummy" parent="Map" instance=ExtResource("55_training_dummy")]
+position = Vector2(784, 130)
 
 [node name="Camera" type="Camera2D" parent="."]
 unique_name_in_owner = true
@@ -221,6 +328,9 @@ script = ExtResource("47_time_of_day")
 
 [node name="Weather" type="Node" parent="Mechanics"]
 script = ExtResource("48_weather")
+
+[node name="Combat" type="Node" parent="Mechanics"]
+script = ExtResource("56_combat_mechanic")
 
 [node name="UI" type="CanvasLayer" parent="."]
 layer = 2

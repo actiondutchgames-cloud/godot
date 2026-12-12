@@ -2,6 +2,9 @@
 
 Run from anywhere:  python tools/sprite_gen/build_parts.py
 Overwrites assets/sprites/characters/parts/<slot>/<id>.png. See Documentation/CharacterArt.md.
+Parts that look different with both hands on a two-handed weapon (the body and tops, whose
+arms move; boots that show more under the shorter arms) also get <id>_grip.png, the same grid
+with the grip pose (two_hand_grip), which Godot bakes while a two-handed weapon is out.
 
 
 Sheet layout (every part PNG): 44 columns x 5 rows of 32x32 frames.
@@ -334,6 +337,35 @@ def set_arm_length(g, cols, outline, d, raised=False):
     return g
 
 
+def two_hand_grip(g, d):
+    """Both hands on one weapon in front of the body (EquipmentLook: two-handed weapons out). In
+    the front views the right arm (left on screen) keeps its pose and the left forearm crosses
+    the hips under the belt, its hand next to the right one; the row under the forearm becomes
+    an arm line. In the back views both forearms reach forward out of sight. In the side view the
+    near forearm is raised forward and the far hand shows just past it."""
+    g = [r[:] for r in g]
+    if d in ("s", "se"):
+        (cols, outline) = FRONT_ARMS[d][1]
+        elbow = max(cols)
+        for x in range(11, elbow + 1):
+            g[24][x] = 'x' if x < 13 else 'f'
+            g[25][x] = 'o' if x < 13 or x > 20 else 'L'
+        g[24][outline] = g[25][outline] = 'o'
+        g[26][outline] = '.'
+    elif d in ("n", "ne"):
+        for cols, outline in FRONT_ARMS[d]:
+            g = set_arm_length(g, cols, outline, -1)
+            for x in cols:
+                g[23][x] = 'f'
+    else:
+        g = over(g, side_arm(2))
+        for x, ch in ((19, 'x'), (20, 'x'), (21, 'o')):
+            g[23][x] = ch
+        for x in (19, 20, 21):
+            g[22][x] = g[24][x] = 'o'
+    return g
+
+
 # ------------------------------------------------------------------ legs
 
 def leg(hip_x, foot_x, lift, width, toe, foot_rows=2):
@@ -505,8 +537,11 @@ def skirt(d):
 # ------------------------------------------------------------------ part builders (one frame)
 
 class Frame:
-    def __init__(self, d, anim, i):
+    def __init__(self, d, anim, i, grip=False):
+        """grip: both hands on a two-handed weapon (two_hand_grip), except while climbing."""
         d = VIEW_FOR.get(anim, d)
+        grip = grip and anim != "climb"
+        self.grip = grip
         p = (SIDE if d == "e" else FRONT)[anim][i]
         self.d = d
         self.bob = p["bob"]
@@ -516,7 +551,9 @@ class Frame:
         self.lie = p["lie"]
         legs = legs_for(d, p)
         torso = TORSO[d]
-        if d == "e":
+        if grip:
+            torso = two_hand_grip(torso, d)
+        elif d == "e":
             torso = over(torso, side_arm(p["arm"]))
         else:
             for (cols, outline), length, up in zip(FRONT_ARMS[d], (p["al"], p["ar"]), p["hands"]):
@@ -679,34 +716,50 @@ PARTS = {
 }
 
 
-def frames():
+def frames(grip=False):
     for r, d in enumerate(DIRS):
         for anim, start, n in ANIMS:
             for i in range(n):
-                yield r, start + i, Frame(d, anim, i)
+                yield r, start + i, Frame(d, anim, i, grip)
 
 
-def part_file(key):
+def part_file(key, variant=""):
     """The file of a part sheet, from its key ("hair/classic"), under the parts folder:
     every art file is named type_subject_variant (Documentation/ArtAssets.md), so
-    "hair/char_hair_classic.png", and the body "body/char_body.png"."""
+    "hair/char_hair_classic.png", and the body "body/char_body.png". variant: "grip" for the
+    sheet with both hands on a two-handed weapon ("body/char_body_grip.png")."""
     folder, name = key.split("/")
     stem = "char_body" if folder == name == "body" else f"char_{folder}_{name}"
-    return f"{folder}/{stem}.png"
+    return f"{folder}/{stem}{'_' + variant if variant else ''}.png"
 
 
-def build(root=ROOT):
-    sheets = {k: Image.new("RGBA", (COLS * W, len(DIRS) * W), (0, 0, 0, 0)) for k in PARTS}
-    for r, col, fr in frames():
-        for name, fn in PARTS.items():
+def render(parts, grip=False):
+    """Every sheet of parts ({key: function(frame) -> grid}) as images."""
+    sheets = {k: Image.new("RGBA", (COLS * W, len(DIRS) * W), (0, 0, 0, 0)) for k in parts}
+    for r, col, fr in frames(grip):
+        for name, fn in parts.items():
             g = fr.finish(fn(fr))
             px = sheets[name].load()
             for y in range(W):
                 for x in range(W):
                     if g[y][x] != '.':
                         px[col * W + x, r * W + y] = KEY[g[y][x]]
+    return sheets
+
+
+def grip_variants(parts, sheets):
+    """The sheets of parts with both hands on a two-handed weapon (Frame grip), for the parts
+    that look different that way (the arms show in them): {key: image}."""
+    grip = render(parts, grip=True)
+    return {k: im for k, im in grip.items() if im.tobytes() != sheets[k].tobytes()}
+
+
+def build(root=ROOT):
+    sheets = render(PARTS)
     for name, im in sheets.items():
         art_lock.save(im, f"{root}/{part_file(name)}")
+    for name, im in grip_variants(PARTS, sheets).items():
+        art_lock.save(im, f"{root}/{part_file(name, 'grip')}")
     return sheets
 
 

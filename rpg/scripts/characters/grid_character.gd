@@ -139,11 +139,12 @@ func play_action(action_name: StringName, hold: bool = false) -> void:
 	_is_action_held = hold
 	animation = action_name
 	velocity = Vector2.ZERO
-	if sprite == null or sprite.sprite_frames == null:
+	var animation_name: StringName = CharacterSheet.animation_name(action_name, facing)
+	if not _has_animation(animation_name):
 		return
 	sprite.speed_scale = 1.0
 	sprite.stop()   # so playing the same action again starts it over
-	sprite.play(CharacterSheet.animation_name(action_name, facing))
+	sprite.play(animation_name)
 
 
 ## Ends the action playing, if any; walking and idling take over again.
@@ -312,15 +313,25 @@ func _on_sprite_animation_finished() -> void:
 		stop_action()
 
 
+## Returns true if the sprite has baked frames with this animation. Before the
+## look is baked it has none, or only the scene's empty placeholder frames
+## (which keep the editor from warning about a sprite without frames).
+func _has_animation(animation_name: StringName) -> bool:
+	return (
+			sprite != null and sprite.sprite_frames != null
+			and sprite.sprite_frames.has_animation(animation_name)
+	)
+
+
 ## Plays an animation for the current facing. speed_scale slows the walk or run
 ## cycle when the stick is only pushed part way, so the feet don't slide.
 func _play(new_animation: StringName, speed_scale: float) -> void:
 	var was_stepping: bool = animation != CharacterSheet.IDLE
 	animation = new_animation
-	if sprite == null or sprite.sprite_frames == null:
+	var animation_name: StringName = CharacterSheet.animation_name(new_animation, facing)
+	if not _has_animation(animation_name):
 		return
 	sprite.speed_scale = speed_scale
-	var animation_name: StringName = CharacterSheet.animation_name(new_animation, facing)
 	if sprite.animation != animation_name:
 		# Keep the step rhythm when switching between walk and run or turning.
 		# Starting or stopping begins the new cycle at its first frame.

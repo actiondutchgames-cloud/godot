@@ -1,6 +1,6 @@
 # Character Art
 
-Everything needed to change or extend character sprites: the base body, the 8 facing directions, idle, walk and run animation, the layered customization parts, the ground shadow and dust puffs, the generator that draws them, and how Godot turns them into animations. General colour and style rules are in [ArtStyle.md](ArtStyle.md); read that first.
+Everything needed to change or extend character sprites: the base body, the 8 facing directions, idle, walk and run animation, the layered customization parts, equipment shown on the character, the ground shadow and dust puffs, the generator that draws them, and how Godot turns them into animations. General colour and style rules are in [ArtStyle.md](ArtStyle.md); read that first.
 
 Anything marked **TBD** is open; ask the owner before deciding it.
 
@@ -15,8 +15,9 @@ Anything marked **TBD** is open; ask the owner before deciding it.
 | Baked sheet | 44 columns × 8 rows = 1408×256 px |
 | Effects | `assets/sprites/effects/`: ground shadow and dust puff, shown by the `GroundShadow` and `DustPuffs` components |
 | Parts folder | `assets/sprites/characters/parts/<slot>/<id>.png` |
+| Equipment folder | `assets/sprites/characters/gear/char_gear_<item id>.png` (worn items, + `_grip.png`), `char_gear_<item id>_held.png` (weapons and shields) |
 | Generator | `tools/sprite_gen/` (Python + Pillow) |
-| Godot code | `scripts/characters/character_sheet.gd`, `character_sprite_baker.gd`, `ground_shadow.gd`, `dust_puffs.gd` |
+| Godot code | `scripts/characters/character_sheet.gd`, `character_sprite_baker.gd`, `equipment_look.gd`, `ground_shadow.gd`, `dust_puffs.gd` |
 
 ## The base character
 
@@ -245,6 +246,44 @@ Owner's ask (2026-12-12): NPCs pull out an umbrella when it rains, "an animation
 - **Generator:** `tools/sprite_gen/build_umbrella.py` (`frames()` lists every column; `HAND` and `CANOPY_X` place it per view). Saves through `art_lock.py`.
 - **In Godot:** `HeldUmbrella` (`scripts/characters/held_umbrella.gd`), a `CharacterComponent` on `npc.tscn` as `Umbrella`. It adds two `Sprite2D`s to the character's sprite (the back one with `show_behind_parent`), so they follow its height, hops and size. Recoloured sheets are shared per colour (`CharacterSpriteBaker.recolor_texture()`). The level hands NPCs the weather with `Npc.set_weather()` (the Gym does it in `_set_up_npcs()`). Not on the player yet.
 
+## Equipment on the character
+
+**Standing rules (owner, 2026-12-12), for every piece of gear from now on:**
+
+1. **Any equipment the player wears shows on the player.** Every item that goes in an equipment slot gets art on the character, not just an icon.
+2. **The player can hide helm, torso and legs.** On the character screen a small eye icon sits next to the helm, torso and legs slots; clicking it hides that item's look (the item stays equipped and keeps its stats) and clicking again shows it. Only those three slots have the eye.
+3. **Weapons and shields don't show at first.** When the player engages in combat, the main hand and off hand appear with an animation of them being taken out; when the player disengages they're put away again (the same animation backwards). Engaging is in [Combat.md](Combat.md).
+
+New equipment art must follow these rules. Choices below marked *working choice* are Claude's; change them if wanted.
+
+- **Not customization parts.** Gear sheets live in `assets/sprites/characters/gear/` and are drawn in the item's own fixed colours (the colours of its 16×16 icon), not the grey keys, so an item looks the same on everyone (*working choice*). They're not in `character_options.tres`; the item points at them (`ItemData.worn_texture`, `held_texture`, Items.md → "Item data").
+- **`char_gear_<item id>.png`** (worn items, not weapons or shields): exactly the part sheet grid (44 columns × 5 rows of 32×32, "Sheet layout"), so the gear follows every pose of every animation. The baker stacks it with the look's parts at its slot's draw order:
+
+  | Slot | Draw order | Sits |
+  |---|---|---|
+  | Legs | 12 | over trousers, under footwear |
+  | Feet | 22 | over footwear, under a skirt |
+  | Torso | 35 | over the top |
+  | Hands | 37 | over the torso |
+  | Accessories | 38, 39 | over the hands |
+  | Helm | 60 | over the hair |
+
+  The orders are `EquipmentLook.DRAW_ORDERS`; change them there.
+- **Hair under a helm.** A helm sheet may paint magenta `#ff00ff` pixels: the baker erases whatever is under them (hair sticking out past the helm) and draws nothing there (`AppearancePart.has_clear_pixels`, set for the helm slot only). The leather cap and warrior helmet clear every hair style's pixels above their rim, the wizard hat everything of the head above its brim, and the archer cloak's hood every hair pixel outside it above the face, so spiky hair and the cowlick don't poke through (`clear_hair_above()`).
+- **Weapons and shields are held, not baked** (owner, 2026-12-12: "we can have slots on the normal character animations… where we slot it into their hands"). Each has **`char_gear_<item id>_held.png`**: 47 columns × 5 rows of **64×64**, with the character's 32×32 frame in the middle (16 pixels from each edge), so long weapons like the greatsword aren't cut off at the frame's edge. Columns 0–43 match the part sheet columns: the generator finds the hand in each of the character's frames and draws the item there, so it swings with the arm while walking and lies down with the body. Columns 44–46 are taking it out, over the idle pose. Sword and dagger: 44 pointing down at the side · 45 swung out · 46 raised with a glint. Shield: edge-on · half turned · facing out with a glint. Played at 10 fps (`EquipmentLook.frames_per_second`); putting away plays them backwards. Taking out is hidden during an action (jump, climb…).
+- **Depth:** held items are drawn over the character in the S, SE and E views, and **behind it in the NE and N views** (`EquipmentLook.BEHIND_ROWS`; owner, 2026-12-12: from behind, the player is in front of the shield). The main hand is the character's right hand (left on screen in S and SE, the near hand in E, right on screen in NE and N); the shield is on the left arm, seen edge-on past the chest in the side view (*working choice*). West views are mirrored, so there the hands swap, like everything lopsided.
+- **Two-handed weapons are held in both hands** (owner, 2026-12-12). The grip pose (`two_hand_grip()` in `build_parts.py`): in the front views the right arm keeps its pose and the left forearm crosses the hips under the belt, its hand next to the right one; in the back views both forearms reach forward out of sight (the weapon is held where the right one goes, behind the body); in the side view the near forearm is raised forward with the far hand just past it. Every part and worn item whose look changes in that pose (the body, tops, boots that show more under the shorter arms, torso armour, gloves, the cloak) has a **`_grip.png`** sheet next to its usual one; while a two-handed weapon is out the character is baked from those (`CharacterSpriteBaker` variant `grip`). Each two-handed weapon is held its own way (`TWO_HANDED_POSES`, *working choices*): greatsword up beside the head; greatspear levelled outward, point a little up; polearm upright at the side; staff nearly upright in front, its head above the shoulder; greatclub and greatmace low, heads down by the feet; bow upright in the fist.
+- **The 2026-12-12 set** (Items.md → "Item set"), all *working choices* in look:
+  - **Helmets:** wizard hat (a tall purple cone with a gold band and wide brim, its tip flopping toward the back), archer cloak (a green hood with the face open in the front views, a darker rim round the face, a see-through navy shade over the top of the face (so it works on any skin) as if the hood hides it, a point behind in the side view, a capelet over the shoulders with a gold clasp, and from behind a cloak down the back; all of it in the helm sheet, drawn over the hair), warrior helmet (a steel dome with a dark rim, cheek guards, a nose guard in front, a neck guard behind).
+  - **Chest:** wizard robe (purple, long sleeves, gold trim down the front and collar, a gold sash with a blue gem), leather jerkin (sleeveless, laced, belt over it), platebody (steel with a bright ridge and pauldrons, dark rims), chainmail (light and dark links in a checker, long sleeves). All are one row longer than the shirt, like the padded tunic.
+  - **Legs:** platelegs (steel with a highlight down the front edge), leather pants (tan, so they stand out from brown boots, with dark turn-ups), robe skirt (a long purple skirt from the hips to the ground with a gold hem; owner, 2026-12-12: it goes over the feet, drawn over the footwear and boots at draw order 25 (`ItemData.covers_feet`, `EquipmentLook.OVER_FEET_ORDER`), but its hem follows the feet under it in every frame: down to the ground over each foot, a row higher between them, lifting with a lifted foot).
+  - **Weapons in hand:** swung weapons (daggers, swords, clubs, maces, wand, throwing daggers) are held up and out like the sword; long ones (spear, greatspear, staff, polearm) upright, leaning outward so they clear the head. In the side view everything points forward and a little up. The bow is held upright with its grip in the fist and its string on the outside in the front and back views, seen whole from the side. Two-handed weapons are held in both hands (above). The greatclub's head is 5 pixels wide, studded, so it reads from the front and back too.
+  - **Off hand:** the shield (steel rim, blue field, steel boss) and the spellbook (red with a gold sigil; its spine shows past the chest from the side) take out like the wooden shield. The off-hand dagger and wand are the main-hand drawings in the off hand: nothing shows in the side view, where that hand is behind the body.
+- **Items with no look yet:** the copper ring (too small to read at 32 px; *working choice*), the leather pouch (a container, no slot), apples and books. An item without `worn_texture` simply doesn't show.
+- **Generator:** `tools/sprite_gen/build_gear.py`. Every frame is cut from the same labelled pieces as `build_parts.py` (`Frame`), so a cap sits on the head however it bobs and a sword stays in the hand however the arm swings. `WORN` lists each item's drawing function; `DRAW_POSES` makes an item a held one and lists its taking-out columns. Held items are drawn on a 64×64 canvas around the frame (`HELD`; the helpers take frame coordinates on either size). Most weapons are an upright pattern in `WEAPONS` (tip to butt, the row in the fist marked) that `line_weapon()` lays along the way the weapon points from the hand it finds in each frame (`SWUNG`, `UPRIGHT`, `SIDE_HELD`, `TWO_HANDED_POSES`), mirrored for the hand it's in; a new sword or spear is one line there. `shield()` draws anything held flat in the off hand from a front and back pattern. Saves through `art_lock.py`.
+- **In Godot:** `EquipmentLook` (`scripts/characters/equipment_look.gd`), a `CharacterComponent` on the player as `Look`, with `equipment` and `combat` set. It bakes two sets of frames (weapons away, and weapons out: the same unless a two-handed weapon needs the `_grip` sheets) whenever the look or the gear changes, so drawing only swaps them. The held sheets play on two `Sprite2D`s added to the character's sprite (off hand under main hand), which follow the sprite's animation and frame (`frame_changed`, `animation_changed`) and go behind it (`show_behind_parent`) in the back views. Once it's there, change the look with `EquipmentLook.set_look()`, not `CharacterSpriteBaker.apply_to()`. `look_changed` fires after every swap (the character screen's portrait follows it). The eye toggles are `EyeToggle` buttons (`scripts/ui/eye_toggle.gd`); hidden slots are kept by `EquipmentComponent.set_look_shown()`.
+- **Known limits (TBD):** NPCs don't wear gear yet; the bow's string is on the wrong side in the front views (reads better at this size); a main-hand weapon worn in the off hand (dual wielding, not on yet) would show in the main hand; a hidden slot isn't saved (nothing is saved yet); the shield in the back views shows its back, flat brown; the staff's head overlaps the edge of the head a little in the front views.
+
 ## The sprite generator (`tools/sprite_gen/`)
 
 All parts are **generated**, not hand-painted, so changes are made in code and every frame stays consistent. Needs Python 3.10+ and Pillow (`pip install pillow`). `tools/` has a `.gdignore`, so Godot skips it.
@@ -254,6 +293,7 @@ All parts are **generated**, not hand-painted, so changes are made in code and e
 | `build_parts.py` | Draws every part sheet into `assets/sprites/characters/parts/`, **overwriting** them. |
 | `build_effects.py` | Draws the ground shadow and dust puff into `assets/sprites/effects/`, **overwriting** them. |
 | `build_umbrella.py` | Draws the held umbrella into `assets/sprites/characters/held/`, **overwriting** it. See "Held umbrella". |
+| `build_gear.py` | Draws equipment on the character into `assets/sprites/characters/gear/`, **overwriting** it. See "Equipment on the character". |
 | `build_options.py` | Writes `data/characters/character_options.tres` from its part list and `palettes.py`. |
 | `palettes.py` | All colour sets, four tones each. |
 | `preview.py` | Bakes sample looks into `tools/sprite_gen/previews/` (sheets and an idle/walk/run GIF with the shadow and run dust), the same way Godot does. Edit `LOOKS` to try combinations. |
@@ -309,7 +349,7 @@ Each frame is assembled from **labelled pieces**. Each piece is a 32×32 grid of
 
   | Function | Returns |
   |---|---|
-  | `bake_sprite_frames(appearance, options)` | `SpriteFrames` with 64 animations (8 × 8 directions) named `<anim>_<dir>`, e.g. `walk_ne`, `jump_w`, `idle_s`. Loops as `CharacterSheet.ANIMATIONS` says. Works on an `AnimatedSprite2D` or `AnimatedSprite3D`. |
+  | `bake_sprite_frames(appearance, options, extra_parts)` | `SpriteFrames` with 64 animations (8 × 8 directions) named `<anim>_<dir>`, e.g. `walk_ne`, `jump_w`, `idle_s`. Loops as `CharacterSheet.ANIMATIONS` says. Works on an `AnimatedSprite2D` or `AnimatedSprite3D`. `extra_parts` (optional) are stacked with the look's parts: the gear sheets (`EquipmentLook`). `variant` (optional) uses each part's `<sheet>_<variant>.png` where there is one, e.g. `grip`. |
   | `bake_sheet_image()` | The full 8-row sheet as an `Image` |
   | `bake()` / `bake_image()` | The single idle south frame (portraits, the character creator) |
 
@@ -324,4 +364,5 @@ Each frame is assembled from **labelled pieces**. Each piece is a 32×32 grid of
 - Should hit flash the sprite white, and should a jump really leave the ground (crossing gaps) or stay cosmetic?
 - NPC sprites: hand-made, or built from these parts with fixed looks?
 - Other body types (tall, large, child).
-- Hats and held items: their own layer, and whether they need unmirrored west views. The umbrella (see "Held umbrella") is the first held item: its own sheets, mirrored for west.
+- Held items: whether they need unmirrored west views. The umbrella ("Held umbrella") and weapons ("Equipment on the character") are mirrored for west, so the hands swap there.
+- An attack animation, and how weapons swing in it.

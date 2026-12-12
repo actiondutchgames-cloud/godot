@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/characters/ground_shadow.gd" id="5_ground_shadow"]
 [ext_resource type="Script" path="res://scripts/characters/dust_puffs.gd" id="6_dust_puffs"]
 
+[sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
+
 [node name="GridMovementTest" type="Node2D"]
 texture_filter = 1
 script = ExtResource("1_script")
@@ -21,6 +23,7 @@ script = ExtResource("4_grid_character")
 sprite = NodePath("Sprite")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="World/GridCharacter"]
+sprite_frames = SubResource("SpriteFrames_empty")
 
 [node name="Shadow" type="Node" parent="World/GridCharacter" node_paths=PackedStringArray("character")]
 script = ExtResource("5_ground_shadow")

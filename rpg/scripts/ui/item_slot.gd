@@ -38,6 +38,11 @@ const ICON_SCALE: int = 2
 const SLOT_SIZE := Vector2(48.0, 48.0)
 ## How faint a dimmed slot's icon is (a search that doesn't match it).
 const DIMMED_ALPHA: float = 0.25
+## A blocked slot (the off hand while a two-handed weapon is worn): darker,
+## with its label faded.
+const COLOR_BACKGROUND_BLOCKED := Color("#121220")
+const COLOR_BORDER_BLOCKED := Color("#2e2e48")
+const BLOCKED_LABEL_ALPHA: float = 0.35
 
 ## Whether this is a bag slot, an equipment slot or a container slot.
 var kind: Kind = Kind.INVENTORY
@@ -64,6 +69,15 @@ var is_dimmed: bool = false:
 		is_dimmed = value
 		queue_redraw()
 
+## Greys the slot out: it can't hold anything right now (the off hand while a
+## two-handed weapon is worn). Drops are refused by can_accept, not by this.
+var is_blocked: bool = false:
+	set(value):
+		if is_blocked == value:
+			return
+		is_blocked = value
+		queue_redraw()
+
 var _is_hovered: bool = false
 ## label_key in the player's language, worked out when the key or the
 ## language changes rather than on every draw.
@@ -79,8 +93,10 @@ func _init() -> void:
 
 func _draw() -> void:
 	var box := Rect2(Vector2.ZERO, size)
-	draw_rect(box, COLOR_BACKGROUND)
+	draw_rect(box, COLOR_BACKGROUND_BLOCKED if is_blocked else COLOR_BACKGROUND)
 	var border_color := COLOR_BORDER_HOVER if _is_hovered else COLOR_BORDER
+	if is_blocked:
+		border_color = COLOR_BORDER_BLOCKED
 	draw_rect(box.grow(-BORDER_WIDTH * 0.5), border_color, false, BORDER_WIDTH)
 	if item != null and item.icon != null:
 		var icon_size := item.icon.get_size() * ICON_SCALE
@@ -95,9 +111,12 @@ func _draw() -> void:
 			_label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE
 	)
 	var baseline := Vector2(0.0, (size.y - text_size.y) * 0.5 + font.get_ascent(LABEL_FONT_SIZE))
+	var label_color := COLOR_LABEL
+	if is_blocked:
+		label_color.a *= BLOCKED_LABEL_ALPHA
 	draw_string(
 			font, baseline, _label, HORIZONTAL_ALIGNMENT_CENTER, size.x, LABEL_FONT_SIZE,
-			COLOR_LABEL
+			label_color
 	)
 
 

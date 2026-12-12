@@ -7,7 +7,9 @@ extends Node2D
 ## Documentation/Gym.md for how to add a mechanic.
 ##
 ## NPCs (Npc scenes placed under the Map) are hooked up to the map like the
-## player and stand where they're placed, solid.
+## player and stand where they're placed, solid. Training dummies placed under
+## the Map are snapped to their cell, made solid and cast a shadow; the Combat
+## mechanic makes them the player's combat targets.
 ##
 ## The day/night cycle (DayNight) and its weather grade the screen by
 ## themselves; the Gym passes their light on to the map's shadows.
@@ -55,6 +57,7 @@ func _ready() -> void:
 	_set_up_character(_player)
 	_player.place_at(_map.player_start)
 	_set_up_npcs()
+	_set_up_props()
 	_day_night.changed.connect(_update_light)
 	_weather.changed.connect(_update_light)
 	_update_light()
@@ -113,6 +116,22 @@ func _set_up_npcs() -> void:
 		npc.set_weather(_weather)
 		npc.place_at(npc.cell)
 		_map.add_standing_character(npc)
+
+
+## Snaps every training dummy placed under the map to the middle of the cell
+## it was placed in (by its base), makes its foot solid and adds its shadow.
+func _set_up_props() -> void:
+	for child: Node in _map.get_children():
+		var dummy := child as TrainingDummy
+		if dummy == null:
+			continue
+		var cell := Vector2i((dummy.get_base() / GymMap.TILE).floor())
+		dummy.position = Vector2(
+				cell.x * GymMap.TILE + GymMap.TILE * 0.5,
+				GymMap.get_middle_sort_y(cell) - GymMap.FEET_OFFSET,
+		)
+		_map.add_solids(cell, dummy.get_solids())
+		_map.add_shadow_caster(dummy.get_shadow_caster())
 
 
 ## Moves the map's shadows with the sun (or moon) and fades them by the time

@@ -9,6 +9,7 @@ gym.help.actions,"Space: jump   H: hit   hold V: crouch   K: die / get up   L: c
 gym.help.interaction,"F: interact (open and close doors and gates, pick up items, talk to people)","F : interagir (ouvrir et fermer portes et portails, ramasser des objets, parler aux gens)"
 gym.help.inventory,"I/B: inventory, C/Tab: character (drag items, right-click to equip)","I/B : inventaire, C/Tab : personnage (glisser les objets, clic droit pour équiper)"
 gym.help.stat_training,P / M: level up into Physical / Mental (Shift: x{levels}). 1-6: into one substat once unlocked at {threshold} (debug),P / M : monter de niveau en Physique / Mental (Maj : x{levels}). 1-6 : dans une sous-statistique une fois débloquée à {threshold} (debug)
+gym.help.combat,"Walk up to the training dummy (north) to take out your weapon and shield, back away to put them away","Approchez-vous du mannequin d'entraînement (au nord) pour sortir votre arme et votre bouclier, éloignez-vous pour les ranger"
 gym.status,FPS {fps}   position {position}   cell {cell}   level {level} ({elevation})   facing {facing}   {animation},FPS {fps}   position {position}   case {cell}   niveau {level} ({elevation})   direction {facing}   {animation}
 gym.character_name,Adventurer,Aventurier
 gym.help.time_of_day,"N: time speed (x1, x10, x60, stopped)   hold , / .: scrub time (Shift: faster)","N : vitesse du temps (x1, x10, x60, arrêté)   , / . maintenu : faire défiler le temps (Maj : plus vite)"

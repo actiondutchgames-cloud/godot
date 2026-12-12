@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/item_leather_jerkin.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/gear/char_gear_leather_jerkin.png" id="3_worn"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"leather_jerkin"
+name_key = &"item.leather_jerkin.name"
+description_key = &"item.leather_jerkin.description"
+icon = ExtResource("2_icon")
+equip_type = 4
+armor = 3
+substat_bonuses = Dictionary[int, int]({2: 1})
+worn_texture = ExtResource("3_worn")

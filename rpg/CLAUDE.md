@@ -31,10 +31,11 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/WorldArt.md` | Changing ground tiles (grass, paths, dark grass, water), stairs, cliffs or trees, the tile generator `tools/sprite_gen/build_tiles.py`, or `TerrainPainter` / `TreeProp` |
 | `Documentation/DayNight.md` | The day/night cycle: its lengths and colour grade (`data/world/day_night.tres`), the sun's path, cast shadows that move with the sun (`ShadowLayer`, shadow casters) |
 | `Documentation/Weather.md` | Weather (rain, fog): how often it comes (`data/world/weather.tres`), how it looks over the day/night grade, `WeatherCycle` |
-| `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, or the sprite generator in `tools/sprite_gen/` |
+| `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, equipment shown on the character (standing rules for gear art), or the sprite generator in `tools/sprite_gen/` |
 | `Documentation/CharacterController.md` | Character movement (free movement, 8-direction sprites, walk/run, `GridCharacter`) |
 | `Documentation/World.md` | The tile grid, levels, terrain, blocking, height levels (ramps, ledges, stacked walls), buildings, doors, gates, fences |
 | `Documentation/Gym.md` | The Gym test scene: trying out or adding a mechanic, changing the test room |
+| `Documentation/Combat.md` | Combat: engaging and disengaging (`CombatComponent`), weapons coming out, the training dummy |
 | `Documentation/Items.md` | Items, the inventory and equipment: `ItemData`, pickups, the inventory and character screens, the "windows never resize" rule, adding an item |
 | `Documentation/Stats.md` | Stats: Physical/Mental, the hidden substats, unlocking them at 100, `StatsComponent` |
 | `Documentation/Localization.md` | Any player-facing text (all of it goes through `LocalizationDB` keys), the localization tables, rich-text colour tags in dialogue (`RichText`), the pause menu and settings, adding a language |
@@ -50,7 +51,7 @@ res://
     npcs/            # npc.tscn (the base every NPC inherits) + one scene per NPC (old_man.tscn, quest_giver.tscn)
     items/           # item_pickup.tscn (one scene for every item on the ground)
     ui/              # screens and popups (inventory_screen.tscn, character_screen.tscn, pause_menu.tscn, settings_panel.tscn)
-    world/           # world entities (door.tscn, gate.tscn, tree.tscn, day_night.tscn)
+    world/           # world entities (door.tscn, gate.tscn, tree.tscn, training_dummy.tscn, day_night.tscn)
     tests/           # test scenes (gym.tscn is the main sandbox)
   data/              # .tres data resources, grouped by kind
     characters/      # player customization options + default look
@@ -61,15 +62,15 @@ res://
     quests/          # one QuestData .tres per quest (lost_book.tres, the Gym's test quest)
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
-    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, Stats, Grade)
+    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, EquipmentLook, Stats, Grade)
     components/      # Components shared across entities (CharacterComponent base; interaction/: Interactable, Interactor, Openable;
-                     #   inventory/: Inventory, Equipment, Collectible; stats/: Stats; dialogue/: Dialogue, SpeechBubble; quests/: QuestLog)
+                     #   inventory/: Inventory, Equipment, Collectible; stats/: Stats; dialogue/: Dialogue, SpeechBubble; quests/: QuestLog; combat/: Combat)
     npcs/            # NPC entities' scripts (Npc: one root script for every NPC)
     items/           # Item entities' scripts (ItemPickup)
     ui/              # Screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup,
-                     #   PauseMenu, SettingsPanel, LocalizedLabel, LocalizedButton) + UiStyle, SafeArea
+                     #   PauseMenu, SettingsPanel, LocalizedLabel, LocalizedButton, EyeToggle) + UiStyle, SafeArea
     utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity, LocalizationDB, GameSettings, RichText)
-    world/           # World entities' scripts (Door, Gate and their views, TreeProp), TerrainPainter, and the
+    world/           # World entities' scripts (Door, Gate and their views, TreeProp, TrainingDummy), TerrainPainter, and the
                      #   day/night cycle and weather (DayNightCycle, WeatherCycle, Wind, RainRipples, ScreenGrade, ShadowLayer; shadows/: shadow casters)
     tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
   assets/
@@ -77,10 +78,11 @@ res://
       characters/    # Character sprites (char_base.png is the template)
         parts/       # Layered player customization parts: 44×5 animation sheets (grey palette keys)
         held/        # Things characters hold, drawn over them (the rain umbrella, tools/sprite_gen/build_umbrella.py)
+        gear/        # Equipment on the character: one part-grid sheet per wearable item + draw sheets for weapons (tools/sprite_gen/build_gear.py)
       effects/       # Ground shadow and dust puff (tools/sprite_gen/build_effects.py)
       items/         # 16×16 item icons (placeholders from tools/sprite_gen/build_item_icons.py)
       tiles/         # Ground, water and swaying grass tiles + ground_tileset.tres, stairs, cliffs (tools/sprite_gen/build_tiles.py)
-      world/         # World props: trees, houses, fences (same script)
+      world/         # World props: trees, houses, fences (same script), training dummy (build_training_dummy.py)
     shaders/         # .gdshader files (screen_grade, world_shadow)
   Documentation/     # Design + technical docs (markdown)
   tools/             # Not game content (.gdignore). sprite_gen/ = sprite generators (characters, items, tiles)
@@ -138,4 +140,5 @@ Owner's rules for every change (details in `Documentation/CodeStyle.md` §9–10
 
 - How 3D elements get added later and the camera angle are still open — see `Documentation/Architecture.md` → "2.5D approach". Height levels exist for movement (`Documentation/World.md` → "Height levels"); whether height matters in combat is open.
 - `project.godot` uses the Forward+ renderer and Jolt 3D physics (project defaults). Confirm and record the choice before relying on them. Don't change `project.godot` without asking.
+- Combat beyond engaging (attacks, damage, health, enemies) isn't designed yet — see `Documentation/Combat.md` → "Open questions".
 - Game premise and autoload list are not decided yet. The movement test uses 32 px tiles on a 2D grid; the tile size and grid format for real levels are still open.

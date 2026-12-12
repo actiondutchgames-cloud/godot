@@ -4,10 +4,25 @@ extends Node
 ##
 ## Each slot takes items of one ItemData.EquipType (both accessory slots take
 ## accessories). It only stores what's worn; StatsComponent adds up the
-## bonuses. Equipment doesn't change the character's look yet.
+## bonuses, and EquipmentLook draws it on the character.
+##
+## Two-handed weapons (ItemData.is_two_handed) take the off hand too: while
+## one is in the main hand the off hand can't hold anything, and one can't be
+## put in the main hand while the off hand holds something (take that off
+## first; ItemScreen does it for the player). Owner, 2026-12-12.
+##
+## Dual wielding (a one-handed main-hand weapon in the off hand) is planned
+## for later in the game, not at the start: can_dual_wield turns it on.
+##
+## It also remembers which slots the player chose to hide on the character
+## (the eye toggles on the character screen): a hidden item is still worn and
+## still counts, it just isn't drawn. Only HIDEABLE_SLOTS can be hidden
+## (owner, 2026-12-12).
 
 ## Emitted when a slot's item changes.
 signal changed(slot: Slot)
+## Emitted when a slot is shown or hidden on the character (set_look_shown()).
+signal look_shown_changed(slot: Slot)
 
 ## The equipment slots, in the order the inventory screen lists them.
 enum Slot {
@@ -35,6 +50,10 @@ const SLOT_NAMES: Dictionary[Slot, StringName] = {
 	Slot.ACCESSORY_1: &"equip_slot.accessory",
 	Slot.ACCESSORY_2: &"equip_slot.accessory",
 }
+## Slots whose look the player can hide on the character: helm, torso and
+## legs (owner, 2026-12-12). Weapons have their own rule: they only show in
+## combat (EquipmentLook).
+const HIDEABLE_SLOTS: Array[Slot] = [Slot.HEAD, Slot.CHEST, Slot.LEGS]
 ## The kind of item each slot takes.
 const SLOT_TYPES: Dictionary[Slot, ItemData.EquipType] = {
 	Slot.MAIN_HAND: ItemData.EquipType.MAIN_HAND,
@@ -48,7 +67,16 @@ const SLOT_TYPES: Dictionary[Slot, ItemData.EquipType] = {
 	Slot.ACCESSORY_2: ItemData.EquipType.ACCESSORY,
 }
 
+## Whether one-handed main-hand weapons may also go in the off hand (dual
+## wielding). Off for now: it's unlocked later in the game (owner,
+## 2026-12-12; how is TBD, Documentation/Items.md). TODO: a main-hand weapon
+## in the off hand is drawn with its main-hand sheet (EquipmentLook), so it
+## shows in the wrong hand until it gets an off-hand look.
+@export var can_dual_wield: bool = false
+
 var _items: Dictionary[Slot, ItemData] = {}
+## Slots hidden on the character (a set).
+var _hidden_looks: Dictionary[Slot, bool] = {}
 
 
 ## Returns the equipment component among an entity's children, or null.
@@ -63,17 +91,45 @@ func get_item(slot: Slot) -> ItemData:
 
 
 ## Returns true if the item may go in the slot. null (nothing) always may.
+## Nothing may go in the off hand while a two-handed weapon is worn.
 func can_hold(slot: Slot, item: ItemData) -> bool:
-	return item == null or item.equip_type == SLOT_TYPES[slot]
+	if item == null:
+		return true
+	if slot == Slot.OFF_HAND:
+		if is_off_hand_blocked():
+			return false
+		if can_dual_wield and item.equip_type == ItemData.EquipType.MAIN_HAND:
+			return not item.takes_both_hands()
+	return item.equip_type == SLOT_TYPES[slot]
+
+
+## Returns true while a two-handed weapon is in the main hand, so the off hand
+## can't hold anything (the character screen greys it out).
+func is_off_hand_blocked() -> bool:
+	var weapon := get_item(Slot.MAIN_HAND)
+	return weapon != null and weapon.takes_both_hands()
+
+
+## Returns what has to come off before item can go in slot: the off-hand item
+## when item is a two-handed weapon for the main hand. Null if nothing does.
+func get_cleared_by(slot: Slot, item: ItemData) -> ItemData:
+	if slot != Slot.MAIN_HAND or item == null or not item.takes_both_hands():
+		return null
+	return get_item(Slot.OFF_HAND)
 
 
 ## Puts an item in a slot and returns what was there before (or null). Pass
 ## null to empty the slot. Does nothing, and returns the item, if it doesn't
-## fit the slot.
+## fit the slot, or if it's a two-handed weapon and the off hand isn't empty
+## (get_cleared_by()).
 func equip(slot: Slot, item: ItemData) -> ItemData:
 	if not can_hold(slot, item):
 		push_warning("EquipmentComponent: %s can't go in %s."
 				% [item.id, Slot.keys()[slot]])
+		return item
+	if get_cleared_by(slot, item) != null:
+		push_warning("EquipmentComponent: %s takes both hands; empty the off hand first."
+				% item.id)
 		return item
 	var previous := get_item(slot)
 	if previous == item:
@@ -93,13 +149,14 @@ func unequip(slot: Slot) -> ItemData:
 
 ## Returns the slot an item would go in: the first empty slot that takes it,
 ## else the first that takes it (its item would be swapped out). Returns -1 if
-## the item can't be equipped.
+## the item can't be equipped, or can't be right now (an off-hand item while a
+## two-handed weapon is worn).
 func find_slot_for(item: ItemData) -> int:
 	if item == null or not item.is_equippable():
 		return -1
 	var fallback: int = -1
 	for slot: Slot in SLOT_TYPES:
-		if SLOT_TYPES[slot] != item.equip_type:
+		if not can_hold(slot, item):
 			continue
 		if get_item(slot) == null:
 			return slot
@@ -147,3 +204,24 @@ func get_substat_bonus(substat: Stats.Substat) -> int:
 	for item: ItemData in _items.values():
 		total += item.get_substat_bonus(substat)
 	return total
+
+
+## Returns true if what's worn in the slot is drawn on the character (the
+## player hasn't hidden it). Slots that can't be hidden always are.
+func is_look_shown(slot: Slot) -> bool:
+	return not _hidden_looks.has(slot)
+
+
+## Shows or hides a slot's item on the character. Only HIDEABLE_SLOTS can be
+## hidden. The choice stays when the item is changed.
+func set_look_shown(slot: Slot, is_shown: bool) -> void:
+	if not is_shown and not slot in HIDEABLE_SLOTS:
+		push_warning("EquipmentComponent: %s can't be hidden." % Slot.keys()[slot])
+		return
+	if is_shown == is_look_shown(slot):
+		return
+	if is_shown:
+		_hidden_looks.erase(slot)
+	else:
+		_hidden_looks[slot] = true
+	look_shown_changed.emit(slot)

@@ -45,6 +45,8 @@ const EQUIP_TYPE_NAMES: Dictionary[EquipType, StringName] = {
 	EquipType.HANDS: &"item_type.hands",
 	EquipType.ACCESSORY: &"item_type.accessory",
 }
+## How a two-handed weapon is named in its summary (localization key).
+const TWO_HANDED_NAME: StringName = &"item_type.two_handed"
 ## Sort groups for "sort bag", in order: things you wear (in EquipType
 ## order) come first, then these categories in this order.
 const SORT_CATEGORY_ORDER: Array[Category] = [
@@ -77,6 +79,10 @@ const CATEGORY_NAMES: Dictionary[Category, StringName] = {
 ## Weapons: the damage it deals. TODO: a single number for now (ranges,
 ## damage types and speed are open). Documentation/Items.md.
 @export var damage: int = 0
+## Main-hand weapons only: it takes both hands, so nothing can be worn in the
+## off hand with it (EquipmentComponent; the off-hand slot is greyed out on
+## the character screen). Owner, 2026-12-12.
+@export var is_two_handed: bool = false
 ## Armor pieces: the armor rating it adds while worn.
 @export var armor: int = 0
 ## Containers only: how many bag slots it adds while it's in a container slot.
@@ -88,11 +94,34 @@ const CATEGORY_NAMES: Dictionary[Category, StringName] = {
 ## tooltip ("+0 Physical", or "+0 Constitution" once unlocked); one left out
 ## doesn't. Documentation/Stats.md.
 @export var substat_bonuses: Dictionary[Stats.Substat, int] = {}
+@export_group("On the character")
+## Worn items (not weapons or shields): drawn on the character while worn, a
+## part sheet in the CharacterSheet layout (44 columns × 5 rows of 32×32), in
+## the item's own colours. Empty: wearing it doesn't show. Made by
+## tools/sprite_gen/build_gear.py; Documentation/CharacterArt.md →
+## "Equipment on the character".
+@export var worn_texture: Texture2D
+## Leg pieces: whether it hangs over the feet (a robe skirt to the ground), so
+## it's drawn over the footwear and boots instead of under them
+## (EquipmentLook.OVER_FEET_ORDER).
+@export var covers_feet: bool = false
+## Weapons and shields: drawn over the character in combat (EquipmentLook),
+## in frames of EquipmentLook.HELD_SIZE with the character's frame in their
+## middle, so long weapons aren't cut off. 5 rows like a part sheet; columns
+## 0-43 follow the character's frames (in both hands for a two-handed
+## weapon), the last EquipmentLook.DRAW_COLUMNS are taking it out. Empty: it
+## doesn't show.
+@export var held_texture: Texture2D
 
 
 ## Returns true if the item can be worn in some equipment slot.
 func is_equippable() -> bool:
 	return equip_type != EquipType.NONE
+
+
+## Returns true if the item is a weapon that takes both hands.
+func takes_both_hands() -> bool:
+	return equip_type == EquipType.MAIN_HAND and is_two_handed
 
 
 ## Returns true if the item is a container that can go in a container slot.
@@ -141,8 +170,10 @@ func get_sort_group() -> int:
 
 
 ## Returns what kind of item it is in the player's language, e.g. "One
-## Handed Weapon" or "Quest Item".
+## Handed Weapon", "Two Handed Weapon" or "Quest Item".
 func get_type_name() -> String:
+	if takes_both_hands():
+		return LocalizationDB.localize(TWO_HANDED_NAME)
 	if is_equippable():
 		return LocalizationDB.localize(EQUIP_TYPE_NAMES[equip_type])
 	return LocalizationDB.localize(CATEGORY_NAMES[category])

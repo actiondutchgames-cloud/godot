@@ -46,8 +46,15 @@ const BUILDING_META: StringName = &"building"
 const FEET_OFFSET: float = 14.0
 const DEFAULT_LAYOUT: String = """
 ###############################################~~###
-#..................................T...........~~..#
-#........................................~~~...~~..#
+#.....T........................................~~..#
+#.............................T.............Y..~~..#
+#.....................:::::....................~~..#
+#..::::::::::::::::::::::::....................~~..#
+#..:..................:::::........Y...........~~..#
+#.Y:......................................T....~~..#
+#..:...........................................~~..#
+#..:...............................T...........~~..#
+#..:.....................................~~~...~~..#
 #..:........#####.........BBBBBBBB.......~~~..~~...#
 #..:...#######22#....3....B,,,,,,B...T...~~~..~~...#
 #..:...####>2222#.........B,,,,,,B............~~~..#
@@ -124,8 +131,9 @@ var _roofs: Array[GymRoof] = []
 var _trees: Dictionary[Vector2i, TreeProp] = {}
 ## The node that draws every bridge deck, or null if there are none.
 var _bridges: Node2D = null
-## Cell -> the character standing still in it (NPCs), solid by its footprint.
-var _standing: Dictionary[Vector2i, GridCharacter] = {}
+## Cell -> the solids of things placed in it that never move: characters
+## standing still (NPCs) and props like the training dummy. An Array[Rect2].
+var _placed_solids: Dictionary[Vector2i, Array] = {}
 ## Picks the ground tiles. Null without a ground_tileset.
 var _ground: TerrainPainter
 ## The shadows trees, cliffs and buildings cast, moved by set_light().
@@ -287,8 +295,8 @@ func elevation_at(point: Vector2) -> float:
 
 ## Returns the solid rectangles that may touch an area (this node's space):
 ## fence posts and rails, tree trunks, the footprints of characters standing
-## still (add_standing_character()), and the panels and posts of doors and
-## gates. Pass
+## still (add_standing_character()), placed props (add_solids()), and the
+## panels and posts of doors and gates. Pass
 ## this as GridCharacter.get_solids. Only cells near the area are looked at,
 ## so the cost doesn't grow with the size of the map.
 func get_solids(area: Rect2) -> Array[Rect2]:
@@ -308,8 +316,8 @@ func get_solids(area: Rect2) -> Array[Rect2]:
 				solids.append_array(_fences[cell].get_solids())
 			if is_in_area and _trees.has(cell):
 				solids.append_array(_trees[cell].get_solids())
-			if is_in_area and _standing.has(cell):
-				solids.append(_standing[cell].get_footprint())
+			if is_in_area and _placed_solids.has(cell):
+				solids.append_array(_placed_solids[cell])
 			var passage: Door = _passages.get(cell, null)
 			if passage != null and passage.area.grow(TILE).intersects(area):
 				solids.append_array(passage.get_solids())
@@ -322,7 +330,22 @@ func get_solids(area: Rect2) -> Array[Rect2]:
 ## TODO: a character that walks around would need its entry moved on
 ## cell_changed (and its footprint can reach into the next cell).
 func add_standing_character(character: GridCharacter) -> void:
-	_standing[character.cell] = character
+	add_solids(character.cell, [character.get_footprint()])
+
+
+## Makes something placed in a cell solid (this node's space): others can't
+## walk through rects (get_solids()). For things that never move, like the
+## training dummy. Each rect must lie in or near the cell.
+func add_solids(cell: Vector2i, rects: Array[Rect2]) -> void:
+	if not _placed_solids.has(cell):
+		_placed_solids[cell] = []
+	_placed_solids[cell].append_array(rects)
+
+
+## Lets something placed in the map cast a shadow that moves with the sun
+## (set_light()), like the trees' shadows.
+func add_shadow_caster(caster: ShadowCaster) -> void:
+	_shadows.add_caster(caster)
 
 
 static func _point_to_cell(point: Vector2) -> Vector2i:

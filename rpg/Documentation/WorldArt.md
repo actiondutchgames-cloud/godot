@@ -20,8 +20,10 @@ The art of the world itself: ground tiles (grass, dark grass, dirt paths, water)
 | `assets/sprites/world/prop_house.png` | House walls, wall top, indoor floor, roof and door (layout under "Houses") | same script |
 | `assets/sprites/world/prop_fence.png` | Fence post, rails and gate panel (layout under "Fences and gates") | same script |
 | `assets/sprites/world/prop_bridge.png` | An east-west bridge deck in three 32×32 pieces (layout under "Bridges") | same script |
+| `assets/sprites/world/prop_training_dummy.png` | A straw training dummy on a post, one 32×48 frame ("Training dummy") | `tools/sprite_gen/build_training_dummy.py` |
 | `scripts/world/terrain_painter.gd` | `TerrainPainter`: picks ground tiles from the terrains in code | — |
 | `scripts/world/tree_prop.gd`, `scenes/world/tree.tscn` | `TreeProp`: a tree you walk behind, with a solid trunk | — |
+| `scripts/world/training_dummy.gd`, `scenes/world/training_dummy.tscn` | `TrainingDummy`: a combat target with a solid foot | — |
 
 All the art is generated: change the script and rerun it, don't paint over the PNGs (they're overwritten).
 
@@ -162,6 +164,15 @@ Owner's ask (2026-12-12): a bridge to cross the Gym's river. `prop_bridge.png` (
   - **In rain the whole crown sways without stopping** (owner, 2026-12-12: "when its raining, the trees should be constantly swaying, but not animating the wind anymore"): while `Wind.gusts` is above 0 the leaf wave stops and the crown leans back and forth, the top up to 1.5 px (`sway_distance` × gusts), one sway every 1.8 s (`sway_period`, each tree up to 15% faster or slower so they drift out of step), swelling between 60% and 100% wide every 7 s (`swell_period`). The trunk base stays still. Done with the sprite's skew, so pixel rows shift a pixel at a time.
   - The wind's speed (Weather.md → "Wind") runs both faster in rain. The shadow never moves (*working choice*: the numbers above).
 - **Rustle frames:** `prop_trees_rustle.png` (`tools/sprite_gen/build_tree_rustle.py`) is made from `prop_trees.png`: one row per tree, frame 0 the tree as drawn, then 6 frames of the wave: in each row of the crown a 4 px band of pixels sits 1 px to the right (the pixel behind it doubled, the one in front dropped), the band a little further right each frame and leaning so it crosses the crown diagonally. The left edge never moves; the right edge moves 1 px as the wave leaves. It's what `tree.tscn` shows. Rerun it after `prop_trees.png` changes (also after an artist redraws the trees); an artist can also draw it by hand, in the same layout.
+
+## Training dummy
+
+`scenes/world/training_dummy.tscn` (root `TrainingDummy`, `scripts/world/training_dummy.gd`): something to walk up to and engage, for trying out combat (owner, 2026-12-12; Combat.md).
+
+- **Look** (*working choice*): a burlap sack head with a straw tuft and stitched face, a wooden crossbar for arms with straw at the ends, a sack body with a red target painted on it and straw spilling under the rope, on a wooden post with a flared foot. Bark colours from the trees, navy outline all round. One 32×48 frame; the post meets the ground on row 46, in the middle of the frame.
+- **Depth, solid, shadow:** like a tree: it sorts by the base of its post (`feet_offset` 14 px above it), only its foot is solid (8×5 px, `get_solids()`), and it casts its silhouette as a moving shadow (`get_shadow_caster()`). The Gym snaps it to the middle of its cell.
+- **Not yet (TBD):** it doesn't react to hits, has no health and doesn't wobble.
+- **Generator:** `tools/sprite_gen/build_training_dummy.py` (the art is a letter grid, `ART`; the outline is added around it).
 
 ## Adding art
 

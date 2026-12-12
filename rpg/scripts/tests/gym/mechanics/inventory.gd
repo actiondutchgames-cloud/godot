@@ -7,7 +7,8 @@ extends GymMechanic
 ## closes the screens first and only opens the pause menu when none are open.
 ##
 ## Both screens show the player's Inventory, Equipment and Stats components.
-## The name and the level line are placeholders.
+## The name and the level line are placeholders. The character screen's
+## picture follows the player's look, gear included (EquipmentLook).
 
 const InventoryScreenScene: PackedScene = preload("res://scenes/ui/inventory_screen.tscn")
 const CharacterScreenScene: PackedScene = preload("res://scenes/ui/character_screen.tscn")
@@ -86,6 +87,8 @@ func setup(new_context: GymContext) -> void:
 	_inventory_screen = InventoryScreenScene.instantiate() as InventoryScreen
 	_inventory_screen.visible = false
 	layer.add_child(_inventory_screen)
+	if context.equipment_look != null:
+		context.equipment_look.look_changed.connect(_on_look_changed)
 
 
 func get_help() -> String:
@@ -144,3 +147,8 @@ func _get_portrait() -> Texture2D:
 	if frames == null or not frames.has_animation(animation):
 		return null
 	return frames.get_frame_texture(animation, 0)
+
+
+func _on_look_changed() -> void:
+	if _character_screen.visible:
+		_character_screen.set_portrait(_get_portrait())

@@ -1,14 +1,32 @@
 keys,en,fr
 item.apple.name,Apple,Pomme
 item.apple.description,Crunchy.,Croquante.
+item.archer_cloak.name,Archer cloak,Cape d'archer
+item.archer_cloak.description,A hooded cloak the colour of the woods.,Une cape à capuche couleur de forêt.
 item.bone_amulet.name,Bone amulet,Amulette en os
 item.bone_amulet.description,A carved charm on a cord.,Un charme sculpté au bout d'un cordon.
 item.book.name,Book,Livre
 item.book.description,"It seems like a book, but I can't read.","On dirait un livre, mais je ne sais pas lire."
+item.bow.name,Bow,Arc
+item.bow.description,Bent yew and a waxed string.,De l'if courbé et une corde cirée.
+item.chainmail.name,Chainmail,Cotte de mailles
+item.chainmail.description,"Thousands of little rings, every one of them heavy.","Des milliers de petits anneaux, tous lourds."
 item.cloth_trousers.name,Cloth trousers,Pantalon en toile
 item.cloth_trousers.description,Sturdy blue trousers.,Un solide pantalon bleu.
+item.club.name,Club,Gourdin
+item.club.description,A good stick. A very good stick.,Un bon bâton. Un très bon bâton.
 item.copper_ring.name,Copper ring,Anneau de cuivre
 item.copper_ring.description,A copper band with a blue stone.,Un anneau de cuivre serti d'une pierre bleue.
+item.dagger.name,Dagger,Dague
+item.dagger.description,"Short, sharp and easy to hide.","Courte, affûtée et facile à cacher."
+item.greatclub.name,Greatclub,Massue
+item.greatclub.description,"Studded with iron, swung with both arms.","Cloutée de fer, maniée à deux bras."
+item.greatmace.name,Greatmace,Grande masse
+item.greatmace.description,Heavy enough to dent a helmet.,Assez lourde pour cabosser un casque.
+item.greatspear.name,Greatspear,Grande lance
+item.greatspear.description,"A long shaft with a wide, heavy head.",Une longue hampe à la pointe large et lourde.
+item.greatsword.name,Greatsword,Espadon
+item.greatsword.description,Takes both hands and most of your strength.,"Il faut les deux mains, et presque toute sa force."
 item.iron_sword.name,Sword,Épée
 item.iron_sword.description,A plain iron blade.,Une simple lame de fer.
 item.leather_boots.name,Leather boots,Bottes en cuir
@@ -17,11 +35,51 @@ item.leather_cap.name,Cap,Bonnet
 item.leather_cap.description,Keeps the rain off.,Protège de la pluie.
 item.leather_gloves.name,Leather gloves,Gants en cuir
 item.leather_gloves.description,Worn soft at the fingers.,Usés et doux au bout des doigts.
+item.leather_jerkin.name,Leather jerkin,Pourpoint de cuir
+item.leather_jerkin.description,"Laced tight, and it moves with you.","Lacé serré, il suit chaque mouvement."
+item.leather_pants.name,Leather pants,Pantalon de cuir
+item.leather_pants.description,Worn soft at the knees.,Usé et souple aux genoux.
 item.leather_pouch.name,Leather pouch,Bourse en cuir
 item.leather_pouch.description,Room for a few more things.,De la place pour quelques objets de plus.
+item.longsword.name,Longsword,Épée longue
+item.longsword.description,"A knight's blade, long and straight.","Une lame de chevalier, longue et droite."
+item.mace.name,Mace,Masse
+item.mace.description,Flanged steel on a short haft.,De l'acier à ailettes sur un manche court.
+item.offhand_dagger.name,Off-hand dagger,Dague de parade
+item.offhand_dagger.description,"For the other hand: parry, then stab.","Pour l'autre main : parer, puis frapper."
+item.offhand_wand.name,Off-hand wand,Baguette secondaire
+item.offhand_wand.description,"A second wand, for the other hand.","Une seconde baguette, pour l'autre main."
 item.padded_tunic.name,Padded tunic,Tunique matelassée
 item.padded_tunic.description,"Thick, warm, a little itchy.","Épaisse, chaude, un peu rêche."
+item.platebody.name,Platebody,Plastron
+item.platebody.description,Heavy steel from neck to belt.,De l'acier lourd du cou à la ceinture.
+item.platelegs.name,Platelegs,Jambières de plates
+item.platelegs.description,They clank on the stairs.,Elles résonnent dans l'escalier.
+item.polearm.name,Polearm,Hallebarde
+item.polearm.description,"An axe, a spike and a long pole.","Une hache, une pique et une longue hampe."
+item.robe_skirt.name,Robe skirt,Jupe de robe
+item.robe_skirt.description,"Long, purple and full of pockets.","Longue, violette et pleine de poches."
 item.rusty_dagger.name,Rusty dagger,Dague rouillée
 item.rusty_dagger.description,"Sharp enough, if you squint.","Assez tranchante, si on plisse les yeux."
+item.shield.name,Shield,Écu
+item.shield.description,A steel rim and a boss to take the blows.,Un bord d'acier et un umbo pour encaisser.
+item.shortsword.name,Shortsword,Épée courte
+item.shortsword.description,Quick in close quarters.,Vive au corps à corps.
+item.spear.name,Spear,Lance
+item.spear.description,Keeps trouble at arm's length.,Garde les ennuis à bonne distance.
+item.spellbook.name,Spellbook,Grimoire
+item.spellbook.description,Full of notes in a careful hand.,Rempli de notes d'une écriture soignée.
+item.staff.name,Staff,Bâton de mage
+item.staff.description,Gnarled wood around a blue stone.,Du bois noueux autour d'une pierre bleue.
+item.throwing_daggers.name,Throwing daggers,Dagues de lancer
+item.throwing_daggers.description,"Balanced for the air, not the hand.","Équilibrées pour voler, pas pour la main."
+item.wand.name,Wand,Baguette
+item.wand.description,It hums when you point it.,Elle bourdonne quand on la pointe.
+item.warrior_helmet.name,Warrior helmet,Casque de guerrier
+item.warrior_helmet.description,"Dented, but it held.","Cabossé, mais il a tenu."
+item.wizard_hat.name,Wizard hat,Chapeau de mage
+item.wizard_hat.description,"Pointy, and proud of it.","Pointu, et fier de l'être."
+item.wizard_robe.name,Wizard robe,Robe de mage
+item.wizard_robe.description,Embroidered with stars nobody can name.,Brodée d'étoiles que personne ne sait nommer.
 item.wooden_shield.name,Wooden shield,Bouclier en bois
 item.wooden_shield.description,Planks and a brass cross.,Des planches et une croix de laiton.

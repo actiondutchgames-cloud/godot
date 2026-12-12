@@ -224,10 +224,8 @@ func _show_column(column: int) -> void:
 	if not character.action.is_empty():
 		_set_shown(false)
 		return
-	var row: int = maxi(CharacterSheet.DIRECTIONS.find(character.facing), 0)
-	var is_flipped: bool = CharacterSheet.MIRROR_OF.has(row)
-	if is_flipped:
-		row = CharacterSheet.MIRROR_OF[row]
+	var row := CharacterSheet.get_drawn_row(character.facing)
+	var is_flipped := CharacterSheet.is_mirrored(character.facing)
 	for sprite: Sprite2D in [_front, _back]:
 		sprite.flip_h = is_flipped
 		sprite.frame_coords = Vector2i(column, row)

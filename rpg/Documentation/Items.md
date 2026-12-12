@@ -34,9 +34,13 @@ How items work in Weros: the item data, picking items up, the bag, what a charac
 | `equip_type` | `ItemData.EquipType` | Where it can be worn: `NONE` (can't be), `MAIN_HAND`, `OFF_HAND`, `HEAD`, `CHEST`, `LEGS`, `FEET`, `HANDS`, `ACCESSORY` |
 | `category` | `ItemData.Category` | What an item that can't be worn is: `CONSUMABLE`, `QUEST_ITEM`, `JUNK`, `MATERIAL` or `CONTAINER`. Ignored for equippable items |
 | `bag_slots` | int | Containers only: how many bag slots it adds while it's in a container slot (see "Containers") |
+| `is_two_handed` | bool | Main-hand weapons: it takes both hands (owner, 2026-12-12). While one is worn the off hand can't hold anything and its slot is greyed out; see "Two-handed weapons". Its kind reads "Two Handed Weapon" |
 | `damage` | int | Weapons: the damage it deals (owner, 2026-12-11). The tooltip shows "4 Damage"; the character screen shows the main-hand weapon's. 0 for everything else. What damage does in combat is TBD |
 | `armor` | int | Armor pieces and shields: their armor rating (owner, 2026-12-11). The character screen adds up everything worn. 0 for everything else. What armor does in combat is TBD |
 | `rarity` | `Rarity.Tier` | `COMMON` (default), `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY` or `MYTHIC`. Colours the name; see "Rarity" |
+| `worn_texture` | Texture2D | Worn items (not weapons or shields): how it looks on the character, a sheet in the part sheet grid (`assets/sprites/characters/gear/char_gear_<id>.png`). Empty: it doesn't show. CharacterArt.md → "Equipment on the character" |
+| `covers_feet` | bool | Leg pieces: it hangs over the feet (the robe skirt), so it's drawn over the footwear and boots instead of under them |
+| `held_texture` | Texture2D | Weapons and shields: how it looks in the hand in combat, and taking it out (`char_gear_<id>_held.png`, 47 columns × 5 rows of 64×64). Empty: it doesn't show. CharacterArt.md → "Equipment on the character" |
 | `substat_bonuses` | `Dictionary[Stats.Substat, int]` | What wearing it adds to each substat (Stats.md). The tooltip shows Physical and Mental as the sums of these until the player unlocks the substats. A substat listed with 0 still shows ("+0 Physical"); one left out doesn't |
 
 ### Rarity
@@ -60,7 +64,7 @@ The hues are the owner's; the exact values are placeholders picked to read on th
 
 1. A small tag, when it's the item being worn ("Equipped").
 2. The name, large, in its rarity's colour.
-3. Its rarity and kind, e.g. "Uncommon One Handed Weapon". The kind is from `equip_type` for things you wear (`MAIN_HAND` "One Handed Weapon", `OFF_HAND` "Off hand", `HEAD` "Head piece", `CHEST` "Chest piece", `LEGS` "Leg piece", `FEET` "Feet piece", `HANDS` "Hand piece", `ACCESSORY` "Accessory") and from `category` otherwise ("Consumable", "Quest Item", "Junk", "Material"). The names are in `ItemData.EQUIP_TYPE_NAMES` and `CATEGORY_NAMES`.
+3. Its rarity and kind, e.g. "Uncommon One Handed Weapon". The kind is from `equip_type` for things you wear (`MAIN_HAND` "One Handed Weapon", or "Two Handed Weapon" with `is_two_handed`, `OFF_HAND` "Off hand", `HEAD` "Head piece", `CHEST` "Chest piece", `LEGS` "Leg piece", `FEET` "Feet piece", `HANDS` "Hand piece", `ACCESSORY` "Accessory") and from `category` otherwise ("Consumable", "Quest Item", "Junk", "Material"). The names are in `ItemData.EQUIP_TYPE_NAMES` and `CATEGORY_NAMES`.
 4. Its damage (weapons) or armor (armor pieces): "4 Damage", "3 Armor".
 5. One line per attribute the item gives ("+2 Physical"), or, once the player has unlocked that attribute, one line per substat ("+1 Strength", "+1 Dexterity"). Green for a gain, red for a loss, grey for +0. See Stats.md → "What the player sees".
 6. The description, as gold flavor text, under a rule.
@@ -78,7 +82,7 @@ Items are shared: the bag and the equipment hold references to the `.tres`, so n
 
 ### Test items
 
-Thirteen placeholder items to exercise the system. Their substats and rarities are test values (five items cover Uncommon to Mythic so every colour can be seen; the rest are Common) (TODO: real numbers later). Rename, change or delete them freely.
+Thirteen placeholder items to exercise the system (the first set; the 2026-12-12 set is below). Their substats and rarities are test values (five items cover Uncommon to Mythic so every colour can be seen; the rest are Common) (TODO: real numbers later). Rename, change or delete them freely.
 
 | File | Name | Kind | Damage / armor | Shows (locked) | Substats |
 |---|---|---|---|---|---|
@@ -95,6 +99,47 @@ Thirteen placeholder items to exercise the system. Their substats and rarities a
 | `book` | Book | Quest Item | | "It seems like a book, but I can't read." | |
 | `leather_pouch` | Leather pouch | Common Container | | +5 bag slots | (Two lie in the Gym, to try swapping one for the other) |
 | `rusty_dagger` | Rusty dagger | One Handed Weapon | 3 Damage | +1 Physical | +1 Dexterity (owner's example; a second weapon, to try the comparison against the Sword) |
+
+### Item set (2026-12-12)
+
+The owner's list of helmets, armour, weapons and off-hand items. Each has its data, a 16×16 icon and a look on the character (CharacterArt.md → "Equipment on the character"). **Damage, armor and substats are placeholders** picked by Claude so the items can be told apart (heavier gear more armor, two-handed weapons more damage); all are Common (TODO: real numbers, rarities and flavor text later). Names follow the owner's list; "Archer cloak" is a hooded cloak worn in the **head** slot (it's in the helmet list), "Spellbook" is the off-hand book (the quest Book stays a quest item), and "Shield" is a steel-rimmed one, separate from the Wooden shield.
+
+| File | Name | Slot | Damage / armor | Substats |
+|---|---|---|---|---|
+| `wizard_hat` | Wizard hat | Head | 1 Armor | +1 Intelligence |
+| `archer_cloak` | Archer cloak | Head | 1 Armor | +1 Dexterity |
+| `warrior_helmet` | Warrior helmet | Head | 3 Armor | +1 Constitution |
+| `wizard_robe` | Wizard robe | Chest | 1 Armor | +1 Intelligence, +1 Will |
+| `leather_jerkin` | Leather jerkin | Chest | 3 Armor | +1 Dexterity |
+| `platebody` | Platebody | Chest | 6 Armor | +2 Constitution |
+| `chainmail` | Chainmail | Chest | 5 Armor | +1 Constitution |
+| `platelegs` | Platelegs | Legs | 4 Armor | +1 Constitution |
+| `leather_pants` | Leather pants | Legs | 2 Armor | +0 Dexterity |
+| `robe_skirt` | Robe skirt | Legs | 1 Armor | +1 Will |
+| `dagger` | Dagger | Main hand | 3 Damage | +1 Dexterity |
+| `shortsword` | Shortsword | Main hand | 4 Damage | +1 Strength |
+| `longsword` | Longsword | Main hand | 6 Damage | +1 Strength, +1 Dexterity |
+| `greatsword` | Greatsword | Main hand (two-handed) | 9 Damage | +2 Strength |
+| `spear` | Spear | Main hand | 5 Damage | +1 Strength |
+| `greatspear` | Greatspear | Main hand (two-handed) | 8 Damage | +1 Strength, +1 Dexterity |
+| `club` | Club | Main hand | 3 Damage | +1 Strength |
+| `greatclub` | Greatclub | Main hand (two-handed) | 7 Damage | +2 Strength |
+| `mace` | Mace | Main hand | 5 Damage | +1 Strength |
+| `greatmace` | Greatmace | Main hand (two-handed) | 9 Damage | +2 Strength |
+| `staff` | Staff | Main hand (two-handed) | 4 Damage | +1 Intelligence, +1 Will |
+| `wand` | Wand | Main hand | 2 Damage | +1 Intelligence |
+| `polearm` | Polearm | Main hand (two-handed) | 8 Damage | +1 Strength, +1 Constitution |
+| `bow` | Bow | Main hand (two-handed) | 6 Damage | +2 Dexterity |
+| `throwing_daggers` | Throwing daggers | Main hand | 3 Damage | +1 Dexterity |
+| `shield` | Shield | Off hand | 4 Armor | +1 Constitution |
+| `spellbook` | Spellbook | Off hand |  | +1 Intelligence |
+| `offhand_dagger` | Off-hand dagger | Off hand | 2 Damage | +1 Dexterity |
+| `offhand_wand` | Off-hand wand | Off hand | 1 Damage | +1 Intelligence |
+
+- **The off-hand dagger and wand** are their own items (`equip_type = OFF_HAND`) that reuse the main-hand dagger and wand art: the same icon files (`item_dagger.png`, `item_wand.png`), and the same drawing in the other hand (`build_gear.py`). Their damage is listed, but the character screen's Damage is still the main hand's alone (what an off-hand weapon adds is TBD).
+- **Throwing daggers** are a one-handed weapon held like a knife for now; throwing (and ammunition, range) is TBD with attacks (Combat.md).
+- **The bow** is a two-handed main-hand weapon; arrows are TBD.
+- 17 of them lie in the Gym (Gym.md).
 
 ### Adding an item
 
@@ -141,7 +186,17 @@ Pouches, bags and the like (owner, 2026-12-11). The bag has **one container slot
 Both are components on the character (`Player/Inventory`, `Player/Equipment` in the Gym), so NPCs or enemies can have them too.
 
 - **`InventoryComponent`:** `base_slot_count` slots (20, a placeholder to workshop), plus the slots of its containers (see "Containers"), each an `ItemData` or empty. Items don't stack: each takes a slot. `add(item)` uses the first empty slot and returns false when full. `get_slot_count()` is the size now.
-- **`EquipmentComponent`:** nine slots, `Slot.MAIN_HAND`, `OFF_HAND`, `HEAD`, `CHEST`, `LEGS`, `FEET`, `HANDS`, `ACCESSORY_1`, `ACCESSORY_2`. Each takes one `EquipType` (`SLOT_TYPES`); both accessory slots take `ACCESSORY`. `equip(slot, item)` returns what was there before. `find_slot_for(item)` prefers an empty matching slot.
+- **`EquipmentComponent`:** nine slots, `Slot.MAIN_HAND`, `OFF_HAND`, `HEAD`, `CHEST`, `LEGS`, `FEET`, `HANDS`, `ACCESSORY_1`, `ACCESSORY_2`. Each takes one `EquipType` (`SLOT_TYPES`); both accessory slots take `ACCESSORY`. `equip(slot, item)` returns what was there before. `can_hold(slot, item)` says whether an item may go in a slot right now. `find_slot_for(item)` prefers an empty slot that can hold it.
+
+### Two-handed weapons
+
+Owner, 2026-12-12: "For 2h weapons (two handed) grey out the offhand slot when they're equipped."
+
+- An item is two-handed with `ItemData.is_two_handed` (main-hand weapons only; `takes_both_hands()`). Two-handed in the set: greatsword, greatspear, greatclub, greatmace, staff, polearm, bow.
+- **While one is worn** the off hand can't hold anything: `EquipmentComponent.is_off_hand_blocked()`, and `can_hold(OFF_HAND, …)` is false. On the character screen the off-hand slot is greyed out (`ItemSlot.is_blocked`), drops on it are refused, and an off-hand item in the bag says "Your weapon takes both hands" instead of "Right-click to equip".
+- **Putting one on** while the off hand holds something takes that item off into the bag (`ItemScreen`, by drag or right-click). If the bag has no room for it, the move is refused (*working choice*: Claude's, change if wanted). The component itself never drops an item: `equip()` refuses a two-handed weapon while the off hand is full, and `get_cleared_by(slot, item)` says what has to come off first.
+- **On the character** it's held in both hands while it's out (owner, 2026-12-12); see CharacterArt.md → "Equipment on the character".
+- **Dual wielding** (one-handed weapons in both hands) comes later in the game, not at the start (owner). It's ready to switch on: `EquipmentComponent.can_dual_wield` (off) lets one-handed main-hand weapons go in the off hand too. How it's unlocked, and the look of a main-hand weapon in the off hand (today it would show in the main hand), are TBD.
 
 Both emit `changed` when a slot changes; the screen listens to that.
 
@@ -167,7 +222,8 @@ In the Gym, **I** or **B** opens and closes it, Esc closes it (`Mechanics/Invent
 In the Gym, **C** or **Tab** opens and closes it, Esc closes it. It sits just left of the screen's centre.
 
 - **Top:** the name (placeholder "Adventurer"), and under it the level and class line (placeholder "Level 1"; no classes yet).
-- **Left:** the character (their idle south frame) with the equipment slots around them: head, chest, legs and feet down the left; hands and the two accessories down the right; main hand and off hand underneath. Empty slots show their name.
+- **Left:** the character (their idle south frame, wearing what they wear; weapons stay away) with the equipment slots around them: head, chest, legs and feet down the left; hands and the two accessories down the right; main hand and off hand underneath. Empty slots show their name.
+- **Eye toggles** (owner, 2026-12-12): a small eye left of the head, chest and legs slots. Open eye: the item shows on the character; click it to close the eye and hide the item's look (it stays equipped, stats and all); click again to show it. The tooltip says what a click does ("Hide on character" / "Show on character"). Kept by `EquipmentComponent.set_look_shown()`; the feet slot has a blank space of the same size so the slots stay in a column. CharacterArt.md → "Equipment on the character".
 - **Right:** a scrolling stats list, in sections with a title band:
   - **General:** Health, Mana, Movement speed. Placeholders (100, 100, 100%) on `StatsComponent` until those systems exist.
   - **Attributes:** Physical and Mental, green when equipment raises them above the base, red when it lowers them. Once an attribute is unlocked, its substats appear as indented lines under it. The list gets longer and scrolls; the window stays the same size (Stats.md).
@@ -190,16 +246,16 @@ Both screens extend `ItemScreen` and don't know where their data comes from: `sh
 - **Stacking:** should items like potions stack, and how many per slot?
 - **Containers:** sizes of real containers; whether a very big container's box should scroll; whether containers can hold only some kinds of items (quivers, herb pouches).
 - **One pickup scene or a scene per item:** CLAUDE.md says each item gets its own scene. For now every item on the ground uses `item_pickup.tscn` with its `.tres` (Claude's working choice). Keep that, or give each item its own scene?
-- **Equipped items on the character:** do they change the sprite (new customization layers for helmets, weapons…)? Today nothing shows.
+- ~~**Equipped items on the character**~~ Answered (owner, 2026-12-12): everything worn shows; helm, torso and legs can be hidden; weapons and shields only in combat. See CharacterArt.md → "Equipment on the character". Still open: a look for rings.
 - **Stats:** see Stats.md → "Open questions". Also whether base stats move into a data resource per character.
 - **Naming:** the character's name comes later.
 - **Pausing:** the Gym pauses while the screen is open. With real-time combat, should the game pause, slow down, or keep going?
-- **Two-handed weapons** (does a main-hand item block the off hand?), and whether weapons can go in either hand.
+- ~~**Two-handed weapons**~~ Answered (owner, 2026-12-12): they grey out the off hand; see "Two-handed weapons". Still open: how dual wielding is unlocked, and what an off-hand weapon's damage adds.
 - **Dropping and using items:** no way to drop an item back on the ground or eat the apple (consumables) yet. Quest items can still be dropped or moved like anything else.
 - **Font:** a pixel font for the tooltips and screen, to match the pixel art (needs a font chosen and its licence checked).
 - **Currency:** one currency or several (gold, silver, copper), and where it comes from.
 - **Sort:** whether the grouping order above is right, and whether the player can lock slots so Sort leaves them alone.
 - **Rarity elsewhere:** should a slot's border or the item on the ground glow in its rarity's colour too? Today only the tooltip shows it.
-- **Kind names:** every main-hand item is called "One Handed Weapon" for now; two-handed weapons, or a per-item kind name, would need a field.
+- **Kind names:** main-hand items are "One Handed Weapon" or "Two Handed Weapon" (`is_two_handed`); a per-item kind name ("Bow", "Staff") would need a field.
 - **Saving:** where the player's inventory is kept at runtime and in save files (Architecture.md → "Autoloads"). Item ids are there for this.
 - **Input:** I and Esc are read as physical keys, like the other Gym keys, until `project.godot` gets input actions.
