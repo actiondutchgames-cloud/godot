@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="WeatherSettings" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weather_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://scripts/resources/weather_data.gd" id="2_weather"]
+
+[sub_resource type="Resource" id="weather_clear"]
+script = ExtResource("2_weather")
+id = &"clear"
+name_key = &"weather.clear"
+weight = 6.0
+min_duration = 180.0
+max_duration = 420.0
+
+[sub_resource type="Resource" id="weather_rain"]
+script = ExtResource("2_weather")
+id = &"rain"
+name_key = &"weather.rain"
+weight = 1.5
+min_duration = 90.0
+max_duration = 180.0
+tint = Color(0.74, 0.78, 0.86, 1)
+saturation = 0.7
+glow_scale = 0.25
+shadow_scale = 0.15
+fog_color = Color(0.72, 0.76, 0.82, 1)
+fog_density = 0.12
+rain_amount = 1.0
+
+[sub_resource type="Resource" id="weather_fog"]
+script = ExtResource("2_weather")
+id = &"fog"
+name_key = &"weather.fog"
+weight = 1.0
+min_duration = 90.0
+max_duration = 180.0
+tint = Color(0.92, 0.93, 0.95, 1)
+saturation = 0.75
+glow_scale = 0.5
+shadow_scale = 0.3
+fog_color = Color(0.86, 0.88, 0.9, 1)
+fog_density = 0.5
+rain_amount = 0.0
+
+[resource]
+script = ExtResource("1_settings")
+weathers = Array[ExtResource("2_weather")]([SubResource("weather_clear"), SubResource("weather_rain"), SubResource("weather_fog")])
+start_weather = &"clear"
+transition_duration = 20.0

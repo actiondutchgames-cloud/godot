@@ -76,3 +76,6 @@ item_category.quest_item,Quest Item,Objet de quête
 item_category.junk,Junk,Bric-à-brac
 item_category.material,Material,Matériau
 item_category.container,Container,Contenant
+weather.clear,Clear,Dégagé
+weather.rain,Rain,Pluie
+weather.fog,Fog,Brouillard

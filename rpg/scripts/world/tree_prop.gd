@@ -10,8 +10,9 @@ extends Node2D
 ## the whole tree, and one north of it is hidden behind the crown. Only the
 ## trunk is solid (get_solids()); the crown overhangs the cells around it.
 ##
-## The art is one frame of trees.png per variant (tools/sprite_gen/build_tiles.py),
-## with its shadow drawn on the ground under everything that stands.
+## The art is one frame of prop_trees.png per variant (tools/sprite_gen/build_tiles.py).
+## Its shadow moves with the sun: the level's ShadowLayer draws it from
+## get_shadow_caster() (Documentation/DayNight.md).
 
 enum Variant { LEAFY, PINE }
 
@@ -27,9 +28,6 @@ const TRUNK_SIZES: Dictionary[Variant, Vector2] = {
 	Variant.LEAFY: Vector2(10.0, 6.0),
 	Variant.PINE: Vector2(6.0, 5.0),
 }
-## Shadow z_index relative to the tree: under every standing thing (0) but
-## over the floor and the grid lines (GymMap.FLOOR_Z_INDEX + 1).
-const SHADOW_Z_INDEX: int = -1
 
 @export var variant: Variant = Variant.LEAFY
 ## How far below this node the trunk meets the ground, in pixels: the same as a
@@ -43,7 +41,6 @@ var _solids: Array[Rect2] = []
 ## The tree's picture. Stays at this node's origin (its sort point), which the
 ## see-through shader reads, so only its offset moves the art.
 @onready var sprite: Sprite2D = $Sprite
-@onready var _shadow: Sprite2D = $Shadow
 
 
 func _ready() -> void:
@@ -51,8 +48,6 @@ func _ready() -> void:
 	sprite.centered = false
 	sprite.frame = variant
 	sprite.offset = ground - Vector2(FRAME_SIZE.x * 0.5, TRUNK_BASE_ROW)
-	_shadow.z_index = SHADOW_Z_INDEX
-	_shadow.offset = ground
 
 
 ## Returns the trunk as a solid rectangle, in the parent's space, on the ground
@@ -63,3 +58,12 @@ func get_solids() -> Array[Rect2]:
 		var base := position + Vector2(0.0, feet_offset)
 		_solids.append(Rect2(base - trunk * 0.5, trunk))
 	return _solids
+
+
+## Returns the tree's shadow for a ShadowLayer in the parent's space: its
+## silhouette, laid down from the trunk base. Call once the tree is placed.
+func get_shadow_caster() -> SpriteShadowCaster:
+	var region := Rect2(Vector2(FRAME_SIZE.x * variant, 0.0), FRAME_SIZE)
+	var base := position + Vector2(0.0, feet_offset)
+	var art_offset := -Vector2(FRAME_SIZE.x * 0.5, TRUNK_BASE_ROW)
+	return SpriteShadowCaster.new(sprite.texture, region, base, art_offset)

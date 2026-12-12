@@ -1,18 +1,20 @@
 class_name DoorView
 extends PassageView
 ## Draws a wooden door in its timber frame, swinging on its hinge (art:
-## house.png).
+## prop_house.png).
 ##
 ## While open, the opening is filled with the dark of the room behind it. That
 ## fill sorts with the wall, in front of a character standing in the doorway,
 ## so they vanish into the dark as they walk through.
 
-## The door panel in house.png (tools/sprite_gen/build_tiles.py → door_panel()).
+## The door panel in prop_house.png (tools/sprite_gen/build_tiles.py → door_panel()).
 const PANEL_REGION := Rect2(0, 120, 28, 26)
 const COLOR_FRAME := Color("#382114")
 const COLOR_FRAME_LIT := Color("#87593b")
 ## Used when there's no art.
 const COLOR_PANEL := Color("#b08657")
+## How thick the door looks once it swings out of its frame, in pixels.
+const PANEL_THICKNESS: float = 4.0
 const COLOR_OPENING := Color("#1c1410")
 ## Used when no opening_height is given.
 const DEFAULT_HEIGHT: float = 26.0
@@ -36,4 +38,5 @@ func _draw() -> void:
 
 
 func _draw_panel(canvas: Node2D, hinge: Vector2, tip: Vector2) -> void:
-	draw_art_panel(canvas, hinge, tip, get_height(DEFAULT_HEIGHT), PANEL_REGION, COLOR_PANEL)
+	draw_art_panel(
+			canvas, hinge, tip, get_height(DEFAULT_HEIGHT), PANEL_REGION, COLOR_PANEL, PANEL_THICKNESS)

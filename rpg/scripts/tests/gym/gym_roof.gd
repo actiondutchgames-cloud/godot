@@ -1,7 +1,7 @@
 class_name GymRoof
 extends Node2D
 ## Draws the roof of one building in the Gym: a gabled roof of red shingles
-## over the building's walls, ridge running east-west (house.png). The back
+## over the building's walls, ridge running east-west (prop_house.png). The back
 ## slope is in shade, the front slope lit, with a fascia board along the eave
 ## that throws a soft shadow on the wall below.
 ##
@@ -9,7 +9,7 @@ extends Node2D
 ## which keeps characters inside (and behind) the building hidden while it
 ## shows. The InteriorView mechanic hides it while the player is inside.
 
-## Parts of house.png (tools/sprite_gen/build_tiles.py → build_house()). The
+## Parts of prop_house.png (tools/sprite_gen/build_tiles.py → build_house()). The
 ## shingles tile every way; the ridge and eave tile along the roof.
 const FRONT_REGION := Rect2(0, 96, 64, 24)
 const BACK_REGION := Rect2(64, 96, 64, 24)
@@ -32,7 +32,7 @@ var lift: float = 32.0
 var rise: float = 12.0
 ## How far the roof sticks out past the walls, in pixels.
 var overhang: float = 2.0
-## house.png, or null for plain colours.
+## prop_house.png, or null for plain colours.
 var texture: Texture2D
 
 

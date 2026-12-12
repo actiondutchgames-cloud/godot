@@ -78,6 +78,6 @@ Full four-tone values for each set are in `tools/sprite_gen/palettes.py`, the so
 ## Open questions (TBD)
 
 - Environment palette: a first set of its own is in WorldArt.md → "Environment colours" (softer than clothes so characters stand out). Claude's working choice: confirm or change.
-- Lighting or time-of-day tints, and whether they affect sprites.
+- Lighting: a day/night colour grade and shadows that move with the sun are in place (2026-12-11, [DayNight.md](DayNight.md)); the grade covers everything, sprites included. The art's own shading stays lit from the left. Lights at night (lanterns, windows) **TBD**.
 - UI style, icon size and fonts.
 - Monster families and any family-specific rules.

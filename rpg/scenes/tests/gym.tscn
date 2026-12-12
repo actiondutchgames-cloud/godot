@@ -41,10 +41,13 @@
 [ext_resource type="Resource" path="res://data/items/apple.tres" id="29_apple"]
 [ext_resource type="PackedScene" path="res://scenes/world/tree.tscn" id="40_tree"]
 [ext_resource type="TileSet" path="res://assets/sprites/tiles/ground_tileset.tres" id="41_ground"]
-[ext_resource type="Texture2D" path="res://assets/sprites/tiles/cliff.png" id="42_cliff"]
-[ext_resource type="Texture2D" path="res://assets/sprites/tiles/stairs.png" id="43_stairs"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/house.png" id="44_house"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/fence.png" id="45_fence"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_cliff.png" id="42_cliff"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_stairs.png" id="43_stairs"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/prop_house.png" id="44_house"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/prop_fence.png" id="45_fence"]
+[ext_resource type="PackedScene" path="res://scenes/world/day_night.tscn" id="46_day_night"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/time_of_day.gd" id="47_time_of_day"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/weather.gd" id="48_weather"]
 
 [node name="Gym" type="Node2D"]
 texture_filter = 1
@@ -165,6 +168,9 @@ item = ExtResource("34_leather_pouch")
 unique_name_in_owner = true
 zoom = Vector2(3.3333333, 3.3333333)
 
+[node name="DayNight" parent="." instance=ExtResource("46_day_night")]
+unique_name_in_owner = true
+
 [node name="Mechanics" type="Node" parent="."]
 unique_name_in_owner = true
 
@@ -195,7 +201,14 @@ script = ExtResource("18_inventory_mechanic")
 [node name="StatTraining" type="Node" parent="Mechanics"]
 script = ExtResource("33_stat_training")
 
+[node name="TimeOfDay" type="Node" parent="Mechanics"]
+script = ExtResource("47_time_of_day")
+
+[node name="Weather" type="Node" parent="Mechanics"]
+script = ExtResource("48_weather")
+
 [node name="UI" type="CanvasLayer" parent="."]
+layer = 2
 
 [node name="SafeArea" type="Control" parent="UI"]
 layout_mode = 3

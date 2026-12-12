@@ -1,0 +1,104 @@
+[gd_resource type="Resource" script_class="DayNightSettings" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/day_night_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://scripts/resources/time_of_day_grade.gd" id="2_grade"]
+
+[sub_resource type="Resource" id="grade_dawn"]
+script = ExtResource("2_grade")
+progress = 0.0
+tint = Color(1.0, 0.84, 0.66, 1)
+glow = Color(0.34, 0.2, 0.08, 1)
+saturation = 0.95
+shadow_strength = 0.0
+
+[sub_resource type="Resource" id="grade_golden_morning"]
+script = ExtResource("2_grade")
+progress = 0.06
+tint = Color(1.0, 0.85, 0.63, 1)
+glow = Color(0.2, 0.11, 0.03, 1)
+saturation = 1.0
+shadow_strength = 0.26
+
+[sub_resource type="Resource" id="grade_warm_morning"]
+script = ExtResource("2_grade")
+progress = 0.18
+tint = Color(1.0, 0.94, 0.79, 1)
+glow = Color(0.08, 0.05, 0.0, 1)
+saturation = 1.05
+shadow_strength = 0.32
+
+[sub_resource type="Resource" id="grade_summer_day"]
+script = ExtResource("2_grade")
+progress = 0.35
+tint = Color(1.0, 1.0, 0.97, 1)
+glow = Color(0.0, 0.0, 0.0, 1)
+saturation = 1.08
+shadow_strength = 0.35
+
+[sub_resource type="Resource" id="grade_summer_afternoon"]
+script = ExtResource("2_grade")
+progress = 0.7
+tint = Color(1.0, 1.0, 0.97, 1)
+glow = Color(0.0, 0.0, 0.0, 1)
+saturation = 1.08
+shadow_strength = 0.35
+
+[sub_resource type="Resource" id="grade_warm_evening"]
+script = ExtResource("2_grade")
+progress = 0.84
+tint = Color(1.0, 0.92, 0.77, 1)
+glow = Color(0.08, 0.04, 0.0, 1)
+saturation = 1.05
+shadow_strength = 0.32
+
+[sub_resource type="Resource" id="grade_sunset"]
+script = ExtResource("2_grade")
+progress = 0.93
+tint = Color(1.0, 0.8, 0.8, 1)
+glow = Color(0.36, 0.12, 0.26, 1)
+saturation = 1.0
+shadow_strength = 0.22
+
+[sub_resource type="Resource" id="grade_dusk"]
+script = ExtResource("2_grade")
+progress = 1.0
+tint = Color(0.8, 0.62, 0.78, 1)
+glow = Color(0.16, 0.06, 0.14, 1)
+saturation = 0.9
+shadow_strength = 0.0
+
+[sub_resource type="Resource" id="grade_night"]
+script = ExtResource("2_grade")
+progress = 0.12
+tint = Color(0.48, 0.53, 0.82, 1)
+glow = Color(0.03, 0.04, 0.1, 1)
+saturation = 0.65
+shadow_strength = 0.1
+
+[sub_resource type="Resource" id="grade_late_night"]
+script = ExtResource("2_grade")
+progress = 0.85
+tint = Color(0.48, 0.53, 0.82, 1)
+glow = Color(0.03, 0.04, 0.1, 1)
+saturation = 0.65
+shadow_strength = 0.1
+
+[sub_resource type="Resource" id="grade_pre_dawn"]
+script = ExtResource("2_grade")
+progress = 0.96
+tint = Color(0.66, 0.6, 0.8, 1)
+glow = Color(0.1, 0.06, 0.1, 1)
+saturation = 0.75
+shadow_strength = 0.0
+
+[resource]
+script = ExtResource("1_settings")
+day_duration = 600.0
+night_duration = 180.0
+low_elevation_degrees = 18.0
+high_elevation_degrees = 60.0
+shadow_depth_scale = 0.6
+max_shadow_length = 2.5
+shadow_color = Color(0.137255, 0.137255, 0.239216, 1)
+day_grades = Array[ExtResource("2_grade")]([SubResource("grade_dawn"), SubResource("grade_golden_morning"), SubResource("grade_warm_morning"), SubResource("grade_summer_day"), SubResource("grade_summer_afternoon"), SubResource("grade_warm_evening"), SubResource("grade_sunset"), SubResource("grade_dusk")])
+night_grades = Array[ExtResource("2_grade")]([SubResource("grade_night"), SubResource("grade_late_night"), SubResource("grade_pre_dawn")])

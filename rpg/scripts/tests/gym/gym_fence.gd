@@ -1,13 +1,13 @@
 class_name GymFence
 extends Node2D
 ## One cell of fence in the Gym: a post in the middle and rails toward each
-## neighbouring fence (or gate). Draws itself (fence.png) and gives the same
+## neighbouring fence (or gate). Draws itself (prop_fence.png) and gives the same
 ## post and rails as solids, so what's drawn is what blocks.
 ##
 ## GymMap places it so it sorts at the middle of its cell, so characters north
 ## of it draw behind it and characters south of it in front.
 
-## Parts of fence.png (tools/sprite_gen/build_tiles.py → build_fence()): the
+## Parts of prop_fence.png (tools/sprite_gen/build_tiles.py → build_fence()): the
 ## post, outline included, its foot on its bottom row; both east-west rails
 ## from the post to the cell's side; one north-south rail, seen from above.
 const POST_REGION := Rect2(0, 0, 7, 20)
@@ -33,7 +33,7 @@ var tile: float = 32.0
 var ground: Vector2 = Vector2.ZERO
 ## Directions (Vector2i.LEFT, RIGHT, UP, DOWN) that connect to another fence.
 var connections: Array[Vector2i] = []
-## fence.png, or null for plain colours.
+## prop_fence.png, or null for plain colours.
 var texture: Texture2D
 
 ## The solids, worked out the first time they're asked for. A fence never

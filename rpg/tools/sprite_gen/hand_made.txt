@@ -1,0 +1,5 @@
+# Art drawn by hand: the generators in this folder never overwrite these files.
+# One path per line, from the project folder, e.g.
+#   assets/sprites/tiles/tile_cliff.png
+# Add a file here as soon as an artist's version replaces the generated one.
+# Guide: Documentation/ArtAssets.md

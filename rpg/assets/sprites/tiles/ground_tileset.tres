@@ -1,8 +1,8 @@
 [gd_resource type="TileSet" load_steps=7 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground.png" id="1_ground"]
-[ext_resource type="Texture2D" path="res://assets/sprites/tiles/water.png" id="2_water"]
-[ext_resource type="Texture2D" path="res://assets/sprites/tiles/grass_sway.png" id="3_sway"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_ground.png" id="1_ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_water.png" id="2_water"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_grass_sway.png" id="3_sway"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
 texture = ExtResource("1_ground")
@@ -2059,11 +2059,11 @@ texture_region_size = Vector2i(32, 32)
 tile_size = Vector2i(32, 32)
 terrain_set_0/mode = 0
 terrain_set_0/terrain_0/name = "Grass"
-terrain_set_0/terrain_0/color = Color(0.498, 0.702, 0.337, 1)
+terrain_set_0/terrain_0/color = Color(0.416, 0.663, 0.271, 1)
 terrain_set_0/terrain_1/name = "Dirt path"
-terrain_set_0/terrain_1/color = Color(0.780, 0.624, 0.424, 1)
+terrain_set_0/terrain_1/color = Color(0.929, 0.655, 0.416, 1)
 terrain_set_0/terrain_2/name = "Dark grass"
-terrain_set_0/terrain_2/color = Color(0.333, 0.565, 0.290, 1)
+terrain_set_0/terrain_2/color = Color(0.294, 0.541, 0.271, 1)
 terrain_set_0/terrain_3/name = "Water"
 terrain_set_0/terrain_3/color = Color(0.373, 0.624, 0.776, 1)
 sources/0 = SubResource("TileSetAtlasSource_ground")

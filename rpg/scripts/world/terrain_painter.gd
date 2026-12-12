@@ -11,8 +11,8 @@ extends RefCounted
 ## a random roll. Levels built from data (like the Gym's text layout) use it;
 ## levels painted by hand in the editor don't need it.
 ##
-## The tile set is read once, every atlas source of it (ground.png and the
-## animated water.png and grass_sway.png): every tile's terrain and its eight
+## The tile set is read once, every atlas source of it (tile_ground.png and the
+## animated tile_water.png and tile_grass_sway.png): every tile's terrain and its eight
 ## terrain peering bits give a "mask" of the neighbours that must be the same
 ## terrain (TileSet terrain mode "Match Corners and Sides", the 47-tile
 ## layout). A corner only counts when both sides next to it are the same

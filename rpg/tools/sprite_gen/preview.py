@@ -10,9 +10,10 @@ Edit LOOKS below to preview other combinations.
 from pathlib import Path
 import sys
 from PIL import Image
+import art_lock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from palettes import HAIR, SKIN, CLOTH, LEATHER
-from build_parts import ANIMS, W
+from build_parts import ANIMS, W, part_file
 
 HERE = Path(__file__).resolve().parent
 PARTS = HERE.parents[1] / "assets" / "sprites" / "characters" / "parts"
@@ -55,7 +56,7 @@ def bake(hair="short", hc="brown", eyes="plain", skin="light", top="tunic", tc="
     out = None
     for _, path, p in sorted(layers, key=lambda l: l[0]):
         if path.endswith("/none"): continue
-        im = Image.open(PARTS / f"{path}.png").convert("RGBA")
+        im = Image.open(PARTS / part_file(path)).convert("RGBA")
         if p: im = recolor(im, p)
         out = out or Image.new("RGBA", im.size, (0, 0, 0, 0))
         out.alpha_composite(im)
@@ -76,8 +77,8 @@ def full8(sheet):
 def animate(sheets, bg, scale=3, tick_ms=20, length_ms=1000):
     """GIF frames: one row per look; idle, walk and run blocks of 8 directions each.
     Draws the ground shadow under every frame and a dust puff where a run step lands."""
-    shadow = Image.open(EFFECTS / "ground_shadow.png").convert("RGBA")
-    dust = Image.open(EFFECTS / "dust_puff.png").convert("RGBA")
+    shadow = Image.open(EFFECTS / "fx_ground_shadow.png").convert("RGBA")
+    dust = Image.open(EFFECTS / "fx_dust_puff.png").convert("RGBA")
     dust_n = dust.width // dust.height
     run_start, run_n = next((s, n) for a, s, n in ANIMS if a == "run")
     block = W * 8 + 8

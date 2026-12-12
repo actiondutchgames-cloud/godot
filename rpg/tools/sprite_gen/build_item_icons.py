@@ -16,6 +16,7 @@ Needs Pillow.
 from pathlib import Path
 
 from PIL import Image
+import art_lock
 
 OUTLINE = (0x23, 0x23, 0x3D, 255)
 SIZE = 16
@@ -305,7 +306,7 @@ def build(name, overrides, text):
             colour = shadow if (is_right_edge and shadow) else base
             image.putpixel((x, y), hex_rgba(colour))
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    image.save(OUT_DIR / f"{name}.png")
+    art_lock.save(image, OUT_DIR / f"item_{name}.png")
 
 
 def main():

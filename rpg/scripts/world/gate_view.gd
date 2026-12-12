@@ -1,16 +1,18 @@
 class_name GateView
 extends PassageView
 ## Draws a low wooden gate: two fence posts and a slatted panel swinging on the
-## first post (art: fence.png). The panel is drawn standing up from its line on
+## first post (art: prop_fence.png). The panel is drawn standing up from its line on
 ## the ground, so it reads as turning in the 2.5D view.
 
-## Parts of fence.png (tools/sprite_gen/build_tiles.py → build_fence()): the
+## Parts of prop_fence.png (tools/sprite_gen/build_tiles.py → build_fence()): the
 ## post (outline included, its foot on its bottom row) and the gate panel.
 const POST_REGION := Rect2(0, 0, 7, 20)
 const PANEL_REGION := Rect2(0, 20, 26, 14)
 ## Used when there's no art.
 const COLOR_POST := Color("#5c3a22")
 const COLOR_PANEL := Color("#9a6a40")
+## How thick the gate looks once it swings off the fence line, in pixels.
+const PANEL_THICKNESS: float = 2.0
 ## Used when no opening_height is given.
 const DEFAULT_HEIGHT: float = 14.0
 const POST_WIDTH: float = 3.0
@@ -30,4 +32,5 @@ func _draw() -> void:
 
 
 func _draw_panel(canvas: Node2D, hinge: Vector2, tip: Vector2) -> void:
-	draw_art_panel(canvas, hinge, tip, get_height(DEFAULT_HEIGHT), PANEL_REGION, COLOR_PANEL)
+	draw_art_panel(
+			canvas, hinge, tip, get_height(DEFAULT_HEIGHT), PANEL_REGION, COLOR_PANEL, PANEL_THICKNESS)

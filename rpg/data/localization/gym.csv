@@ -11,3 +11,10 @@ gym.help.inventory,"I/B: inventory, C/Tab: character (drag items, right-click to
 gym.help.stat_training,P / M: level up into Physical / Mental (Shift: x{levels}). 1-6: into one substat once unlocked at {threshold} (debug),P / M : monter de niveau en Physique / Mental (Maj : x{levels}). 1-6 : dans une sous-statistique une fois débloquée à {threshold} (debug)
 gym.status,FPS {fps}   position {position}   cell {cell}   level {level} ({elevation})   facing {facing}   {animation},FPS {fps}   position {position}   case {cell}   niveau {level} ({elevation})   direction {facing}   {animation}
 gym.character_name,Adventurer,Aventurier
+gym.help.time_of_day,"N: time speed (x1, x10, x60, stopped)   hold , / .: scrub time (Shift: faster)","N : vitesse du temps (x1, x10, x60, arrêté)   , / . maintenu : faire défiler le temps (Maj : plus vite)"
+gym.time_of_day.day,Day {time} / {length}   {speed},Jour {time} / {length}   {speed}
+gym.time_of_day.night,Night {time} / {length}   {speed},Nuit {time} / {length}   {speed}
+gym.time_of_day.stopped,stopped,arrêté
+gym.help.weather,"J: weather (changes by itself, then held: clear, rain, fog)","J : météo (change d'elle-même, puis fixée : dégagé, pluie, brouillard)"
+gym.weather.auto,Weather: {weather} (changes by itself),Météo : {weather} (change d'elle-même)
+gym.weather.held,Weather: {weather} (held),Météo : {weather} (fixée)

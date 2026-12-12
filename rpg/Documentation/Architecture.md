@@ -59,16 +59,17 @@ res://
     items/           item entities' scripts (ItemPickup)
     ui/              screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) and UiStyle (shared UI colours and labels)
     utils/           static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput); see "Shared code"
-    world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView, TreeProp) and TerrainPainter (picks ground tiles from a TileSet's terrains)
+    world/           world entities' root and view scripts (Door, Gate, PassageView, DoorView, GateView, TreeProp), TerrainPainter (picks ground tiles from a TileSet's terrains), and the day/night cycle: DayNightCycle, ScreenGrade, ShadowLayer, shadows/ (shadow casters); see DayNight.md
     tests/           scripts for test scenes; gym/ = the Gym (GymLayout, GymBlockBuilder, GymMap…) and gym/mechanics/ = one script per mechanic
   assets/
     sprites/
-      characters/    character sprites; base_character.png is the template
+      characters/    character sprites; char_base.png is the template
         parts/       layered customization parts (animation sheets): body/ hair/ eyes/ tops/ bottoms/ footwear/
       effects/       ground shadow and dust puff (built by tools/sprite_gen/build_effects.py)
       items/         16×16 item icons (placeholders, built by tools/sprite_gen/build_item_icons.py)
-      tiles/         ground tiles (ground.png + ground_tileset.tres), stairs.png, cliff.png (built by tools/sprite_gen/build_tiles.py, see WorldArt.md)
-      world/         world props: trees.png, tree_shadow.png (same script)
+      tiles/         ground tiles (tile_ground.png + ground_tileset.tres), tile_stairs.png, tile_cliff.png (built by tools/sprite_gen/build_tiles.py, see WorldArt.md)
+      world/         world props: prop_trees.png, prop_house.png, prop_fence.png (same script); prop_tree_shadow.png is unused since the day/night shadows (DayNight.md)
+    shaders/         .gdshader files: screen_grade (day/night colour grade), world_shadow (cast shadows)
                      (other asset folders, e.g. audio/, fonts/: TBD)
   Documentation/
   tools/             not game content; has a .gdignore so Godot skips it

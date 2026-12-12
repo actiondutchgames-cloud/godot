@@ -6,6 +6,9 @@ extends Node2D
 ## each one adds its own controls and a line in the help panel. See
 ## Documentation/Gym.md for how to add a mechanic.
 ##
+## The day/night cycle (DayNight) and its weather grade the screen by
+## themselves; the Gym passes their light on to the map's shadows.
+##
 ## Input is read directly (MoveInput) so project.godot needs no input actions
 ## yet.
 ##
@@ -35,6 +38,8 @@ var _status_format: String = ""
 @onready var _player: GridCharacter = %Player
 @onready var _player_elevation: ElevationView = %Elevation
 @onready var _camera: Camera2D = %Camera
+@onready var _day_night: DayNightCycle = %DayNight
+@onready var _weather: WeatherCycle = $DayNight/Weather
 @onready var _mechanics: Node = %Mechanics
 @onready var _status: Label = %Status
 @onready var _help: Label = %Help
@@ -52,7 +57,11 @@ func _ready() -> void:
 	_player.get_solids = _map.get_solids
 	_player_elevation.level_height = _map.level_height
 	_player.place_at(_map.player_start)
-	var context := GymContext.new(_player, _map, _camera, options, default_appearance)
+	_day_night.changed.connect(_update_light)
+	_weather.changed.connect(_update_light)
+	_update_light()
+	var context := GymContext.new(
+			_player, _map, _camera, _day_night, _weather, options, default_appearance)
 	context.rebake_player()
 	_set_up_mechanics(context)
 	_update_text()
@@ -78,6 +87,20 @@ func _notification(what: int) -> void:
 	# Also sent when entering the tree, before the nodes below are ready.
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		_update_text()
+
+
+## Moves the map's shadows with the sun (or moon) and fades them by the time
+## of day and the weather (clouds soften them).
+func _update_light() -> void:
+	if _day_night.settings == null:
+		return
+	var strength: float = _day_night.get_grade().shadow_strength * _weather.get_state().shadow_scale
+	_map.set_light(
+			_day_night.get_shadow_offset(),
+			_day_night.get_shadow_across(),
+			strength,
+			_day_night.settings.shadow_color,
+	)
 
 
 ## Sets up every mechanic that's switched on.

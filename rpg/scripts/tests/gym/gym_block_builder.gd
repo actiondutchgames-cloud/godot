@@ -12,9 +12,9 @@ extends RefCounted
 ## character behind it is hidden.
 ##
 ## With art set (set_art()), outdoor block tops are grass tiles, front faces
-## are earth cliffs (cliff.png, a grassy lip on the top segment) and ramps are
-## stone stairs (stairs.png). Building walls are half-timbered plaster on a
-## stone footing, with timber wall tops (house.png).
+## are earth cliffs (tile_cliff.png, a grassy lip on the top segment) and ramps are
+## stone stairs (tile_stairs.png). Building walls are half-timbered plaster on a
+## stone footing, with timber wall tops (prop_house.png).
 ##
 ## It also remembers every shape it made, with the height of its block, so
 ## set_materials() can give them a material per height (the see-through
@@ -34,16 +34,7 @@ const COLOR_HOUSE_TOP := Color("#6b4630")
 const COLOR_HOUSE_FRONT := Color("#e6d9bc")
 ## The edges of a house's wall tops, with or without art: dark timber.
 const COLOR_HOUSE_EDGE := Color("#382114")
-## With art: the seam between stacked cliff segments (the cliff "detail"
-## tone).
-const COLOR_CLIFF_SEAM := Color("#4e3a2b")
-## The shadow a cliff casts on the ground to its right (light comes from the
-## left): see-through navy, this wide per level of drop, in pixels.
-const COLOR_CLIFF_SHADOW := Color(0.137, 0.137, 0.239, 0.28)
-const CLIFF_SHADOW_PER_LEVEL: float = 5.0
-## The shadows sit on the floor: over the ground, under everything that stands.
-const CLIFF_SHADOW_Z_INDEX: int = GymMap.FLOOR_Z_INDEX + 1
-## Size of one segment of cliff.png. Columns (frames): the top segment and a
+## Size of one segment of tile_cliff.png. Columns (frames): the top segment and a
 ## face only one level high (lip and foot), each with a grass lip (a ledge's
 ## front: an edge you can jump down from) or a plain earth lip (any other
 ## cliff), a middle segment and the bottom segment (its foot is shaded, with
@@ -61,7 +52,7 @@ const CLIFF_END_BITS: Dictionary[Vector2i, int] = {
 	Vector2i.LEFT: 1,
 	Vector2i.RIGHT: 2,
 }
-## Under the segments, cliff.png has 32x32 overlays for a raised grass top,
+## Under the segments, tile_cliff.png has 32x32 overlays for a raised grass top,
 ## each drawn over the whole top. First the rims (outline, earth edge, grass
 ## lip) along the sides that drop away, all of them in one frame so their
 ## corners join in a curve: the frame is the sum of the bits of those sides.
@@ -97,9 +88,16 @@ const CLIFF_FRONT_FILLETS: Dictionary[Vector2i, int] = {
 const CLIFF_FILLET_RADIUS: float = 12.0
 ## Grass rows at the bottom of a face segment: CLIFF_FOOT_ROWS in build_tiles.py.
 const CLIFF_FOOT_ROWS: float = 3.0
-## house.png (tools/sprite_gen/build_tiles.py → build_house()): wall face
+## Rows at the bottom of a cliff standing on the floor that are shaded like
+## the ground in shadow (ShadowLayer.get_contact_material()): the grassy foot
+## and the tufts poking up from it (build_tiles.py, cliff_segment()). The foot
+## is part of the face, drawn over the floor's shadows, so without this it
+## would stay lit while the ground beside it is in shadow. The sun always
+## arcs over the back, so a face's foot is always on its shadow side.
+const CLIFF_FOOT_SHADE_ROWS: float = 5.0
+## prop_house.png (tools/sprite_gen/build_tiles.py → build_house()): wall face
 ## segments the size of CLIFF_SEGMENT, columns the frames below and rows the
-## open ends (CLIFF_END_BITS, as in cliff.png); then the wall top and the two
+## open ends (CLIFF_END_BITS, as in tile_cliff.png); then the wall top and the two
 ## indoor floor tiles.
 const HOUSE_FRAME_TOP: int = 0
 const HOUSE_FRAME_WINDOW: int = 1
@@ -108,7 +106,7 @@ const HOUSE_FRAME_BOTTOM: int = 3
 const HOUSE_FRAME_SINGLE: int = 4
 const HOUSE_WALL_TOP_REGION := Rect2(0, 64, 32, 32)
 const HOUSE_FLOOR_REGIONS: Array[Rect2] = [Rect2(32, 64, 32, 32), Rect2(64, 64, 32, 32)]
-## Size of one frame of stairs.png, and the frame for each direction a ramp
+## Size of one frame of tile_stairs.png, and the frame for each direction a ramp
 ## goes up toward.
 const STAIRS_FRAME := Vector2(32, 48)
 const STAIRS_FRAMES: Dictionary[Vector2i, int] = {
@@ -166,8 +164,9 @@ var _shape_levels: Dictionary[CanvasItem, int] = {}
 ## Returns the material for a block height: func(level: int) -> Material.
 ## Null (the default) draws walls plainly.
 var _material_for_level: Callable = func(_level: int) -> Material: return null
-## Holds the shadows cliffs cast on the ground. Made with the first one.
-var _shadows: Node2D
+## Where outdoor blocks add the shadows they cast (set_shadow_layer()). Null:
+## no shadows.
+var _shadows: ShadowLayer
 ## Building -> its south wall tops (and the top over its door), which cover its
 ## inside from this view. Hidden while the player is inside.
 var _inner_tops: Dictionary[int, Array] = {}
@@ -201,6 +200,12 @@ func set_art(
 	_cliff_texture = cliff_texture
 	_stairs_texture = stairs_texture
 	_house_texture = house_texture
+
+
+## Sets the layer outdoor blocks add their cast shadows to. Call before adding
+## blocks.
+func set_shadow_layer(shadows: ShadowLayer) -> void:
+	_shadows = shadows
 
 
 ## Adds a cell's front face, and its top or ramp if it has one. Not for door,
@@ -388,11 +393,11 @@ func _add_curved_face(piece: Node2D, cell: Vector2i, side: Vector2i, corner_x: f
 				_add_rect(piece, Rect2(x, bottom - CLIFF_FOOT_ROWS, 1.0, CLIFF_FOOT_ROWS), Color.WHITE, _cliff_texture, foot_region)
 			else:
 				_add_rect(piece, Rect2(x, segment_top, 1.0, _level_height), Color.WHITE, _cliff_texture, region)
-			if level > bottom_height:
-				_add_rect(piece, Rect2(x, segment_top + _level_height - 1.0, 1.0, 1.0), COLOR_CLIFF_SEAM)
+			if level == 0:
+				_add_foot_shade(piece, x, 1.0, bottom)
 
 
-## Returns the area of cliff.png that holds one rim overlay.
+## Returns the area of tile_cliff.png that holds one rim overlay.
 static func _get_rim_region(frame: int) -> Rect2:
 	return Rect2(frame * TILE, CLIFF_RIM_Y, TILE, TILE)
 
@@ -437,8 +442,9 @@ func _get_side_strip(area: Rect2, side: Vector2i) -> Rect2:
 
 
 ## Adds the front face of a cell, from the height of the cell in front of it up
-## to this cell's front edge: one wall segment per level, with a seam between
-## them, so stacked levels read as walls on top of walls.
+## to this cell's front edge: one wall segment per level. Placeholder walls get
+## a seam between them, so stacked levels read as walls on top of walls; cliff
+## art runs on from one segment into the next (WorldArt.md → "Cliff faces").
 func _add_faces(cell: Vector2i) -> void:
 	var bottom_height := _layout.get_edge_height(cell + Vector2i.DOWN, Vector2i.UP)
 	var top_height := _layout.get_edge_height(cell, Vector2i.DOWN)
@@ -453,7 +459,6 @@ func _add_faces(cell: Vector2i) -> void:
 	var color: Color = COLOR_LEDGE_FRONT if is_ledge_front else COLOR_WALL_FRONT
 	if is_house:
 		color = COLOR_HOUSE_FRONT
-	var seam_color: Color = COLOR_CLIFF_SEAM if is_cliff else COLOR_WALL_SEAM
 	var bottom := float((cell.y + 1) * TILE)
 	for level: int in range(bottom_height, top_height):
 		var segment_top: float = bottom - (level + 1) * _level_height
@@ -461,6 +466,10 @@ func _add_faces(cell: Vector2i) -> void:
 		if is_cliff:
 			var region := _get_face_region(cell, level, bottom_height, top_height)
 			_add_rect(face, area, Color.WHITE, _cliff_texture, region)
+			if level == 0:
+				_add_foot_shade(face, area.position.x, TILE, bottom)
+			# No seam: the art's grooves run on from one segment into the next.
+			continue
 		elif is_timbered:
 			var region := _get_house_face_region(cell, level, bottom_height, top_height)
 			_add_rect(face, area, Color.WHITE, _house_texture, region)
@@ -468,12 +477,30 @@ func _add_faces(cell: Vector2i) -> void:
 		else:
 			_add_rect(face, area, color)
 		if level > bottom_height:
-			# A dark seam where this segment sits on the one below.
+			# A dark seam where this segment sits on the one below (placeholder walls).
 			var seam := Rect2(area.position.x, area.end.y - 1.0, TILE, 1.0)
-			_add_rect(face, seam, seam_color)
+			_add_rect(face, seam, COLOR_WALL_SEAM)
 
 
-## Returns the part of cliff.png for the segment of a cell's face at a level.
+## Shades the foot of a cliff standing on the floor like the ground in shadow,
+## over width px from x (map space). bottom: the ground y. Does nothing without
+## a shadow layer.
+func _add_foot_shade(piece: Node2D, x: float, width: float, bottom: float) -> void:
+	if _shadows == null:
+		return
+	var shade := Polygon2D.new()
+	var area := Rect2(x, bottom - CLIFF_FOOT_SHADE_ROWS, width, CLIFF_FOOT_SHADE_ROWS)
+	var points := PackedVector2Array()
+	for point: Vector2 in ShapeUtils.rect_points(area):
+		points.append(point - piece.position)
+	shade.polygon = points
+	# Not a registered shape: it keeps its own material (the see-through
+	# circle's would replace it).
+	shade.material = _shadows.get_contact_material()
+	piece.add_child(shade)
+
+
+## Returns the part of tile_cliff.png for the segment of a cell's face at a level.
 ## The top segment has a lip: grass only on a ledge's front, which you can
 ## jump down, earth on any other cliff. The bottom one stands in the grass.
 ## Open ends (_is_open_face_end) pick the row.
@@ -491,7 +518,7 @@ func _get_face_region(cell: Vector2i, level: int, bottom_height: int, top_height
 	return Rect2(Vector2(frame, ends) * CLIFF_SEGMENT, CLIFF_SEGMENT)
 
 
-## Returns the part of house.png for the segment of a house wall's face at a
+## Returns the part of prop_house.png for the segment of a house wall's face at a
 ## level: a beam along the top segment, a stone footing on the bottom one, and
 ## a window in the top segment of every other bay of a building's outside
 ## (south) wall, not at its corners. Open ends pick the row, as for cliffs.
@@ -529,27 +556,18 @@ func _add_wall_top(piece: Node2D, area: Rect2, is_house: bool) -> void:
 		_add_rect(piece, area, COLOR_HOUSE_TOP if is_house else COLOR_WALL_TOP)
 
 
-## Adds the shadow an outdoor block casts on the ground to its right, if that
-## side drops: a strip as tall as the cell, wider the bigger the drop. Only
-## with cliff art; ramps and building walls cast none.
+## Adds the shadow an outdoor block casts on the ground: a box as tall as the
+## block, its shadow moving with the sun (ShadowLayer). Ramps cast none (the
+## block they lead up to does); buildings cast one for the whole house
+## (GymMap._add_roof()).
 func _add_cast_shadow(cell: Vector2i) -> void:
-	if _cliff_texture == null or _layout.is_ramp(cell) or _layout.is_part_of_building(cell):
+	if _shadows == null or _layout.is_ramp(cell) or _layout.is_part_of_building(cell):
 		return
-	var right := cell + Vector2i.RIGHT
-	var drop: int = _layout.get_height(cell) - _layout.get_edge_height(right, Vector2i.LEFT)
-	if drop <= 0 or _layout.get_height(right) > 0:
+	var height: int = _layout.get_height(cell)
+	if height <= 0:
 		return
-	if _shadows == null:
-		_shadows = Node2D.new()
-		_shadows.name = "CliffShadows"
-		_shadows.z_index = CLIFF_SHADOW_Z_INDEX
-		_shadows.set_meta(GymMap.BUILDING_META, -1)
-		_map.add_child(_shadows)
-	var width: float = minf(drop * CLIFF_SHADOW_PER_LEVEL, TILE)
-	var polygon := Polygon2D.new()
-	polygon.color = COLOR_CLIFF_SHADOW
-	polygon.polygon = ShapeUtils.rect_points(Rect2(right.x * TILE, cell.y * TILE, width, TILE))
-	_shadows.add_child(polygon)
+	var footprint := Rect2(Vector2(cell * TILE), Vector2.ONE * TILE)
+	_shadows.add_caster(BoxShadowCaster.new(footprint, height * _level_height))
 
 
 ## Returns true if the segment of a cell's face at a level shows its end on
@@ -600,7 +618,7 @@ func _add_ramp(cell: Vector2i) -> void:
 	_add_polygon(ramp, _get_ramp_side(cell, up), COLOR_WALL_FRONT)
 
 
-## Draws a ramp as stone stairs from stairs.png: the frame for its direction
+## Draws a ramp as stone stairs from tile_stairs.png: the frame for its direction
 ## stretched over its sloped surface (corners, in CELL_CORNERS order), and for
 ## east and west ramps the stone wall under the high side.
 func _add_stairs(ramp: Node2D, cell: Vector2i, up: Vector2i, corners: PackedVector2Array) -> void:

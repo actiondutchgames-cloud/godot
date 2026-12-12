@@ -20,6 +20,7 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | Player/Interactor | `scripts/components/interaction/interactor_component.gd` (`InteractorComponent`) | Component: finds the door, gate, item or other interactable in reach |
 | Player/Inventory, Player/Equipment, Player/Stats | `scripts/components/inventory/`, `scripts/components/stats/` | Components: the player's bag (20 slots), what they're wearing, and their stats with equipment bonuses (Items.md) |
 | Pickup_* (under Map) | `scenes/items/item_pickup.tscn` | Fourteen test items lying in a row along the top of the room (row 2, cells 6–19): one for each equipment slot type, two accessories, an apple (consumable), a book (quest item), a rusty dagger (a second weapon, to try comparisons) and two leather pouches (containers, +5 bag slots each; there's one container slot, so the second is for trying a swap). Walk up to one to see its tooltip; F picks it up |
+| DayNight | `scenes/world/day_night.tscn` (`DayNightCycle`, `WeatherCycle`, `ScreenGrade`) | The day/night clock, the weather (Weather.md) and the screen's colour grade. The Gym passes its light to the map's shadows (DayNight.md). Starts at sunrise |
 | Mechanics | `gym_mechanic.gd` (`GymMechanic`) | Base for each optional mechanic |
 
 ### Controls
@@ -38,6 +39,8 @@ The Gym is the sandbox room for trying out mechanics. It grows over time: each n
 | P / M | Debug level-up: the level's points (3 up to level 10, 6 to 30, 9 after) into Physical / Mental, split evenly across its substats (Shift: ten levels). At 100 base the attribute's substats unlock (Stats.md). Works with the character screen open | `StatTraining` |
 | 1–6 | Debug level-up: the level's points straight into Strength, Constitution, Dexterity, Intelligence, Will or Faith, once that attribute is unlocked | `StatTraining` |
 | I or B | Open or close the inventory: bag, search, Sort, container slot, gold. Esc closes both screens. The Gym is dimmed and paused while either is open. Drag items between slots, also from one screen to the other; right-click or double-click equips a bag item or takes off a worn one. Hover over an item to see its tooltip, side by side with what you wear in that slot | `Inventory` |
+| N / hold , or . | Time of day: N steps the speed (x1, x10, x60, stopped); hold , or . to scrub time back or forward (Shift: 4× faster). A clock top right shows day or night, how far through and the speed | `TimeOfDay` |
+| J | Weather: steps through changes by itself → hold clear → hold rain → hold fog. A line under the clock shows it | `Weather` |
 | C or Tab | Open or close the character screen: name, equipment and the scrolling stats list. Can be open next to the inventory | `Inventory` |
 | — | Walking into a building hides its roof and its south wall's top, and darkens everything outside it, and the camera eases out a little; walking out brings them back and zooms back in (no key). In the doorway the player disappears into the dark opening | `InteriorView` |
 
@@ -77,8 +80,8 @@ Buildings are found from the indoor floor, so a building needs at least one `,` 
 |---|---|---|---|
 | Map | `tree_scene` | `scenes/world/tree.tscn` | Scene placed on `T` / `Y` cells |
 | Map → Art | `ground_tileset` | `assets/sprites/tiles/ground_tileset.tres` | Ground tiles. Empty: the old placeholder checkerboard |
-| Map → Art | `cliff_texture`, `stairs_texture` | `cliff.png`, `stairs.png` | Block faces and stairs. Empty: placeholder colours. Block tops are grass when `ground_tileset` is set |
-| Map → Art | `house_texture`, `fence_texture` | `house.png`, `fence.png` | Building walls, floors and roofs; fences. Empty: placeholder colours. Doors and gates take theirs from `art` on their scene's `View` node |
+| Map → Art | `cliff_texture`, `stairs_texture` | `tile_cliff.png`, `tile_stairs.png` | Block faces and stairs. Empty: placeholder colours. Block tops are grass when `ground_tileset` is set |
+| Map → Art | `house_texture`, `fence_texture` | `prop_house.png`, `prop_fence.png` | Building walls, floors and roofs; fences. Empty: placeholder colours. Doors and gates take theirs from `art` on their scene's `View` node |
 
 How often flowers and strands show is set in the tile set (WorldArt.md → "Decorations").
 
@@ -107,6 +110,18 @@ How often flowers and strands show is set in the tile set (WorldArt.md → "Deco
 | Pickup_* | `item` | — | Which item lies there (any `.tres` in `data/items/`) |
 
 To add an item to the room, instance `scenes/items/item_pickup.tscn` under **Map**, set its **Item**, and place it at a cell's centre minus 14 px in y (cell (x, y) → position (x·32 + 16, y·32 + 2)). Floor only for now.
+
+### Tuning the day and night
+
+| Node | Setting | Default | Effect |
+|---|---|---|---|
+| DayNight | `settings` | `data/world/day_night.tres` | Day and night lengths (600 s, 180 s), the sun's path, shadow colour and the colour grade keys (DayNight.md) |
+| DayNight | `start_time` | 0 (sunrise) | Seconds after sunrise the Gym starts at (300 = midday, 600 = sunset) |
+| DayNight | `speed` | 1 | How fast time runs. The `TimeOfDay` mechanic sets it with N |
+| Mechanics/TimeOfDay | `scrub_speed` | 60 | Seconds of the cycle per real second while , or . is held |
+| DayNight/Weather | `settings` | `data/world/weather.tres` | The weathers, how often and how long, their looks (Weather.md) |
+
+The Gym's UI is canvas layer 2, above the grade (layer 1), so the help text isn't tinted.
 
 ### Tuning buildings and interaction
 

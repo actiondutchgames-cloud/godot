@@ -27,7 +27,10 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/Architecture.md` | Creating files/folders, scenes, autoloads, Resource classes, components (behaviour on NPCs, enemies, items, doors), or wiring systems together |
 | `Documentation/CodeStyle.md` | Writing or reviewing any GDScript (includes the reuse / no-duplication and performance rules) |
 | `Documentation/ArtStyle.md` | Making or editing any art: overall style, palette, colour rules |
+| `Documentation/ArtAssets.md` | Adding, naming, renaming or replacing any art file: the naming pattern, every file's size and layout, the hand-made lock |
 | `Documentation/WorldArt.md` | Changing ground tiles (grass, paths, dark grass, water), stairs, cliffs or trees, the tile generator `tools/sprite_gen/build_tiles.py`, or `TerrainPainter` / `TreeProp` |
+| `Documentation/DayNight.md` | The day/night cycle: its lengths and colour grade (`data/world/day_night.tres`), the sun's path, cast shadows that move with the sun (`ShadowLayer`, shadow casters) |
+| `Documentation/Weather.md` | Weather (rain, fog): how often it comes (`data/world/weather.tres`), how it looks over the day/night grade, `WeatherCycle` |
 | `Documentation/CharacterArt.md` | Changing character sprites, animation, customization parts, or the sprite generator in `tools/sprite_gen/` |
 | `Documentation/CharacterController.md` | Character movement (free movement, 8-direction sprites, walk/run, `GridCharacter`) |
 | `Documentation/World.md` | The tile grid, levels, terrain, blocking, height levels (ramps, ledges, stacked walls), buildings, doors, gates, fences |
@@ -47,13 +50,14 @@ res://
     npcs/
     items/           # item_pickup.tscn (one scene for every item on the ground)
     ui/              # screens and popups (inventory_screen.tscn, character_screen.tscn, pause_menu.tscn, settings_panel.tscn)
-    world/           # world entities (door.tscn, gate.tscn, tree.tscn)
+    world/           # world entities (door.tscn, gate.tscn, tree.tscn, day_night.tscn)
     tests/           # test scenes (gym.tscn is the main sandbox)
   data/              # .tres data resources, grouped by kind
     characters/      # player customization options + default look
     npcs/
     items/           # one ItemData .tres per item
     localization/    # the localization database: ui.csv, items.csv, gym.csv (key, en, fr…)
+    world/           # world settings: day_night.tres (day/night lengths and colour grade), weather.tres
     quests/
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
@@ -64,16 +68,18 @@ res://
     ui/              # Screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup,
                      #   PauseMenu, SettingsPanel, LocalizedLabel, LocalizedButton) + UiStyle, SafeArea
     utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity, LocalizationDB, GameSettings)
-    world/           # World entities' scripts (Door, Gate and their views, TreeProp) and TerrainPainter
+    world/           # World entities' scripts (Door, Gate and their views, TreeProp), TerrainPainter, and the
+                     #   day/night cycle and weather (DayNightCycle, WeatherCycle, ScreenGrade, ShadowLayer; shadows/: shadow casters)
     tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
   assets/
     sprites/
-      characters/    # Character sprites (base_character.png is the template)
+      characters/    # Character sprites (char_base.png is the template)
         parts/       # Layered player customization parts: 44×5 animation sheets (grey palette keys)
       effects/       # Ground shadow and dust puff (tools/sprite_gen/build_effects.py)
       items/         # 16×16 item icons (placeholders from tools/sprite_gen/build_item_icons.py)
       tiles/         # Ground, water and swaying grass tiles + ground_tileset.tres, stairs, cliffs (tools/sprite_gen/build_tiles.py)
-      world/         # World props: trees and their shadow, houses, fences (same script)
+      world/         # World props: trees, houses, fences (same script)
+    shaders/         # .gdshader files (screen_grade, world_shadow)
   Documentation/     # Design + technical docs (markdown)
   tools/             # Not game content (.gdignore). sprite_gen/ = sprite generators (characters, items, tiles)
   .claude/           # Claude settings and skills (gitignored)
@@ -81,6 +87,14 @@ res://
 Full details and rationale live in `Documentation/Architecture.md`.
 
 **Claude files and outputs stay out of git.** `Claude outputs/`, `.claude/` and `CLAUDE.local.md` are gitignored. Previews, comparisons and other scratch output go in `Claude outputs/`. Any art Claude makes that the game actually uses is a real asset: put it under `assets/` in the matching folder (e.g. `assets/sprites/characters/parts/<slot>/`), never in `Claude outputs/`.
+
+## Art files: named so an artist can replace them (owner, 2026-12-12)
+
+Applies to every sprite sheet and art file, now and later. Details in `Documentation/ArtAssets.md`.
+- **Name:** `<type>_<subject>[_<variant>].png`, snake_case, with the type prefix `char_`, `fx_`, `item_`, `tile_` or `prop_` (e.g. `char_hair_spiky.png`, `item_iron_sword.png`). A new kind of art needs a new prefix: ask, then add it to ArtAssets.md.
+- **Never rename or resize a file the game uses.** Code reads frames by position; changing a sheet's size or grid is a code change (ask first).
+- **List every new art file** in ArtAssets.md → "Every art file" (size, layout, generator).
+- **Generators save through `tools/sprite_gen/art_lock.py`** (`art_lock.save(image, path)`), never `image.save()`, so files listed in `tools/sprite_gen/hand_made.txt` (an artist's work) are never overwritten. Never paint over or regenerate a file listed there.
 
 ## Core data pattern
 

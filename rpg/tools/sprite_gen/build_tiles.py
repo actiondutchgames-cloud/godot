@@ -3,25 +3,25 @@ houses and fences.
 
 Run from anywhere:  python tools/sprite_gen/build_tiles.py
 Overwrites, in assets/sprites/tiles/:
-  ground.png           32x32 ground tiles (grass and dark grass with their variants,
+  tile_ground.png           32x32 ground tiles (grass and dark grass with their variants,
                        the 47 dirt path tiles and the 47 dark grass edge tiles)
-  water.png            the 47 water tiles (sunken water with earth banks), each with
+  tile_water.png            the 47 water tiles (sunken water with earth banks), each with
                        WATER_FRAMES ripple frames side by side
-  grass_sway.png       the decorated grass tiles (tall grass, flowers), each with its
+  tile_grass_sway.png       the decorated grass tiles (tall grass, flowers), each with its
                        sway frames side by side
-  ground_tileset.tres  the Godot TileSet for ground.png, water.png and grass_sway.png, with terrains
+  ground_tileset.tres  the Godot TileSet for tile_ground.png, tile_water.png and tile_grass_sway.png, with terrains
                        set up so Godot's terrain painting picks the right edge tile
                        by itself (water tiles animate their ripples, decorated grass
                        sways now and then)
-  stairs.png           stone stairs for the four ramp directions (32x48 each)
-  cliff.png            the front face of a raised block, one 32x16 segment per level
+  tile_stairs.png           stone stairs for the four ramp directions (32x48 each)
+  tile_cliff.png            the front face of a raised block, one 32x16 segment per level
                        (top, middle, one-level and bottom segments, each with and
                        without its open ends), and the rims around a raised top
 and in assets/sprites/world/:
-  trees.png            a leafy tree and a pine (64x80 each)
-  tree_shadow.png      the soft shadow under a tree
-  house.png            house walls, wall top, indoor floor, roof and door
-  fence.png            fence post, rails and gate panel
+  prop_trees.png            a leafy tree and a pine (64x80 each)
+  prop_tree_shadow.png      the soft shadow under a tree
+  prop_house.png            house walls, wall top, indoor floor, roof and door
+  prop_fence.png            fence post, rails and gate panel
 Used in Godot by TerrainPainter (scripts/world/), TreeProp, the door and gate views and
 the Gym. See
 Documentation/WorldArt.md for the tile layout and how to add tiles.
@@ -31,6 +31,7 @@ from pathlib import Path
 import random
 
 from PIL import Image
+import art_lock
 
 PROJECT = Path(__file__).resolve().parents[2]
 TILES_OUT = PROJECT / "assets" / "sprites" / "tiles"
@@ -52,11 +53,13 @@ def tones(base, shadow, accent, detail):
 
 # Environment colour sets (ArtStyle.md -> "Environment colours"). The ground is a little
 # softer and less saturated than clothes, so characters stand out against it.
-GRASS = tones("#7fb356", "#68984a", "#9fcb6c", "#4f7d3b")
-DARK_GRASS = tones("#55904a", "#467c40", "#6aa65a", "#33602f")
-DIRT = tones("#c79f6c", "#a88052", "#dcbb8a", "#8a6640")
+GRASS = tones("#6aa945", "#538f3c", "#a3c75a", "#3b7244")
+DARK_GRASS = tones("#4b8a45", "#3d763f", "#63a050", "#2d5a3a")
+DIRT = tones("#eda76a", "#cf874f", "#fdc58d", "#a3603c")
+# The sand round a raised top is the path's dirt.
+SAND = DIRT
 STONE = tones("#b6ae9e", "#918a7c", "#d2cbbb", "#6c665c")
-CLIFF = tones("#8c6b4b", "#6e5139", "#a6855f", "#4e3a2b")
+CLIFF = tones("#b46a5a", "#8f5056", "#cb8a6e", "#5c3039")
 BARK = tones("#7a5234", "#5c3a22", "#9a6a40", "#3f2616")
 LEAVES = tones("#4f9446", "#3b7639", "#6fb35a", "#2a5a2e")
 PINE = tones("#3d7c52", "#2d6142", "#59a065", "#1f4733")
@@ -76,9 +79,9 @@ PEERING_NAMES = {N: "top_side", NE: "top_right_corner", E: "right_side",
                  W: "left_side", NW: "top_left_corner"}
 # Terrains in ground_tileset.tres. GymLayout uses the same numbers.
 TERRAIN_GRASS, TERRAIN_PATH, TERRAIN_DARK_GRASS, TERRAIN_WATER = 0, 1, 2, 3
-TERRAIN_INFO = [("Grass", "#7fb356"), ("Dirt path", "#c79f6c"), ("Dark grass", "#55904a"),
+TERRAIN_INFO = [("Grass", "#6aa945"), ("Dirt path", "#eda76a"), ("Dark grass", "#4b8a45"),
                 ("Water", "#5f9fc6")]
-# Atlas sources in ground_tileset.tres: ground.png, then water.png.
+# Atlas sources in ground_tileset.tres: tile_ground.png, then tile_water.png.
 SOURCE_GROUND, SOURCE_WATER, SOURCE_SWAY = 0, 1, 2
 # How often painting picks each full grass tile (Godot's tile probability).
 PLAIN_PROBABILITY = 1.0
@@ -410,7 +413,7 @@ def water_pool(mask, frame, seed):
 
 
 def build_water():
-    """water.png: the 47 water tiles and WATER_VARIANTS more full ones, two per row, each
+    """tile_water.png: the 47 water tiles and WATER_VARIANTS more full ones, two per row, each
     followed by its ripple frames. Returns it with the tile list for the TileSet, like
     build_ground()."""
     per_row = ATLAS_COLUMNS // WATER_FRAMES
@@ -440,7 +443,7 @@ SWAY_DURATIONS = (6.0, 0.15, 0.25, 0.15)
 
 
 def build_sway():
-    """grass_sway.png: the decorated grass tiles, then the decorated dark grass ones, two
+    """tile_grass_sway.png: the decorated grass tiles, then the decorated dark grass ones, two
     per row, each followed by its sway frames (SWAY_LEANS). Returns it with the tile list
     for the TileSet, like build_ground()."""
     per_row = ATLAS_COLUMNS // len(SWAY_LEANS)
@@ -462,7 +465,7 @@ def build_sway():
 # ---------------------------------------------------------------- ground atlas
 
 def build_ground():
-    """Lays out ground.png and returns it with the tile list for the TileSet:
+    """Lays out tile_ground.png and returns it with the tile list for the TileSet:
     (column, row, terrain, mask or None for a full tile, probability)."""
     grass_plain, _ = grass_set(GRASS, GRASS_SEED)
     dark_plain, _ = grass_set(DARK_GRASS, DARK_GRASS_SEED)
@@ -495,15 +498,15 @@ def build_ground():
 
 
 def tileset_text(ground_tiles, water_tiles, sway_tiles):
-    """The ground_tileset.tres: three atlas sources (ground.png; water.png, whose tiles
-    animate through their ripple frames together; grass_sway.png, whose tiles sway now and
+    """The ground_tileset.tres: three atlas sources (tile_ground.png; tile_water.png, whose tiles
+    animate through their ripple frames together; tile_grass_sway.png, whose tiles sway now and
     then, each from a random start) and one terrain set (Match Corners and Sides) with
     four terrains. Full tiles have every peering bit set to their terrain; edge tiles have
     their terrain where the neighbour is the same and grass where it isn't."""
     lines = ['[gd_resource type="TileSet" load_steps=7 format=3]', "",
-             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/ground.png" id="1_ground"]',
-             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/water.png" id="2_water"]',
-             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/grass_sway.png" id="3_sway"]', ""]
+             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_ground.png" id="1_ground"]',
+             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_water.png" id="2_water"]',
+             '[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_grass_sway.png" id="3_sway"]', ""]
     sources = (("ground", "1_ground", ground_tiles, (), False),
                ("water", "2_water", water_tiles, (WATER_FRAME_DURATION,) * WATER_FRAMES, False),
                ("sway", "3_sway", sway_tiles, SWAY_DURATIONS, True))
@@ -628,7 +631,7 @@ def _stair_cheeks(canvas, top, bottom):
 
 
 def build_stairs():
-    """stairs.png: north, south, east and west stairs side by side, 32x48 each."""
+    """tile_stairs.png: north, south, east and west stairs side by side, 32x48 each."""
     east = stairs_east()
     west = Canvas(TILE, STAIR_HEIGHT)
     west.image = east.image.transpose(Image.FLIP_LEFT_RIGHT)
@@ -641,26 +644,63 @@ def build_stairs():
 # ---------------------------------------------------------------- cliff faces
 
 SEGMENT = 16
-CLIFF_ROCKS = [(4, 6), (13, 9), (22, 5), (27, 11), (8, 12), (17, 3)]
 
+# ---- Cliff look (redrawn 2026-12-12 from the owner's reference images, style only) ----
+# A raised top is wrapped in a band of sand. Where the top drops to the left or right,
+# the navy outline sits outside the band with a sliver of the cliff's side wall between
+# them, and that sliver widens into the front face below, so the face turns the corner
+# into the side wall. On the back and front the navy outline runs straight outside the
+# sand (these are all edges you can't jump down; owner, 2026-12-12), so round every corner
+# one outline carries on unbroken into the next edge's. The face is warm
+# red earth with long dark streaks running down it and no seams between levels; the
+# outline runs round its ends and along its foot, rounded at the bottom corners.
 
-CLIFF_FOOT_TUFTS = [(1, "x.x"), (6, "x.x.x"), (13, "x.x"), (19, "x...x"), (26, "x.x")]
+# Sand band width (pixels in from the outer edge, past the outline and side wall) and how
+# its inner edge, against the grass, steps in and out along it: per pixel, repeating
+# every tile (ends 0 so tiles join).
+SAND_BAND = 4
+SAND_EDGE = [0, 0, 1, 1, 0, 0, -1, 0, 0, 1, 0, 0, 0, -1, -1, 0,
+             0, 0, 1, 0, 0, -1, 0, 0, 1, 1, 1, 0, 0, -1, 0, 0]
+# The outline wobbles out by a pixel here and there (per pixel along, repeating), so a
+# long side reads as earth and not a ruled line.
+OUTLINE_WOBBLE = [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+                  0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+# The side wall sliver between the outline and the sand on a left or right drop.
+WALL_SLIVER = 2
+# Dark green tufts along the grass side of the sand edge, and sand specks just inside the
+# grass: x positions along the edge (repeating every tile).
+EDGE_TUFTS = (3, 4, 11, 19, 20, 27)
+EDGE_SPECKS = (8, 23)
+# The face's dark streaks: (x, first row, length, width), the same in every segment and
+# wrapping round its 16 rows so stacked levels run on into each other. The bottom end of
+# each streak narrows to one pixel.
+FACE_STREAKS = [(1, 2, 9, 2), (6, 10, 8, 1), (9, 0, 6, 2), (14, 6, 10, 2), (19, 13, 7, 1),
+                (21, 1, 8, 2), (26, 8, 9, 2), (30, 14, 6, 1)]
+# A few lit flecks on the face (accent): (x, row).
+FACE_FLECKS = [(4, 5), (12, 12), (17, 3), (24, 14), (29, 6)]
+# Grass tufts that poke up over the outline at the face's foot: x positions.
+CLIFF_FOOT_TUFTS = (2, 9, 16, 23, 28)
+# Rows at the bottom of a face's foot that the outline of an open end stops above (kept
+# for GymBlockBuilder, which squeezes a curved face above them).
+CLIFF_FOOT_ROWS = 3
 
 
 def cliff_segment(seed, lip, foot, ends=()):
-    """One level of a raised block's front face: packed earth with stones and a dark strata
-    line. lip is the top segment's edge: "grass" (a lip of grass hanging over it: an edge
-    you can jump down from, a ledge), "earth" (a plain cliff lip: lit earth with a few
-    stones overhanging) or None (not the top segment). The bottom segment (foot) is shaded
-    where it meets the ground, with grass growing up against it, so the cliff sits in the
-    grass instead of stopping on a hard line. ends: the open ends ("left", "right") where
-    the face stops with nothing beside it; see _add_face_end()."""
-    rng = random.Random(seed)
+    """One level of a raised block's front face: warm red earth with long dark streaks
+    (FACE_STREAKS) that run on from one segment into the next. lip is the top segment's
+    edge: "grass" (a ledge you can jump down from: grass hangs over it, outlined), "earth"
+    (any other cliff: under the top's outlined front rim, a lit top edge) or None (not the top segment). The
+    bottom segment (foot) ends on the navy outline with grass tufts poking up over it.
+    ends: the open ends ("left", "right"), see _add_face_end()."""
     canvas = Canvas(TILE, SEGMENT, CLIFF["base"])
-    canvas.rect(0, 10, TILE, 1, CLIFF["shadow"])
-    for x, y in CLIFF_ROCKS:
-        x = (x + rng.randint(-2, 2)) % (TILE - 3)
-        canvas.stamp(x, y, ["ab", "bc"], {"a": CLIFF["accent"], "b": CLIFF["shadow"], "c": CLIFF["detail"]})
+    for sx, first, length, width in FACE_STREAKS:
+        for step in range(length):
+            y = (first + step) % SEGMENT
+            w = 1 if step >= length - 2 else width
+            for dx in range(w):
+                canvas.put((sx + dx) % TILE, y, CLIFF["shadow"])
+    for fx, fy in FACE_FLECKS:
+        canvas.put(fx, fy, CLIFF["accent"])
     if lip == "grass":
         for x in range(TILE):
             drop = 2 + (1 if FRINGE_WOBBLE[x] > 0 else 0) + (1 if x % 7 == 3 else 0)
@@ -670,59 +710,57 @@ def cliff_segment(seed, lip, foot, ends=()):
             canvas.put(x, drop, CLIFF["detail"])
         canvas.rect(0, 0, TILE, 1, GRASS["accent"])
     elif lip == "earth":
-        # The same earth as the rims on the other sides of the top: a lit edge, then a
-        # wobbly band of earth with a dark line under the bits that overhang.
+        # Under the front rim's outline, the face's top edge catches the light.
         for x in range(TILE):
-            overhang = FRINGE_WOBBLE[x] > 0
             canvas.put(x, 0, CLIFF["accent"])
-            canvas.put(x, 1, CLIFF["accent"] if overhang else CLIFF["base"])
-            canvas.put(x, 2, CLIFF["detail"] if overhang else CLIFF["base"])
     if foot:
-        # Grass covers the bottom two rows, with blades poking up into a dark contact
-        # line: the mirror of the grassy lip at the top.
+        # The outline along the foot, the face darker just above it, and grass tufts
+        # poking up over it.
+        canvas.rect(0, SEGMENT - 1, TILE, 1, OUTLINE)
         for x in range(TILE):
-            height = 2 + (1 if FRINGE_WOBBLE[(x + 9) % TILE] > 0 else 0)
-            for y in range(SEGMENT - height, SEGMENT):
-                canvas.put(x, y, GRASS["base"])
-            canvas.put(x, SEGMENT - height - 1, CLIFF["detail"])
-        for x, tuft in CLIFF_FOOT_TUFTS:
-            for dx, ch in enumerate(tuft):
-                if ch == "x":
-                    canvas.put(x + dx, SEGMENT - 5, GRASS["base"])
-                    canvas.put(x + dx, SEGMENT - 4, GRASS["base"])
+            if canvas.get(x, SEGMENT - 2) == CLIFF["base"]:
+                canvas.put(x, SEGMENT - 2, CLIFF["shadow"])
+        for x in CLIFF_FOOT_TUFTS:
+            canvas.put(x, SEGMENT - 1, GRASS["base"])
+            canvas.put(x + 1, SEGMENT - 1, GRASS["detail"])
+            canvas.put(x, SEGMENT - 2, GRASS["detail"])
     for side in ends:
         _add_face_end(canvas, side, lip, foot)
     return canvas
 
 
 def _add_face_end(canvas, side, lip, foot):
-    """The open end of a face: the navy outline down its edge, stopping above the grass at
-    the foot, and on the top segment the side rim's earth band carried down over the lip,
-    so the rim of the top turns the corner into the face instead of stopping on it."""
-    outer, inner = RIM_EARTH[side]
-    bottom = SEGMENT - CLIFF_FOOT_ROWS if foot else SEGMENT
-    for y in range(bottom):
-        x = 0 if side == "left" else TILE - 1
-        canvas.put(x, y, OUTLINE)
-    if lip is None:
-        return
-    for across, color in ((1, outer), (2, inner)):
-        x = across if side == "left" else TILE - 1 - across
-        for y in range(RIM):
-            canvas.put(x, y, color)
-        canvas.put(x, RIM, CLIFF["detail"] if across == 2 else color)
+    """The open end of a face: the navy outline down its edge (wobbling with the side
+    rim's outline above, so they join), the face beside it shaded on the right end and lit
+    on the left, and at the foot the corner rounded off: the outline steps in two pixels
+    over the bottom three rows, the ground showing outside it."""
+    def column(across):
+        return across if side == "left" else TILE - 1 - across
+
+    rows = SEGMENT - 3 if foot else SEGMENT
+    for y in range(rows):
+        out = OUTLINE_WOBBLE[(y + 16) % TILE] if lip is None else 0
+        for across in range(out):
+            canvas.put(column(across), y, CLEAR)
+        canvas.put(column(out), y, OUTLINE)
+        tone = CLIFF["accent"] if side == "left" else CLIFF["shadow"]
+        if lip == "earth" and y < 3 and canvas.get(column(out + 1), y) == SAND["base"]:
+            continue
+        canvas.put(column(out + 1), y, tone)
+    if foot:
+        # Rounded bottom corner: 1, 2 then 3 pixels cut away, ground (clear) outside.
+        for y, cut in ((SEGMENT - 3, 0), (SEGMENT - 2, 1), (SEGMENT - 1, 2)):
+            for across in range(cut):
+                canvas.put(column(across), y, CLEAR)
+            canvas.put(column(cut), y, OUTLINE)
+            if cut < 2:
+                canvas.put(column(cut + 1), y, OUTLINE if y == SEGMENT - 1 else CLIFF["shadow"])
 
 
-RIM = 4   # width of the cliff rim around a raised top, in pixels
+RIM = SAND_BAND + WALL_SLIVER + 3   # widest the rim gets, in pixels
 # Radius of the rounded corners where two rims meet, in pixels (owner's feedback,
 # 2026-12-11: rounded corners instead of two harsh lines meeting).
-RIM_CORNER_RADIUS = 5
-# Rows at the bottom of a face's foot that the outline of an open end stops above.
-CLIFF_FOOT_ROWS = 3
-# The rim's earth band on each side: (outer, inner) tones. Lit on the back and left,
-# shaded on the right (light from the left).
-RIM_EARTH = {"back": (CLIFF["accent"], CLIFF["base"]), "left": (CLIFF["accent"], CLIFF["base"]),
-             "right": (CLIFF["detail"], CLIFF["shadow"]), "front": (CLIFF["base"], CLIFF["accent"])}
+RIM_CORNER_RADIUS = 9
 # Combined rim frames: one per set of sides that drop away (bit 1 back, 2 left, 4 right,
 # 8 front). The front rim is for a cliff face you can't jump down; a ledge's front has
 # the grass lip on its face instead.
@@ -732,67 +770,81 @@ RIM_COMBOS = 16
 FILLET_RADIUS = 12
 
 
-def _rim_color(across, along, side, plain_lip):
-    """The colour of a rim pixel across pixels in from the edge (a float, rounded down),
-    along it at along, or None past the rim. plain_lip leaves out the wobbly grass lip
-    (near corners, where it would wobble against the curve)."""
-    outer, inner = RIM_EARTH[side]
-    lip = FRINGE_WOBBLE[along % TILE] > 0 and not plain_lip
+def _rim_color(across, along, side, plain_lip, wall=None):
+    """The colour of a rim pixel across pixels in from the outer edge (a float, rounded
+    down), along it at along, or None past the rim (the top's grass shows). side picks the
+    layers: every rim starts with the navy outline (wobbling out by a pixel now and then),
+    as these are all edges you can't jump down (owner, 2026-12-12: keep the outline on
+    them, so round a corner it runs on into the next edge's). "left" and "right" drops
+    then have the side wall sliver (lit on the left wall, shaded on the right); then the
+    sand. wall overrides how many pixels of sliver there are (round a corner it narrows
+    to nothing, while the outline carries on).
+    The sand's inner edge steps in and out against the grass, with dark green tufts and
+    a sand speck or two on the grass side; plain_lip keeps it even (near corners)."""
+    if wall is None:
+        wall = WALL_SLIVER if side in ("left", "right") else 0
+    a = along % TILE
     step = int(across)
-    if step <= 0:
+    if step < 0:
+        return None
+    # Only the side outlines wobble: along the back and front it runs straight, so it
+    # reads as one clean line and never lets the grass under the overlay show through.
+    outline_at = 0 if plain_lip or side in ("back", "front") else OUTLINE_WOBBLE[a]
+    if step < outline_at:
+        return CLEAR_GROUND
+    if step == outline_at:
         return OUTLINE
-    if step == 1:
-        return outer
-    if step == 2:
-        return inner
-    if step == 3:
-        return inner if lip else GRASS["shadow"]
-    if step == 4 and lip:
-        return GRASS["shadow"]
+    if step <= wall + outline_at:
+        return CLIFF["accent"] if side == "left" else CLIFF["shadow"]
+    step -= 1 + wall + outline_at
+    depth = SAND_BAND + (0 if plain_lip else SAND_EDGE[a])
+    if step < depth:
+        return SAND["base"]
+    if plain_lip:
+        return None
+    if step == depth and a in EDGE_TUFTS:
+        return GRASS["detail"]
+    if step == depth + 1 and a in EDGE_SPECKS:
+        return SAND["base"]
     return None
+
+
+# Where the outline wobbles out, the pixel outside it is the lower ground: plain grass.
+CLEAR_GROUND = None
 
 
 def cliff_rim(sides):
     """A 32x32 overlay for a raised block's grass top: the rim along every side that drops
-    away, drawn together so the corners where two meet are rounded, with the navy outline
-    running unbroken round them. Each side has the navy outline on the outside, a band of
-    earth (the cliff's edge, lit on the back and left, shaded on the right), then a wobbly
-    grass lip, so the top reads as the top of a cliff and not as flat grass. Outside the
-    curve of a rounded back corner it paints plain grass: the ground below, behind the
-    block. The front rim (a cliff you can't jump down) is the same band along the front
-    edge, with the outline between it and the face below; at a rounded front corner the
-    side's band runs on straight down into the face outside the curve.
-    sides is a RIM_* bit mask."""
+    away (_rim_color()), drawn together so where two meet at a back corner the band curves
+    round (radius RIM_CORNER_RADIUS) and the side wall of the side narrows to
+    nothing round the curve (the back has none) while the outline runs on round it; outside the curve it paints plain
+    grass, the ground behind. At a front corner the side's outline and wall run straight
+    down into the face's open end, and the front outline runs on to meet them. sides is a RIM_* bit mask."""
     canvas = Canvas(TILE, TILE)
     r = RIM_CORNER_RADIUS
-    # Rounded corners: (centre, side used for the colours, what fills outside the curve:
-    # None for the side's band carried on).
     corners = []
     if sides & RIM_BACK and sides & RIM_LEFT:
-        corners.append(((r, r), "back", GRASS["base"]))
+        corners.append((r, r))
     if sides & RIM_BACK and sides & RIM_RIGHT:
-        corners.append(((TILE - r, r), "right", GRASS["base"]))
-    if sides & RIM_FRONT and sides & RIM_LEFT:
-        corners.append(((r, TILE - r), "left", None))
-    if sides & RIM_FRONT and sides & RIM_RIGHT:
-        corners.append(((TILE - r, TILE - r), "right", None))
+        corners.append((TILE - r, r))
     for y in range(TILE):
         for x in range(TILE):
             px, py = x + 0.5, y + 0.5
             color = None
             corner = next((c for c in corners
-                           if (px < c[0][0]) == (c[0][0] < TILE / 2) and abs(px - c[0][0]) < r
-                           and (py < c[0][1]) == (c[0][1] < TILE / 2) and abs(py - c[0][1]) < r), None)
+                           if (px < c[0]) == (c[0] < TILE / 2) and abs(px - c[0]) < r
+                           and (py < c[1]) == (c[1] < TILE / 2) and abs(py - c[1]) < r), None)
             if corner is not None:
-                (cx, cy), side, outside = corner
-                across = r - math.hypot(px - cx, py - cy)
-                if across < 0 and outside is not None:
-                    color = outside
-                elif across < 0:
-                    # Front corner: the side's band runs on straight down into the face.
-                    color = _rim_color(min(x, TILE - 1 - x), y, side, True) or CLIFF["base"]
+                cx, cy = corner
+                distance = math.hypot(px - cx, py - cy)
+                across = r - distance
+                if across < 0:
+                    color = GRASS["base"]
                 else:
-                    color = _rim_color(across, x + y, side, True)
+                    toward_side = abs(px - cx) / max(distance, 0.001)
+                    side = "left" if cx < TILE / 2 else "right"
+                    wall = round(WALL_SLIVER * min(1.0, toward_side * 1.4) ** 2)
+                    color = _rim_color(across, x + y, side, True, wall)
             else:
                 edges = []
                 if sides & RIM_BACK:
@@ -805,17 +857,26 @@ def cliff_rim(sides):
                     edges.append((TILE - 1 - y, x, "front"))
                 if edges:
                     across, along, side = min(edges)
+                    if side == "front":
+                        across, along, side = min((e for e in edges if e[2] != "front" and e[0] < RIM),
+                                                  default=(across, along, side))
+                        if side != "front" and TILE - 1 - y == 0 and across >= 1:
+                            across, along, side = 0, x, "front"   # its outline runs on to the corner
                     near_corner = any(other != side and d < RIM + 1 for d, _, other in edges)
                     color = _rim_color(across, along, side, near_corner)
+                    if color is None and side != "front" and sides & RIM_FRONT and TILE - 1 - y < SAND_BAND:
+                        color = SAND["base"]   # the front band under a side rim's grass edge
             if color is not None:
                 canvas.put(x, y, color)
     return canvas
 
 
+
 def corner_notch(side):
     """The inner back corner ("left" or "right") of a raised top, where the two sides next
-    to it stay level but the diagonal drops away: the rims of the two neighbours meet here,
-    so it draws a quarter ring round the corner that joins them in a curve."""
+    to it stay level but the diagonal drops away: the side rim of the top behind and the
+    back rim of the top beside meet here, so it draws a quarter ring round the corner that
+    joins them in a curve, the side's wall tapering away round it while the outline runs on."""
     canvas = Canvas(TILE, TILE)
     cx = 0 if side == "left" else TILE
     for y in range(RIM + 1):
@@ -824,9 +885,13 @@ def corner_notch(side):
             if abs(px - cx) > RIM + 1:
                 continue
             across = math.hypot(px - cx, py)
-            # Nearer the back edge it's the back rim's colours, nearer the side the side's.
-            band = "back" if py < abs(px - cx) else side
-            color = _rim_color(across, x + y, band, True)
+            # Just under the side rim of the top behind (u > py) the band is still the
+            # side's, outline and wall and all; turning down toward the end of the back
+            # rim beside it, the wall narrows to nothing (the back has none); the outline runs on.
+            u = abs(px - cx)
+            sideness = u / max(across, 0.001)
+            wall = round(WALL_SLIVER * max(0.0, sideness * 1.6 - 0.6) ** 2)
+            color = _rim_color(across, x + y, side, True, wall)
             if color is not None:
                 canvas.put(x, y, color)
     return canvas
@@ -835,6 +900,23 @@ def corner_notch(side):
 def _distance_to_rect(px, py, x0, y0):
     """Distance from a point to the quarter plane x >= x0, y >= y0."""
     return math.hypot(max(0.0, x0 - px), max(0.0, y0 - py))
+
+
+def _arc_pixels(cx, cy, r, x0, y0):
+    """The pixels of a one-pixel line along the quarter circle of radius r round (cx, cy)
+    that bulges up and to the left, inside the box from (x0, y0) to the centre: where the
+    arc runs more up and down, the pixel nearest it in each row; where it runs more across,
+    the nearest in each column. So it steps cleanly, with no doubled pixels."""
+    pixels = set()
+    for y in range(y0, cy):
+        dy = cy - (y + 0.5)
+        if dy <= r / math.sqrt(2):
+            pixels.add((int(cx - math.sqrt(r * r - dy * dy)), y))
+    for x in range(x0, cx):
+        dx = cx - (x + 0.5)
+        if dx <= r / math.sqrt(2):
+            pixels.add((x, int(cy - math.sqrt(r * r - dx * dx))))
+    return pixels
 
 
 def front_fillet(side):
@@ -847,6 +929,11 @@ def front_fillet(side):
     corner and mirrored for the right."""
     canvas = Canvas(TILE, TILE)
     c, r = TILE // 2, FILLET_RADIUS
+    # The outline sits just outside the low ground, as on the straight rims: half a pixel
+    # out from the curve.
+    arc = _arc_pixels(c + r, c + r, r + 0.5, c - 1, c - 1)
+    # The side wall sliver follows the outline in clean one-pixel arcs too.
+    wall_arcs = [_arc_pixels(c + r, c + r, r + 0.5 + k, c - 1, c - 1) for k in range(1, WALL_SLIVER + 1)]
     for y in range(TILE):
         for x in range(TILE):
             px, py = x + 0.5, y + 0.5
@@ -857,9 +944,12 @@ def front_fillet(side):
             in_curve = px >= c and py >= c and px < c + r and py < c + r
             centre_distance = math.hypot(px - (c + r), py - (c + r))
             if in_curve:
-                if centre_distance < r:
+                if (x, y) in arc:
+                    canvas.put(x, y, OUTLINE)   # one clean line, no doubled pixels
+                    continue
+                if centre_distance < r + 0.5:
                     continue   # inside the curve: the face shows
-                across = centre_distance - r
+                across = max(1.0, centre_distance - r + 0.5)
             else:
                 across = min(_distance_to_rect(px, py, c + r, c), _distance_to_rect(px, py, c, c + r),
                              max(0.0, centre_distance - r))
@@ -868,7 +958,20 @@ def front_fillet(side):
             # The top beside shows its rim on the side facing the corner: mirrored below for
             # the right corner, so pick the colours that come out right after the flip.
             band = "front" if py < c + (px - c) else ("right" if side == "left" else "left")
-            color = _rim_color(across, x + y, band, True)
+            wall = None
+            if in_curve:
+                # Round the curve the side's wall narrows to nothing as it turns
+                # to face front, while the outline runs on round it.
+                turn = math.atan2(c + r - px, c + r - py) / (math.pi / 2)
+                band = "right" if side == "left" else "left"
+                wall = round(WALL_SLIVER * turn)
+            color = _rim_color(across, x + y, band, True, wall)
+            if in_curve and color in (CLIFF["accent"], CLIFF["shadow"]):
+                color = SAND["base"]   # the sliver goes only where its own arcs run
+            if in_curve:
+                for k, wall_arc in enumerate(wall_arcs, 1):
+                    if (x, y) in wall_arc and wall >= k:
+                        color = _rim_color(1.0, 0, band, True, WALL_SLIVER)
             if color is None:
                 # Inside the curve, and where the straight rims of the two tops ran before
                 # the curve took over, plain grass; elsewhere the tops' own grass shows.
@@ -915,7 +1018,7 @@ FACE_ENDS = ((), ("left",), ("right",), ("left", "right"))
 
 
 def build_cliff():
-    """cliff.png. Top four rows, 32x16 segments: columns are the frame (FACE_FRAMES), rows
+    """tile_cliff.png. Top four rows, 32x16 segments: columns are the frame (FACE_FRAMES), rows
     the open ends (0 none, 1 left, 2 right, 3 both). Below, 32x32: the eight combined rims
     (RIM_* bit mask as the frame, 0 empty), the two inner corner notches (left, right),
     a ledge's grass lip for the back, left and right, then the inner front corner curves
@@ -946,8 +1049,8 @@ PLANK = tones("#b08657", "#97714a", "#c89e6c", "#6e5034")
 GLASS = tones("#5d7fa6", "#46658a", "#b4d0e6", "#2f4766")
 IRON = hex_color("#4a4a58")
 
-# Wall face frames (columns of house.png's top rows), one 32x16 segment per level like
-# cliff.png: rows are the open ends (FACE_ENDS).
+# Wall face frames (columns of prop_house.png's top rows), one 32x16 segment per level like
+# tile_cliff.png: rows are the open ends (FACE_ENDS).
 HOUSE_FACE_FRAMES = ("top", "window", "middle", "bottom", "single")
 POST = 3            # width of the timber post at the left of every wall segment
 BEAM = 3            # rows of the timber beam along the top of a wall
@@ -1144,7 +1247,7 @@ def door_panel():
 
 
 def build_house():
-    """house.png: wall segments (HOUSE_FACE_FRAMES as columns, FACE_ENDS as rows, 32x16),
+    """prop_house.png: wall segments (HOUSE_FACE_FRAMES as columns, FACE_ENDS as rows, 32x16),
     then the wall top and two floor tiles (32x32), then the roof: front and back shingles
     (ROOF_TILE), the ridge and under it the eave (32x6); then the door panel."""
     sheet = Canvas(TILE * len(HOUSE_FACE_FRAMES), DOOR_Y + DOOR_SIZE[1])
@@ -1226,7 +1329,7 @@ def gate_panel():
 
 
 def build_fence():
-    """fence.png: the post (7x20) at (0,0), the east-west rails (16x10) at (8,0), the
+    """prop_fence.png: the post (7x20) at (0,0), the east-west rails (16x10) at (8,0), the
     north-south rail (4x16) at (24,0), the gate panel (26x14) at (0,20)."""
     sheet = Canvas(32, FENCE_POST[1] + GATE_PANEL[1])
     sheet.image.paste(fence_post().image, (0, 0))
@@ -1366,7 +1469,7 @@ def tree_shadow():
 
 
 def build_trees():
-    """trees.png: the leafy tree and the pine side by side, 64x80 each."""
+    """prop_trees.png: the leafy tree and the pine side by side, 64x80 each."""
     sheet = Canvas(TREE_W * 2, TREE_H)
     sheet.image.paste(leafy_tree().image, (0, 0))
     sheet.image.paste(pine_tree().image, (TREE_W, 0))
@@ -1377,18 +1480,18 @@ def build():
     TILES_OUT.mkdir(parents=True, exist_ok=True)
     WORLD_OUT.mkdir(parents=True, exist_ok=True)
     atlas, tiles = build_ground()
-    atlas.image.save(TILES_OUT / "ground.png")
+    art_lock.save(atlas.image, TILES_OUT / "tile_ground.png")
     water, water_tiles = build_water()
-    water.image.save(TILES_OUT / "water.png")
+    art_lock.save(water.image, TILES_OUT / "tile_water.png")
     sway, sway_tiles = build_sway()
-    sway.image.save(TILES_OUT / "grass_sway.png")
+    art_lock.save(sway.image, TILES_OUT / "tile_grass_sway.png")
     (TILES_OUT / "ground_tileset.tres").write_text(tileset_text(tiles, water_tiles, sway_tiles), newline="\n")
-    build_stairs().image.save(TILES_OUT / "stairs.png")
-    build_cliff().image.save(TILES_OUT / "cliff.png")
-    build_trees().image.save(WORLD_OUT / "trees.png")
-    tree_shadow().image.save(WORLD_OUT / "tree_shadow.png")
-    build_house().image.save(WORLD_OUT / "house.png")
-    build_fence().image.save(WORLD_OUT / "fence.png")
+    art_lock.save(build_stairs().image, TILES_OUT / "tile_stairs.png")
+    art_lock.save(build_cliff().image, TILES_OUT / "tile_cliff.png")
+    art_lock.save(build_trees().image, WORLD_OUT / "prop_trees.png")
+    art_lock.save(tree_shadow().image, WORLD_OUT / "prop_tree_shadow.png")
+    art_lock.save(build_house().image, WORLD_OUT / "prop_house.png")
+    art_lock.save(build_fence().image, WORLD_OUT / "prop_fence.png")
 
 
 if __name__ == "__main__":

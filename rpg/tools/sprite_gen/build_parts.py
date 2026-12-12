@@ -19,7 +19,7 @@ is cut out of those labels. Labels:
 """
 from pathlib import Path
 from PIL import Image
-import os
+import art_lock
 
 PROJECT = Path(__file__).resolve().parents[2]
 ROOT = str(PROJECT / "assets" / "sprites" / "characters" / "parts")
@@ -316,12 +316,15 @@ FRONT_ARMS = {"s": [((10, 9), 8), ((21, 22), 23)], "n": [((10, 9), 8), ((21, 22)
               "se": [((10, 9), 8), ((21,), 22)], "ne": [((10, 9), 8), ((21,), 22)]}
 
 
-def set_arm_length(g, cols, outline, d):
-    """Moves the hand up (d<0, arm shorter) or down (d>0, longer). cols[0] is the inner column."""
+def set_arm_length(g, cols, outline, d, raised=False):
+    """Moves the hand up (d<0, arm shorter) or down (d>0, longer). cols[0] is the inner column.
+    raised: the arm is up above the head (climbing), so only the shoulder is left at the side,
+    closed off under row 21; no hand or forearm stays behind next to the body."""
     g = [r[:] for r in g]
     hand = 24 + d
     for y in range(22, 27):
-        if y < hand: inner = rest = 'f'; edge = 'o'
+        if raised: inner, rest, edge = 'o', ('o' if y == 22 else '.'), '.'
+        elif y < hand: inner = rest = 'f'; edge = 'o'
         elif y == hand: inner = rest = 'x'; edge = 'o'
         elif y == hand + 1: inner = rest = edge = 'o'
         else: inner, rest, edge = 'o', ('o' if y == 26 == hand + 2 else '.'), '.'
@@ -516,8 +519,8 @@ class Frame:
         if d == "e":
             torso = over(torso, side_arm(p["arm"]))
         else:
-            for (cols, outline), length in zip(FRONT_ARMS[d], (p["al"], p["ar"])):
-                torso = set_arm_length(torso, cols, outline, length)
+            for (cols, outline), length, up in zip(FRONT_ARMS[d], (p["al"], p["ar"]), p["hands"]):
+                torso = set_arm_length(torso, cols, outline, length, raised=up > 0)
         self.torso = shift(torso, dx=self.lean, dy=self.bob)   # running leans the upper body forward
         self.head = shift(HEAD[d], dx=self.lean, dy=self.head_bob + HEAD_DROP)
         # hands raised above the head (climbing) are skin, so they belong to the body
@@ -683,6 +686,15 @@ def frames():
                 yield r, start + i, Frame(d, anim, i)
 
 
+def part_file(key):
+    """The file of a part sheet, from its key ("hair/classic"), under the parts folder:
+    every art file is named type_subject_variant (Documentation/ArtAssets.md), so
+    "hair/char_hair_classic.png", and the body "body/char_body.png"."""
+    folder, name = key.split("/")
+    stem = "char_body" if folder == name == "body" else f"char_{folder}_{name}"
+    return f"{folder}/{stem}.png"
+
+
 def build(root=ROOT):
     sheets = {k: Image.new("RGBA", (COLS * W, len(DIRS) * W), (0, 0, 0, 0)) for k in PARTS}
     for r, col, fr in frames():
@@ -694,9 +706,7 @@ def build(root=ROOT):
                     if g[y][x] != '.':
                         px[col * W + x, r * W + y] = KEY[g[y][x]]
     for name, im in sheets.items():
-        p = f"{root}/{name}.png"
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        im.save(p)
+        art_lock.save(im, f"{root}/{part_file(name)}")
     return sheets
 
 

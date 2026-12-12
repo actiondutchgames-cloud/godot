@@ -3,33 +3,33 @@
 [ext_resource type="Script" path="res://scripts/resources/character_options.gd" id="1_options"]
 [ext_resource type="Script" path="res://scripts/resources/appearance_part.gd" id="2_part"]
 [ext_resource type="Script" path="res://scripts/resources/sprite_palette.gd" id="3_palette"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/body/body.png" id="4_body_body"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/short.png" id="5_hair_short"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/classic.png" id="6_hair_classic"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/long.png" id="7_hair_long"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/spiky.png" id="8_hair_spiky"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/plain.png" id="9_eyes_plain"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/lashes.png" id="10_eyes_lashes"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/glint.png" id="11_eyes_glint"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/angry.png" id="12_eyes_angry"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/closed.png" id="13_eyes_closed"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/tunic.png" id="14_tops_tunic"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/tee.png" id="15_tops_tee"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/dress_shirt.png" id="16_tops_dress_shirt"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/tank_top.png" id="17_tops_tank_top"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/no_shirt.png" id="18_tops_no_shirt"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/bottoms/trousers.png" id="19_bottoms_trousers"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/bottoms/skirt.png" id="20_bottoms_skirt"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/boots.png" id="21_footwear_boots"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/tall_boots.png" id="22_footwear_tall_boots"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/slippers.png" id="23_footwear_slippers"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/body/char_body.png" id="4_body_char_body"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/char_hair_short.png" id="5_hair_char_hair_short"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/char_hair_classic.png" id="6_hair_char_hair_classic"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/char_hair_long.png" id="7_hair_char_hair_long"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/hair/char_hair_spiky.png" id="8_hair_char_hair_spiky"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/char_eyes_plain.png" id="9_eyes_char_eyes_plain"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/char_eyes_lashes.png" id="10_eyes_char_eyes_lashes"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/char_eyes_glint.png" id="11_eyes_char_eyes_glint"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/char_eyes_angry.png" id="12_eyes_char_eyes_angry"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/eyes/char_eyes_closed.png" id="13_eyes_char_eyes_closed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/char_tops_tunic.png" id="14_tops_char_tops_tunic"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/char_tops_tee.png" id="15_tops_char_tops_tee"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/char_tops_dress_shirt.png" id="16_tops_char_tops_dress_shirt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/char_tops_tank_top.png" id="17_tops_char_tops_tank_top"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/tops/char_tops_no_shirt.png" id="18_tops_char_tops_no_shirt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/bottoms/char_bottoms_trousers.png" id="19_bottoms_char_bottoms_trousers"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/bottoms/char_bottoms_skirt.png" id="20_bottoms_char_bottoms_skirt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/char_footwear_boots.png" id="21_footwear_char_footwear_boots"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/char_footwear_tall_boots.png" id="22_footwear_char_footwear_tall_boots"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/parts/footwear/char_footwear_slippers.png" id="23_footwear_char_footwear_slippers"]
 
 [sub_resource type="Resource" id="part_body_body"]
 script = ExtResource("2_part")
 id = &"body"
 display_name = "Body"
 slot = 0
-texture = ExtResource("4_body_body")
+texture = ExtResource("4_body_char_body")
 draw_order = 0
 
 [sub_resource type="Resource" id="part_hair_styles_short"]
@@ -37,7 +37,7 @@ script = ExtResource("2_part")
 id = &"short"
 display_name = "Short"
 slot = 1
-texture = ExtResource("5_hair_short")
+texture = ExtResource("5_hair_char_hair_short")
 draw_order = 50
 
 [sub_resource type="Resource" id="part_hair_styles_classic"]
@@ -45,7 +45,7 @@ script = ExtResource("2_part")
 id = &"classic"
 display_name = "Classic"
 slot = 1
-texture = ExtResource("6_hair_classic")
+texture = ExtResource("6_hair_char_hair_classic")
 draw_order = 50
 
 [sub_resource type="Resource" id="part_hair_styles_long"]
@@ -53,7 +53,7 @@ script = ExtResource("2_part")
 id = &"long"
 display_name = "Long"
 slot = 1
-texture = ExtResource("7_hair_long")
+texture = ExtResource("7_hair_char_hair_long")
 draw_order = 50
 
 [sub_resource type="Resource" id="part_hair_styles_spiky"]
@@ -61,7 +61,7 @@ script = ExtResource("2_part")
 id = &"spiky"
 display_name = "Spiky"
 slot = 1
-texture = ExtResource("8_hair_spiky")
+texture = ExtResource("8_hair_char_hair_spiky")
 draw_order = 50
 
 [sub_resource type="Resource" id="part_eye_styles_plain"]
@@ -69,7 +69,7 @@ script = ExtResource("2_part")
 id = &"plain"
 display_name = "Plain"
 slot = 2
-texture = ExtResource("9_eyes_plain")
+texture = ExtResource("9_eyes_char_eyes_plain")
 draw_order = 40
 
 [sub_resource type="Resource" id="part_eye_styles_lashes"]
@@ -77,7 +77,7 @@ script = ExtResource("2_part")
 id = &"lashes"
 display_name = "Lashes"
 slot = 2
-texture = ExtResource("10_eyes_lashes")
+texture = ExtResource("10_eyes_char_eyes_lashes")
 draw_order = 40
 
 [sub_resource type="Resource" id="part_eye_styles_glint"]
@@ -85,7 +85,7 @@ script = ExtResource("2_part")
 id = &"glint"
 display_name = "Glint"
 slot = 2
-texture = ExtResource("11_eyes_glint")
+texture = ExtResource("11_eyes_char_eyes_glint")
 draw_order = 40
 
 [sub_resource type="Resource" id="part_eye_styles_angry"]
@@ -93,7 +93,7 @@ script = ExtResource("2_part")
 id = &"angry"
 display_name = "Angry"
 slot = 2
-texture = ExtResource("12_eyes_angry")
+texture = ExtResource("12_eyes_char_eyes_angry")
 draw_order = 40
 
 [sub_resource type="Resource" id="part_eye_styles_closed"]
@@ -101,7 +101,7 @@ script = ExtResource("2_part")
 id = &"closed"
 display_name = "Closed"
 slot = 2
-texture = ExtResource("13_eyes_closed")
+texture = ExtResource("13_eyes_char_eyes_closed")
 draw_order = 40
 
 [sub_resource type="Resource" id="part_tops_tunic"]
@@ -109,7 +109,7 @@ script = ExtResource("2_part")
 id = &"tunic"
 display_name = "Tunic"
 slot = 3
-texture = ExtResource("14_tops_tunic")
+texture = ExtResource("14_tops_char_tops_tunic")
 draw_order = 30
 
 [sub_resource type="Resource" id="part_tops_tee"]
@@ -117,7 +117,7 @@ script = ExtResource("2_part")
 id = &"tee"
 display_name = "Tee"
 slot = 3
-texture = ExtResource("15_tops_tee")
+texture = ExtResource("15_tops_char_tops_tee")
 draw_order = 30
 
 [sub_resource type="Resource" id="part_tops_dress_shirt"]
@@ -125,7 +125,7 @@ script = ExtResource("2_part")
 id = &"dress_shirt"
 display_name = "Dress shirt"
 slot = 3
-texture = ExtResource("16_tops_dress_shirt")
+texture = ExtResource("16_tops_char_tops_dress_shirt")
 draw_order = 30
 
 [sub_resource type="Resource" id="part_tops_tank_top"]
@@ -133,7 +133,7 @@ script = ExtResource("2_part")
 id = &"tank_top"
 display_name = "Tank top"
 slot = 3
-texture = ExtResource("17_tops_tank_top")
+texture = ExtResource("17_tops_char_tops_tank_top")
 draw_order = 30
 
 [sub_resource type="Resource" id="part_tops_no_shirt"]
@@ -141,7 +141,7 @@ script = ExtResource("2_part")
 id = &"no_shirt"
 display_name = "No shirt"
 slot = 3
-texture = ExtResource("18_tops_no_shirt")
+texture = ExtResource("18_tops_char_tops_no_shirt")
 draw_order = 30
 
 [sub_resource type="Resource" id="part_bottoms_trousers"]
@@ -149,7 +149,7 @@ script = ExtResource("2_part")
 id = &"trousers"
 display_name = "Trousers"
 slot = 4
-texture = ExtResource("19_bottoms_trousers")
+texture = ExtResource("19_bottoms_char_bottoms_trousers")
 draw_order = 10
 
 [sub_resource type="Resource" id="part_bottoms_skirt"]
@@ -157,7 +157,7 @@ script = ExtResource("2_part")
 id = &"skirt"
 display_name = "Skirt"
 slot = 4
-texture = ExtResource("20_bottoms_skirt")
+texture = ExtResource("20_bottoms_char_bottoms_skirt")
 draw_order = 25
 
 [sub_resource type="Resource" id="part_bottoms_none"]
@@ -173,7 +173,7 @@ script = ExtResource("2_part")
 id = &"boots"
 display_name = "Boots"
 slot = 5
-texture = ExtResource("21_footwear_boots")
+texture = ExtResource("21_footwear_char_footwear_boots")
 draw_order = 20
 
 [sub_resource type="Resource" id="part_footwear_tall_boots"]
@@ -181,7 +181,7 @@ script = ExtResource("2_part")
 id = &"tall_boots"
 display_name = "Tall boots"
 slot = 5
-texture = ExtResource("22_footwear_tall_boots")
+texture = ExtResource("22_footwear_char_footwear_tall_boots")
 draw_order = 20
 
 [sub_resource type="Resource" id="part_footwear_slippers"]
@@ -189,7 +189,7 @@ script = ExtResource("2_part")
 id = &"slippers"
 display_name = "Slippers"
 slot = 5
-texture = ExtResource("23_footwear_slippers")
+texture = ExtResource("23_footwear_char_footwear_slippers")
 draw_order = 20
 
 [sub_resource type="Resource" id="pal_hair_brown"]

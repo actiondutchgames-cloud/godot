@@ -21,6 +21,9 @@ const TILE: int = 32
 ## z_index of the floor, below everything in the map. Overlays drawn on the
 ## floor (like the grid lines) use a z_index between this and 0.
 const FLOOR_Z_INDEX: int = -2
+## z_index of the shadows trees, cliffs and buildings cast: on the floor, under
+## everything that stands.
+const SHADOW_Z_INDEX: int = FLOOR_Z_INDEX + 1
 ## How far in front of its back edge a block's top sorts, and how far behind
 ## its front edge its face sorts, in pixels. Keeps the top over the face of a
 ## taller block behind it. Both must stay smaller than a character's collision
@@ -87,10 +90,10 @@ const COLOR_INDOOR_DARK := Color("#bd9a6c")
 ## on ramps. Without them blocks and ramps are drawn in placeholder colours.
 @export var cliff_texture: Texture2D
 @export var stairs_texture: Texture2D
-## Building walls, wall tops, indoor floors and roofs (house.png). Without it
+## Building walls, wall tops, indoor floors and roofs (prop_house.png). Without it
 ## they're drawn in placeholder colours.
 @export var house_texture: Texture2D
-## Fence posts and rails (fence.png).
+## Fence posts and rails (prop_fence.png).
 @export var fence_texture: Texture2D
 
 ## Width and height of the map, in cells.
@@ -112,6 +115,8 @@ var _roofs: Array[GymRoof] = []
 var _trees: Dictionary[Vector2i, TreeProp] = {}
 ## Picks the ground tiles. Null without a ground_tileset.
 var _ground: TerrainPainter
+## The shadows trees, cliffs and buildings cast, moved by set_light().
+var _shadows := ShadowLayer.new()
 
 
 func _ready() -> void:
@@ -123,6 +128,8 @@ func _ready() -> void:
 		_ground.joins[GymLayout.Ground.DARK_GRASS] = [GymLayout.Ground.PATH]
 	_blocks = GymBlockBuilder.new(self, _layout, level_height, door_height)
 	_blocks.set_art(_ground, cliff_texture, stairs_texture, house_texture)
+	_add_shadow_layer()
+	_blocks.set_shadow_layer(_shadows)
 	# The floor gets its own node so overlays can draw between it and the walls.
 	# Each building gets its own floor, so its inside can stay lit while the
 	# outside darkens.
@@ -233,6 +240,14 @@ func set_inner_walls_alpha(building: int, alpha: float) -> void:
 ## to shapes already built and any built later.
 func set_wall_materials(material_for_level: Callable) -> void:
 	_blocks.set_materials(material_for_level)
+
+
+## Sets the light for the shadows trees, cliffs and buildings cast (see
+## ShadowLayer.set_light()): from a DayNightCycle's get_shadow_offset() and
+## get_shadow_across(), how dark they are (0-1) and the colour they darken
+## toward. Character shadows don't change.
+func set_light(offset: Vector2, across: Vector2, strength: float, color: Color) -> void:
+	_shadows.set_light(offset, across, strength, color)
 
 
 ## Returns true if a character standing in from_cell may move into to_cell.
@@ -364,7 +379,16 @@ func _add_tree(cell: Vector2i, variant: TreeProp.Variant) -> void:
 	tree.set_meta(BUILDING_META, -1)
 	add_child(tree)
 	_blocks.register_shape(tree.sprite, TREE_LEVEL)
+	_shadows.add_caster(tree.get_shadow_caster())
 	_trees[cell] = tree
+
+
+## Adds the layer the cast shadows are drawn on, over the floor.
+func _add_shadow_layer() -> void:
+	_shadows.name = "Shadows"
+	_shadows.z_index = SHADOW_Z_INDEX
+	_shadows.set_meta(BUILDING_META, -1)
+	add_child(_shadows)
 
 
 ## Adds the outdoor ground: a TileMapLayer filled with grass, dirt path and
@@ -414,6 +438,11 @@ func _add_roof(building: int) -> void:
 	# One level above the walls, so the see-through circle can fade it too.
 	_blocks.register_shape(roof, wall_height + 1)
 	_roofs.append(roof)
+	# The house casts one shadow, as a box up to halfway up its roof (a box
+	# up to the ridge would throw too much shadow off the sloping ends).
+	var footprint := Rect2(Vector2(rect.position * TILE), Vector2(rect.size * TILE))
+	# Its footprint stays unshaded: that's the indoor floor.
+	_shadows.add_caster(BoxShadowCaster.new(footprint, roof.lift + roof.rise * 0.5, false))
 
 
 ## Returns the building a node of the map belongs to, or -1. Characters belong

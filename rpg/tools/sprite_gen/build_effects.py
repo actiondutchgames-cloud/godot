@@ -1,11 +1,12 @@
 """Builds the small effect sprites characters use: the ground shadow and the dust puff.
 
 Run from anywhere:  python tools/sprite_gen/build_effects.py
-Overwrites assets/sprites/effects/ground_shadow.png and dust_puff.png.
+Overwrites assets/sprites/effects/fx_ground_shadow.png and fx_dust_puff.png.
 Used in Godot by GroundShadow and DustPuffs (scripts/characters/). See Documentation/CharacterArt.md.
 """
 from pathlib import Path
 from PIL import Image
+import art_lock
 
 PROJECT = Path(__file__).resolve().parents[2]
 OUT = PROJECT / "assets" / "sprites" / "effects"
@@ -53,8 +54,8 @@ def dust():
 
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
-    shadow().save(OUT / "ground_shadow.png")
-    dust().save(OUT / "dust_puff.png")
+    art_lock.save(shadow(), OUT / "fx_ground_shadow.png")
+    art_lock.save(dust(), OUT / "fx_dust_puff.png")
 
 
 if __name__ == "__main__":

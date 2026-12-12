@@ -6,10 +6,10 @@ extends CharacterComponent
 ## under the sprite and sorts with the character. With an elevation_view it
 ## sits on the raised ground the character stands on and stays down while the
 ## sprite hops off a ledge, getting a little smaller the higher the hop.
-## Art: assets/sprites/effects/ground_shadow.png (Documentation/CharacterArt.md
+## Art: assets/sprites/effects/fx_ground_shadow.png (Documentation/CharacterArt.md
 ## → "Ground shadow and dust").
 
-const TEXTURE: Texture2D = preload("res://assets/sprites/effects/ground_shadow.png")
+const TEXTURE: Texture2D = preload("res://assets/sprites/effects/fx_ground_shadow.png")
 ## Smallest the shadow gets during a hop, as a fraction of its size.
 const MIN_HOP_SCALE: float = 0.5
 

@@ -13,12 +13,12 @@ def col(h):
 PART="res://assets/sprites/characters/parts"
 SLOT={"BODY":0,"HAIR":1,"EYES":2,"TOP":3,"BOTTOMS":4,"FOOTWEAR":5}
 parts={  # list_name: [(id, name, file, slot, order)]
- "body":[("body","Body","body/body.png","BODY",0)],
- "hair_styles":[("short","Short","hair/short.png","HAIR",50),("classic","Classic","hair/classic.png","HAIR",50),("long","Long","hair/long.png","HAIR",50),("spiky","Spiky","hair/spiky.png","HAIR",50)],
- "eye_styles":[("plain","Plain","eyes/plain.png","EYES",40),("lashes","Lashes","eyes/lashes.png","EYES",40),("glint","Glint","eyes/glint.png","EYES",40),("angry","Angry","eyes/angry.png","EYES",40),("closed","Closed","eyes/closed.png","EYES",40)],
- "tops":[("tunic","Tunic","tops/tunic.png","TOP",30),("tee","Tee","tops/tee.png","TOP",30),("dress_shirt","Dress shirt","tops/dress_shirt.png","TOP",30),("tank_top","Tank top","tops/tank_top.png","TOP",30),("no_shirt","No shirt","tops/no_shirt.png","TOP",30)],
- "bottoms":[("trousers","Trousers","bottoms/trousers.png","BOTTOMS",10),("skirt","Skirt","bottoms/skirt.png","BOTTOMS",25),("none","None",None,"BOTTOMS",10)],
- "footwear":[("boots","Boots","footwear/boots.png","FOOTWEAR",20),("tall_boots","Tall boots","footwear/tall_boots.png","FOOTWEAR",20),("slippers","Slippers","footwear/slippers.png","FOOTWEAR",20)],
+ "body":[("body","Body","body/char_body.png","BODY",0)],
+ "hair_styles":[("short","Short","hair/char_hair_short.png","HAIR",50),("classic","Classic","hair/char_hair_classic.png","HAIR",50),("long","Long","hair/char_hair_long.png","HAIR",50),("spiky","Spiky","hair/char_hair_spiky.png","HAIR",50)],
+ "eye_styles":[("plain","Plain","eyes/char_eyes_plain.png","EYES",40),("lashes","Lashes","eyes/char_eyes_lashes.png","EYES",40),("glint","Glint","eyes/char_eyes_glint.png","EYES",40),("angry","Angry","eyes/char_eyes_angry.png","EYES",40),("closed","Closed","eyes/char_eyes_closed.png","EYES",40)],
+ "tops":[("tunic","Tunic","tops/char_tops_tunic.png","TOP",30),("tee","Tee","tops/char_tops_tee.png","TOP",30),("dress_shirt","Dress shirt","tops/char_tops_dress_shirt.png","TOP",30),("tank_top","Tank top","tops/char_tops_tank_top.png","TOP",30),("no_shirt","No shirt","tops/char_tops_no_shirt.png","TOP",30)],
+ "bottoms":[("trousers","Trousers","bottoms/char_bottoms_trousers.png","BOTTOMS",10),("skirt","Skirt","bottoms/char_bottoms_skirt.png","BOTTOMS",25),("none","None",None,"BOTTOMS",10)],
+ "footwear":[("boots","Boots","footwear/char_footwear_boots.png","FOOTWEAR",20),("tall_boots","Tall boots","footwear/char_footwear_tall_boots.png","FOOTWEAR",20),("slippers","Slippers","footwear/char_footwear_slippers.png","FOOTWEAR",20)],
 }
 pals={"hair_colors":("hair",HAIR),"skin_tones":("skin",SKIN),"cloth_colors":("cloth",CLOTH),"leather_colors":("leather",LEATHER)}
 L=['[gd_resource type="Resource" script_class="CharacterOptions" format=3]','',

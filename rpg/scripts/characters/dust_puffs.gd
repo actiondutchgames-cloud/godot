@@ -7,10 +7,10 @@ extends CharacterComponent
 ## hop needs elevation_view). Puffs are a small pool of Sprite2Ds built once and added
 ## next to the character, so they stay where they were kicked up and y-sort
 ## like anything else on the map.
-## Art: assets/sprites/effects/dust_puff.png (Documentation/CharacterArt.md
+## Art: assets/sprites/effects/fx_dust_puff.png (Documentation/CharacterArt.md
 ## → "Ground shadow and dust").
 
-const TEXTURE: Texture2D = preload("res://assets/sprites/effects/dust_puff.png")
+const TEXTURE: Texture2D = preload("res://assets/sprites/effects/fx_dust_puff.png")
 ## Frames side by side in TEXTURE.
 const FRAMES: int = 4
 ## Puffs sort this many pixels behind the feet, so a character standing in its

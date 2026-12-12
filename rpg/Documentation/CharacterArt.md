@@ -20,7 +20,7 @@ Anything marked **TBD** is open; ask the owner before deciding it.
 
 ## The base character
 
-- **File:** `assets/sprites/characters/base_character.png`. **Locked**: the idle, south-facing frame of every generated body must match it pixel for pixel. It is regenerated from the default look only when the owner asks for a change to the base art.
+- **File:** `assets/sprites/characters/char_base.png`. **Locked**: the idle, south-facing frame of every generated body must match it pixel for pixel. It is regenerated from the default look only when the owner asks for a change to the base art.
 - **Look:** chunky chibi: oversized, round head, short body, short legs.
 - **Revision 2026-12-11** (owner asked to enhance the art, with the Sunnyside devlog on 4/6/8-way movement as a reference): the skull and chin are rounded off (`ROUND` in `build_parts.py`), the fringe has a few hanging tips, short hair has a cowlick, idle breathes, the walk has 8 frames with head follow-through, and characters get a ground shadow and run dust. Then, on the owner's feedback that the torso looked too big, the torso was made 2 px narrower and 1 row shorter, and the head sits 1 row lower (`slim_torso()`, `HEAD_DROP`). The first short hair stays as the **classic** hair option. Colours and every other customization option are unchanged. The earlier base is in git history.
 - **Rows on the 32×32 canvas** (outline included):
@@ -226,8 +226,8 @@ Every character can stand on a soft shadow and kick up dust when it runs. These 
 
 | Sprite | File | Look |
 |---|---|---|
-| Ground shadow | `assets/sprites/effects/ground_shadow.png` (18×5) | Flat navy `#23233d` at about 30% opacity, a flat oval centred on the feet (column 16, row 30 of the frame) |
-| Dust puff | `assets/sprites/effects/dust_puff.png` (4 frames of 8×8) | Off-white `#fffbf0` with a warm shade `#d8d0c0` on the right and bottom; grows, then breaks up. No outline, so it reads as soft. |
+| Ground shadow | `assets/sprites/effects/fx_ground_shadow.png` (18×5) | Flat navy `#23233d` at about 30% opacity, a flat oval centred on the feet (column 16, row 30 of the frame) |
+| Dust puff | `assets/sprites/effects/fx_dust_puff.png` (4 frames of 8×8) | Off-white `#fffbf0` with a warm shade `#d8d0c0` on the right and bottom; grows, then breaks up. No outline, so it reads as soft. |
 
 - Both are drawn by `tools/sprite_gen/build_effects.py`.
 - **Working choices (Claude, 2026-12-11; change if wanted):** effects break the navy-outline rule (rule 1 in ArtStyle.md) on purpose, and the shadow is see-through. Dust only shows when running and when landing a hop down a ledge, not when walking.
@@ -284,7 +284,7 @@ Each frame is assembled from **labelled pieces**. Each piece is a 32×32 grid of
 
 ### Checks before committing art
 
-1. **Locked base:** the idle south frame of the body and default outfit still matches `base_character.png`.
+1. **Locked base:** the idle south frame of the body and default outfit still matches `char_base.png`.
 2. **Preview:** run `build_effects.py` (once) and `preview.py`, and look at `walk_run.gif` for every direction.
 3. **No stray pixels:** no single pixel should stick out of a silhouette. This happened once: a leftover outline pixel at the waist when an arm got shorter.
 4. **In Godot:** refresh the editor, run `scenes/tests/grid_movement_test.tscn` and press R a few times to try random looks. Hold Shift to check the run dust.

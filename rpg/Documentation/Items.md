@@ -8,7 +8,7 @@ How items work in Weros: the item data, picking items up, the bag, what a charac
 |---|---|---|
 | `ItemData` | `scripts/resources/item_data.gd` | One kind of item (a Resource): name, text, icon, where it's worn |
 | Item files | `data/items/<id>.tres` | One `ItemData` per item |
-| Icons | `assets/sprites/items/<id>.png` | 16×16 placeholders, built by `tools/sprite_gen/build_item_icons.py` |
+| Icons | `assets/sprites/items/item_<id>.png` | 16×16 placeholders, built by `tools/sprite_gen/build_item_icons.py` |
 | `ItemPickup` | `scenes/items/item_pickup.tscn`, `scripts/items/item_pickup.gd` | An item lying on the ground; F picks it up |
 | `InventoryComponent` | `scripts/components/inventory/inventory_component.gd` | A character's bag |
 | `EquipmentComponent` | `scripts/components/inventory/equipment_component.gd` | What a character wears |
@@ -98,7 +98,7 @@ Thirteen placeholder items to exercise the system. Their substats and rarities a
 
 ### Adding an item
 
-1. Draw a 16×16 icon into `assets/sprites/items/<id>.png`. For a quick placeholder, add a pixel map to `ICONS` in `tools/sprite_gen/build_item_icons.py` and run it from the project folder (`python tools/sprite_gen/build_item_icons.py`, needs Pillow). It adds the navy outline and the right-edge shadow for you.
+1. Draw a 16×16 icon into `assets/sprites/items/item_<id>.png`. For a quick placeholder, add a pixel map to `ICONS` in `tools/sprite_gen/build_item_icons.py` and run it from the project folder (`python tools/sprite_gen/build_item_icons.py`, needs Pillow). It adds the navy outline and the right-edge shadow for you.
 2. In the editor: **FileSystem → data/items → New Resource → ItemData**, save as `<id>.tres`, fill in the fields. Name and description are localization keys: set `name_key = &"item.<id>.name"` and `description_key = &"item.<id>.description"`, and add both rows (every language column) to `data/localization/items.csv` (Localization.md).
 3. To put it in a level, instance `scenes/items/item_pickup.tscn` and set its **Item**.
 
