@@ -1,5 +1,5 @@
 """Builds the world tiles: grass, dark grass, dirt paths, water, stairs, cliff faces, trees,
-houses and fences.
+houses, fences and bridges.
 
 Run from anywhere:  python tools/sprite_gen/build_tiles.py
 Overwrites, in assets/sprites/tiles/:
@@ -22,6 +22,7 @@ and in assets/sprites/world/:
   prop_tree_shadow.png      the soft shadow under a tree
   prop_house.png            house walls, wall top, indoor floor, roof and door
   prop_fence.png            fence post, rails and gate panel
+  prop_bridge.png           an east-west bridge deck: west end, middle, east end (32x32 each)
 Used in Godot by TerrainPainter (scripts/world/), TreeProp, the door and gate views and
 the Gym. See
 Documentation/WorldArt.md for the tile layout and how to add tiles.
@@ -809,7 +810,8 @@ def _rim_color(across, along, side, plain_lip, wall=None):
     return None
 
 
-# Where the outline wobbles out, the pixel outside it is the lower ground: plain grass.
+# Where the outline wobbles out, the pixel outside it is the lower ground: clear, and
+# GymBlockBuilder cuts the top's grass away there so the floor below shows.
 CLEAR_GROUND = None
 
 
@@ -817,8 +819,9 @@ def cliff_rim(sides):
     """A 32x32 overlay for a raised block's grass top: the rim along every side that drops
     away (_rim_color()), drawn together so where two meet at a back corner the band curves
     round (radius RIM_CORNER_RADIUS) and the side wall of the side narrows to
-    nothing round the curve (the back has none) while the outline runs on round it; outside the curve it paints plain
-    grass, the ground behind. At a front corner the side's outline and wall run straight
+    nothing round the curve (the back has none) while the outline runs on round it; outside the curve it
+    is clear, and GymBlockBuilder cuts the top's grass away there too, so the floor below
+    (a path running behind the block) shows through (owner, 2026-12-12). At a front corner the side's outline and wall run straight
     down into the face's open end, and the front outline runs on to meet them. sides is a RIM_* bit mask."""
     canvas = Canvas(TILE, TILE)
     r = RIM_CORNER_RADIUS
@@ -839,7 +842,7 @@ def cliff_rim(sides):
                 distance = math.hypot(px - cx, py - cy)
                 across = r - distance
                 if across < 0:
-                    color = GRASS["base"]
+                    color = None   # outside the curve: the ground below shows (GymBlockBuilder cuts the top's grass away)
                 else:
                     toward_side = abs(px - cx) / max(distance, 0.001)
                     side = "left" if cx < TILE / 2 else "right"
@@ -1476,6 +1479,61 @@ def build_trees():
     return sheet
 
 
+BRIDGE_DECK = (6, 26)     # rows of the deck: planks from the north rail to the south one
+BRIDGE_RAIL = 3           # rows of each side rail (a beam seen from above)
+BRIDGE_PLANK = 4          # width of one plank, seam included
+BRIDGE_POST = 4           # width of the end posts on the rails
+
+
+def bridge_piece(west_post, east_post, seed):
+    """One 32x32 cell of an east-west bridge seen from above: planks running north-south
+    between two side rails, a post on each rail at a closed end, and the shadow it casts on
+    the water below its south rail."""
+    rng = random.Random(seed)
+    canvas = Canvas(TILE, TILE)
+    top, bottom = BRIDGE_DECK
+    for x in range(TILE):
+        seam = x % BRIDGE_PLANK == BRIDGE_PLANK - 1
+        lit = x % BRIDGE_PLANK == 0
+        for y in range(top, bottom):
+            colour = PLANK["detail"] if seam else PLANK["accent"] if lit else PLANK["base"]
+            canvas.put(x, y, colour)
+        if not seam:
+            canvas.put(x, bottom - 1, PLANK["shadow"])           # plank ends in shade
+    for _ in range(5):                                            # nail heads and knots
+        x = rng.randrange(TILE)
+        if x % BRIDGE_PLANK == BRIDGE_PLANK - 1:
+            continue
+        canvas.put(x, rng.choice((top + 2, bottom - 3)), PLANK["detail"])
+    for rail_top in (top - BRIDGE_RAIL, bottom):
+        canvas.rect(0, rail_top - 1, TILE, 1, OUTLINE)
+        canvas.rect(0, rail_top, TILE, 1, BARK["accent"])
+        canvas.rect(0, rail_top + 1, TILE, BRIDGE_RAIL - 1, BARK["base"])
+        canvas.rect(0, rail_top + BRIDGE_RAIL, TILE, 1, OUTLINE)
+    for y in range(bottom + BRIDGE_RAIL + 1, TILE):              # shadow on the water
+        for x in range(TILE):
+            canvas.put(x, y, SHADOW)
+    for side, has_post in (("west", west_post), ("east", east_post)):
+        if not has_post:
+            continue
+        x0 = 0 if side == "west" else TILE - BRIDGE_POST
+        for rail_top in (top - BRIDGE_RAIL, bottom):
+            canvas.rect(x0, rail_top - 2, BRIDGE_POST, BRIDGE_RAIL + 3, OUTLINE)
+            canvas.rect(x0 + 1, rail_top - 1, BRIDGE_POST - 2, BRIDGE_RAIL + 1, BARK["shadow"])
+            canvas.put(x0 + 1, rail_top - 1, BARK["accent"])
+    return canvas
+
+
+def build_bridge():
+    """prop_bridge.png: an east-west bridge deck in three 32x32 pieces side by side: the west
+    end (posts on the west side), the middle, and the east end (posts on the east side)."""
+    sheet = Canvas(TILE * 3, TILE)
+    pieces = ((True, False), (False, False), (False, True))
+    for i, (west, east) in enumerate(pieces):
+        sheet.image.paste(bridge_piece(west, east, 700 + i).image, (i * TILE, 0))
+    return sheet
+
+
 def build():
     TILES_OUT.mkdir(parents=True, exist_ok=True)
     WORLD_OUT.mkdir(parents=True, exist_ok=True)
@@ -1492,6 +1550,7 @@ def build():
     art_lock.save(tree_shadow().image, WORLD_OUT / "prop_tree_shadow.png")
     art_lock.save(build_house().image, WORLD_OUT / "prop_house.png")
     art_lock.save(build_fence().image, WORLD_OUT / "prop_fence.png")
+    art_lock.save(build_bridge().image, WORLD_OUT / "prop_bridge.png")
 
 
 if __name__ == "__main__":

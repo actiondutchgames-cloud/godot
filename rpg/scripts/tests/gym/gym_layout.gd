@@ -12,7 +12,11 @@ extends RefCounted
 ## them. Building walls ring an indoor floor; each connected patch of indoor
 ## floor, with the walls and doors around it, is one building. Floor cells also
 ## say what ground they are (grass, dirt path, dark grass, water) and may hold a
-## tree. Water sits a little below the grass and can't be walked into (yet).
+## tree. The floor is one layer under everything: under a raised block or ramp
+## it carries on from the floor around it (get_floor_ground()), so a path
+## doesn't stop short where a block stands on it. Water sits a little below
+## the grass and can't be walked into (yet), except over a bridge: a walkable
+## cell whose ground is water.
 
 ## What the ground of a cell is. The numbers are the terrains of
 ## assets/sprites/tiles/ground_tileset.tres.
@@ -28,6 +32,8 @@ const FENCE_CHAR: String = "="
 const PATH_CHAR: String = ":"
 const DARK_GRASS_CHAR: String = ";"
 const WATER_CHAR: String = "~"
+## A bridge: water underneath, walkable on top, at floor height.
+const BRIDGE_CHAR: String = "H"
 ## Tree symbol -> the kind of tree. A tree stands on grass at floor height.
 const TREE_CHARS: Dictionary[String, TreeProp.Variant] = {
 	"T": TreeProp.Variant.LEAFY,
@@ -76,6 +82,11 @@ var _gates: Dictionary[Vector2i, bool] = {}
 var _lintels: Dictionary[Vector2i, int] = {}
 ## Cell -> its ground, for cells that aren't grass.
 var _ground: Dictionary[Vector2i, Ground] = {}
+## Raised cell (block or ramp, outside buildings) -> the ground of the floor
+## under it, carried on from the floor around it (_fill_floor_under_blocks()).
+var _floor_ground: Dictionary[Vector2i, Ground] = {}
+## Bridge cells, as a set.
+var _bridges: Dictionary[Vector2i, bool] = {}
 ## Tree cell -> the kind of tree on it.
 var _trees: Dictionary[Vector2i, TreeProp.Variant] = {}
 ## Indoor floor cells.
@@ -151,9 +162,34 @@ func get_ground(cell: Vector2i) -> Ground:
 	return ground
 
 
-## Returns true if the cell is water.
+## Returns the ground of the floor at a cell, as if the floor were one layer
+## under everything: get_ground(), except under raised blocks and ramps, where
+## the floor carries on from the cells around them. Cells outside the room take
+## the floor of the nearest cell inside it.
+func get_floor_ground(cell: Vector2i) -> Ground:
+	var inside := cell.clamp(Vector2i.ZERO, size - Vector2i.ONE)
+	if _floor_ground.has(inside):
+		return _floor_ground[inside]
+	return get_ground(cell)
+
+
+## Returns true if a raised block or a ramp is built over the cell (building
+## walls don't count: buildings draw their own floor).
+func is_raised(cell: Vector2i) -> bool:
+	if is_part_of_building(cell):
+		return false
+	return get_height(cell) > 0 or is_ramp(cell)
+
+
+## Returns true if the cell is water (a bridge's cell counts: the water runs
+## under it).
 func is_water(cell: Vector2i) -> bool:
 	return get_ground(cell) == Ground.WATER
+
+
+## Returns true if the cell is a bridge.
+func is_bridge(cell: Vector2i) -> bool:
+	return _bridges.has(cell)
 
 
 ## Returns the cells that have a tree, each with its kind of tree.
@@ -247,7 +283,7 @@ func get_outward(cell: Vector2i, is_horizontal: bool) -> int:
 ## going by the ground alone (a closed door is the map's business). Allowed:
 ## staying on the same level, going up or down a ramp at either end, and
 ## dropping off a ledge in its direction. Leaving the room and walking into
-## water are never allowed.
+## water (unless it's a bridge) are never allowed.
 func can_enter(from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	if not has_cell(to_cell):
 		return false
@@ -255,7 +291,7 @@ func can_enter(from_cell: Vector2i, to_cell: Vector2i) -> bool:
 		return true
 	# Swimming later: let swimmers through here (and draw them lower, see
 	# Documentation/World.md → "Water").
-	if is_water(to_cell):
+	if is_water(to_cell) and not is_bridge(to_cell):
 		return false
 	if is_ramp(from_cell) or is_ramp(to_cell):
 		return _can_cross_ramp(from_cell, to_cell)
@@ -312,6 +348,9 @@ func _parse(text: String, building_wall_height: int) -> void:
 				_gates[cell] = true
 			elif symbol == FENCE_CHAR:
 				_fences[cell] = true
+			elif symbol == BRIDGE_CHAR:
+				_bridges[cell] = true
+				_ground[cell] = Ground.WATER
 			elif GROUND_CHARS.has(symbol):
 				_ground[cell] = GROUND_CHARS[symbol]
 			elif TREE_CHARS.has(symbol):
@@ -331,6 +370,9 @@ func _parse(text: String, building_wall_height: int) -> void:
 	for cell: Vector2i in _trees:
 		_set_tree_ground(cell)
 	_find_buildings()
+	for cell: Vector2i in _gates:
+		_set_gate_ground(cell)
+	_fill_floor_under_blocks()
 	if not has_player_start:
 		player_start = _find_first_floor()
 		push_warning("GymLayout: no \"%s\" in the layout, starting the player at %s."
@@ -366,6 +408,82 @@ func _set_tree_ground(cell: Vector2i) -> void:
 			best = ground
 	if best != Ground.GRASS:
 		_ground[cell] = best
+
+
+## A gate takes the ground of the cells it joins (not the fences beside it), so
+## a path through a gate runs on through it.
+func _set_gate_ground(cell: Vector2i) -> void:
+	var ground_beside := func(side_cell: Vector2i) -> int:
+		if not has_cell(side_cell) or _fences.has(side_cell) or _gates.has(side_cell):
+			return -1
+		return get_ground(side_cell)
+	var ground := _most_common_ground(cell, ground_beside)
+	if ground > Ground.GRASS:
+		_ground[cell] = ground as Ground
+
+
+## Works out the floor under every raised block and ramp (_floor_ground): each
+## takes the ground most of the cells beside it have, starting from the ones
+## next to open floor and working inward, so a path running into a block runs
+## on under it. Raised cells with no floor anywhere around them stay grass.
+func _fill_floor_under_blocks() -> void:
+	var pending: Array[Vector2i] = []
+	for y: int in size.y:
+		for x: int in size.x:
+			if is_raised(Vector2i(x, y)):
+				pending.append(Vector2i(x, y))
+	while not pending.is_empty():
+		# Each pass only reads what earlier passes found, so the order the
+		# cells come in doesn't change the result.
+		var found: Dictionary[Vector2i, Ground] = {}
+		for cell: Vector2i in pending:
+			var ground := _most_common_ground(cell, _get_known_floor_ground)
+			if ground >= 0:
+				found[cell] = ground as Ground
+		if found.is_empty():
+			return
+		_floor_ground.merge(found)
+		pending = pending.filter(func(cell: Vector2i) -> bool: return not found.has(cell))
+
+
+## Returns the floor ground of a cell for _fill_floor_under_blocks(), or -1 if
+## it isn't known yet (a raised cell not reached yet) or doesn't count (outside
+## the room, part of a building).
+func _get_known_floor_ground(cell: Vector2i) -> int:
+	if not has_cell(cell) or is_part_of_building(cell):
+		return -1
+	if is_raised(cell):
+		var ground: int = _floor_ground.get(cell, -1)
+		return ground
+	return get_ground(cell)
+
+
+## Returns the ground most of the four cells beside a cell have, from ground_at
+## (func(cell: Vector2i) -> int, -1 to skip a cell), or -1 if none count.
+## Water never counts. Ties go to ground other than grass, so a path carries
+## on, then to the lower Ground.
+static func _most_common_ground(cell: Vector2i, ground_at: Callable) -> int:
+	var counts: Dictionary[int, int] = {}
+	for side: Vector2i in SIDES:
+		var ground: int = ground_at.call(cell + side)
+		if ground < 0 or ground == Ground.WATER:
+			continue
+		counts[ground] = counts.get(ground, 0) + 1
+	var best: int = -1
+	for ground: int in counts:
+		if best < 0 or counts[ground] > counts[best]:
+			best = ground
+		elif counts[ground] == counts[best] and _ground_wins_tie(ground, best):
+			best = ground
+	return best
+
+
+## Returns true if ground a beats ground b in a tie: anything beats grass,
+## otherwise the lower one wins.
+static func _ground_wins_tie(a: int, b: int) -> bool:
+	if (a == Ground.GRASS) != (b == Ground.GRASS):
+		return b == Ground.GRASS
+	return a < b
 
 
 ## A door's lintel is as high as the walls on either side of it.

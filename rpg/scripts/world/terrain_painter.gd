@@ -48,6 +48,13 @@ const CORNER_SIDES: Dictionary[int, Array] = {
 ## grass joining dirt paths, so only the path's grass edge shows between them
 ## instead of two.
 var joins: Dictionary[int, Array] = {}
+## Cells something is built over (raised blocks): func(cell: Vector2i) -> bool.
+## Ground next to them draws no edge toward them, as if they were its own
+## terrain, so the floor runs on under them as one layer and shows through
+## where what's built over it has rounded corners. Terrains in
+## edged_under_cover still draw their edge toward them (water keeps its bank).
+var covered: Callable = func(_cell: Vector2i) -> bool: return false
+var edged_under_cover: Array[int] = []
 
 ## Atlas source id -> the source.
 var _sources: Dictionary[int, TileSetAtlasSource] = {}
@@ -71,15 +78,17 @@ func _init(tile_set: TileSet) -> void:
 
 
 ## Returns the mask of a cell: a bit for each neighbour with the same terrain,
-## or one it joins (corners only when both sides next to them count too).
-## terrain_at is func(cell: Vector2i) -> int.
+## one it joins, or a covered one (corners only when both sides next to them
+## count too). terrain_at is func(cell: Vector2i) -> int.
 func get_mask(cell: Vector2i, terrain_at: Callable) -> int:
 	var terrain: int = terrain_at.call(cell)
 	var joined: Array = joins.get(terrain, [])
+	var runs_under: bool = not edged_under_cover.has(terrain)
 	var mask: int = 0
 	for bit: int in NEIGHBOURS.size():
-		var other: int = terrain_at.call(cell + NEIGHBOURS[bit][0])
-		if other == terrain or joined.has(other):
+		var neighbour: Vector2i = cell + NEIGHBOURS[bit][0]
+		var other: int = terrain_at.call(neighbour)
+		if other == terrain or joined.has(other) or (runs_under and covered.call(neighbour)):
 			mask |= 1 << bit
 	return reduce_mask(mask)
 

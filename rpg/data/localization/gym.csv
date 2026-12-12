@@ -6,7 +6,7 @@ gym.help.grid_overlay,G: grid overlay,G : grille
 gym.help.see_through,X: see-through circle,X : cercle transparent
 gym.help.look,R: random look   T: reset look,R : apparence aléatoire   T : apparence d'origine
 gym.help.actions,"Space: jump   H: hit   hold V: crouch   K: die / get up   L: climb / stop","Espace : sauter   H : coup reçu   V maintenu : s'accroupir   K : mourir / se relever   L : grimper / arrêter"
-gym.help.interaction,"F: interact (open and close doors and gates, pick up items)","F : interagir (ouvrir et fermer portes et portails, ramasser des objets)"
+gym.help.interaction,"F: interact (open and close doors and gates, pick up items, talk to people)","F : interagir (ouvrir et fermer portes et portails, ramasser des objets, parler aux gens)"
 gym.help.inventory,"I/B: inventory, C/Tab: character (drag items, right-click to equip)","I/B : inventaire, C/Tab : personnage (glisser les objets, clic droit pour équiper)"
 gym.help.stat_training,P / M: level up into Physical / Mental (Shift: x{levels}). 1-6: into one substat once unlocked at {threshold} (debug),P / M : monter de niveau en Physique / Mental (Maj : x{levels}). 1-6 : dans une sous-statistique une fois débloquée à {threshold} (debug)
 gym.status,FPS {fps}   position {position}   cell {cell}   level {level} ({elevation})   facing {facing}   {animation},FPS {fps}   position {position}   case {cell}   niveau {level} ({elevation})   direction {facing}   {animation}
@@ -18,3 +18,17 @@ gym.time_of_day.stopped,stopped,arrêté
 gym.help.weather,"J: weather (changes by itself, then held: clear, rain, fog)","J : météo (change d'elle-même, puis fixée : dégagé, pluie, brouillard)"
 gym.weather.auto,Weather: {weather} (changes by itself),Météo : {weather} (change d'elle-même)
 gym.weather.held,Weather: {weather} (held),Météo : {weather} (fixée)
+gym.npc.old_man.line_1,"Ah, a visitor. Don't mind me, I'm just here to prove this works.","Ah, un visiteur. Ne faites pas attention à moi, je suis juste là pour prouver que ça marche."
+gym.npc.old_man.line_2,See the hint at the bottom of this bubble? It means I have more to say.,Vous voyez l'indication en bas de cette bulle ? Elle veut dire que j'ai encore des choses à dire.
+gym.npc.old_man.line_3,"I used to be a test dummy, you know. Now I'm a test old man. Progress!","J'étais un mannequin d'essai, vous savez. Maintenant je suis un vieil homme d'essai. Quel progrès !"
+gym.npc.old_man.line_4,"Well, that's all I've got. Off you go.","Bon, c'est tout ce que j'avais à dire. Filez."
+gym.npc.quest_giver.line_1,"Oh, hello! You look like someone who can help me.","Oh, bonjour ! Vous avez l'air de quelqu'un qui peut m'aider."
+gym.npc.quest_giver.line_2,I've lost my [item]old book[/item] somewhere [place]across the river[/place]. Will you take on [quest]The Lost Book[/quest]?,J'ai perdu mon [item]vieux livre[/item] quelque part [place]de l'autre côté de la rivière[/place]. Acceptez-vous la quête [quest]Le Livre perdu[/quest] ?
+gym.npc.quest_giver.accept,Thank you! Come back to me when you've found it.,Merci ! Revenez me voir quand vous l'aurez trouvé.
+gym.npc.quest_giver.deny,"Oh. Well, if you change your mind, I'll be right here.","Oh. Eh bien, si vous changez d'avis, je reste ici."
+gym.npc.quest_giver.taken,Any luck finding my [item]old book[/item]? Try the bridge [place]over the river[/place].,Vous avez retrouvé mon [item]vieux livre[/item] ? Essayez le pont [place]sur la rivière[/place].
+quest.lost_book.title,The Lost Book,Le Livre perdu
+quest.lost_book.description,Find the old book lost across the river.,Retrouver le vieux livre perdu de l'autre côté de la rivière.
+gym.npc.quest_giver.turn_in_1,My [item]old book[/item]! You found it!,Mon [item]vieux livre[/item] ! Vous l'avez retrouvé !
+gym.npc.quest_giver.turn_in_2,"[quest]The Lost Book[/quest] is done. Here, take this gold for your trouble.","[quest]Le Livre perdu[/quest] est terminé. Tenez, voici de l'or pour votre peine."
+gym.npc.quest_giver.done,Thanks again for finding my book.,Merci encore d'avoir retrouvé mon livre.

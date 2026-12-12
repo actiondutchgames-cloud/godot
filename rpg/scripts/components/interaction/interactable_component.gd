@@ -19,7 +19,9 @@ const GROUP: StringName = &"interactables"
 ## The entity in the world. area is in its parent's space.
 @export var target: Node2D
 ## Localization key of the short text shown next to the interact key, e.g.
-## &"ui.prompt.open" ("Open"). Whatever shows it localizes it.
+## &"ui.prompt.open" ("Open"). Whatever shows it localizes it. Empty shows no
+## prompt at all, while it can still be used (an NPC mid-conversation, whose
+## speech bubble shows its own hint).
 @export var prompt: StringName = &"ui.prompt.use":
 	set(value):
 		if value == prompt:
@@ -31,6 +33,9 @@ const GROUP: StringName = &"interactables"
 @export var level: int = 0
 ## Turn off to ignore interactions (for example while a door is locked).
 @export var is_enabled: bool = true
+## Extra pixels to lift the prompt above where it's normally shown, for
+## things taller than a door's frame or an item, like a character's head.
+@export var prompt_lift: float = 0.0
 
 ## The ground area that counts as "the interactable", in the target's parent
 ## space: characters must have their feet within reach of it. A zero-size rect

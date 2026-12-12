@@ -233,6 +233,18 @@ Every character can stand on a soft shadow and kick up dust when it runs. These 
 - **Working choices (Claude, 2026-12-11; change if wanted):** effects break the navy-outline rule (rule 1 in ArtStyle.md) on purpose, and the shadow is see-through. Dust only shows when running and when landing a hop down a ledge, not when walking.
 - In Godot, the `GroundShadow` and `DustPuffs` components show them; see [CharacterController.md](CharacterController.md) → "Shadow and dust".
 
+## Held umbrella
+
+Owner's ask (2026-12-12): NPCs pull out an umbrella when it rains, "an animation to pull it out, then they hold it, and then they put it away when the rain clears." Choices marked *working choice* are Claude's; change them if wanted.
+
+- **Not a customization part.** It's its own pair of sheets in `assets/sprites/characters/held/`, drawn over the character by the `HeldUmbrella` component, so the 44×5 part sheets didn't change. The arm stays down: the character holds the handle at its side and the shaft goes up behind the head (*working choice*; a raised-arm pose would need new columns in every part sheet).
+- **Two sheets, one grid:** `char_umbrella_front.png` (drawn over the character: canopy, handle under the hand, the closed umbrella while it's pulled out, the drip) and `char_umbrella_back.png` (drawn behind: the shaft). 10 columns × 5 rows of **48×48**; the character's 32×32 frame sits at (8, 16) in each frame, leaving 16 rows above the head for the canopy. Rows are S, SE, E, NE, N like the part sheets; west views flip the east ones.
+- **Columns:** 0 just pulled out, pointing down past the leg · 1 swung out and up · 2 raised past the head, still closed · 3 half open · 4 popped open (a row higher, a pixel wider each side) · 5 settled · 6 held · 7–9 a drop gathers at the canopy's right edge and falls. Putting it away plays 5 → 0 backwards. Pulling out and putting away run at 10 fps (0.6 s); a drop runs at 8 fps every 1.5–4 s while held.
+- **Look:** a round canopy 28 px wide whose scalloped rim sits on the top of the hair (row 8 of the character frame, so spiky tips go under it), two ribs, a gold tip; shaft and handle in the belt brown `#6b4226`. The canopy is in the grey keys and takes a cloth colour: `NpcData.umbrella_color` (old man red, quest giver pink: *working choice*; empty picks a random cloth colour). The drop is a pale blue `#b4ccec` with no outline, like the effects. Held in the character's right hand (left on screen), the near hand in the side view.
+- **When:** it comes out once the weather's `rain_amount` reaches 0.3 and goes away once it falls to 0.1 (so mid-fade it doesn't flicker), each NPC after its own random 0.3–2.5 s (*working choice*). A scene that starts in the rain starts with umbrellas up. Hidden during an action (jump, climb…).
+- **Generator:** `tools/sprite_gen/build_umbrella.py` (`frames()` lists every column; `HAND` and `CANOPY_X` place it per view). Saves through `art_lock.py`.
+- **In Godot:** `HeldUmbrella` (`scripts/characters/held_umbrella.gd`), a `CharacterComponent` on `npc.tscn` as `Umbrella`. It adds two `Sprite2D`s to the character's sprite (the back one with `show_behind_parent`), so they follow its height, hops and size. Recoloured sheets are shared per colour (`CharacterSpriteBaker.recolor_texture()`). The level hands NPCs the weather with `Npc.set_weather()` (the Gym does it in `_set_up_npcs()`). Not on the player yet.
+
 ## The sprite generator (`tools/sprite_gen/`)
 
 All parts are **generated**, not hand-painted, so changes are made in code and every frame stays consistent. Needs Python 3.10+ and Pillow (`pip install pillow`). `tools/` has a `.gdignore`, so Godot skips it.
@@ -241,6 +253,7 @@ All parts are **generated**, not hand-painted, so changes are made in code and e
 |---|---|
 | `build_parts.py` | Draws every part sheet into `assets/sprites/characters/parts/`, **overwriting** them. |
 | `build_effects.py` | Draws the ground shadow and dust puff into `assets/sprites/effects/`, **overwriting** them. |
+| `build_umbrella.py` | Draws the held umbrella into `assets/sprites/characters/held/`, **overwriting** it. See "Held umbrella". |
 | `build_options.py` | Writes `data/characters/character_options.tres` from its part list and `palettes.py`. |
 | `palettes.py` | All colour sets, four tones each. |
 | `preview.py` | Bakes sample looks into `tools/sprite_gen/previews/` (sheets and an idle/walk/run GIF with the shadow and run dust), the same way Godot does. Edit `LOOKS` to try combinations. |
@@ -311,4 +324,4 @@ Each frame is assembled from **labelled pieces**. Each piece is a 32×32 grid of
 - Should hit flash the sprite white, and should a jump really leave the ground (crossing gaps) or stay cosmetic?
 - NPC sprites: hand-made, or built from these parts with fixed looks?
 - Other body types (tall, large, child).
-- Hats and held items: their own layer, and whether they need unmirrored west views.
+- Hats and held items: their own layer, and whether they need unmirrored west views. The umbrella (see "Held umbrella") is the first held item: its own sheets, mirrored for west.

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_data.gd" id="1_npc_data"]
+[ext_resource type="Script" path="res://scripts/resources/character_appearance.gd" id="2_appearance"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("2_appearance")
+hair = &"classic"
+hair_color = &"silver"
+eyes = &"closed"
+skin = &"light"
+top = &"tunic"
+top_color = &"brown"
+bottoms = &"trousers"
+bottoms_color = &"grey"
+footwear = &"slippers"
+footwear_color = &"brown"
+
+[resource]
+script = ExtResource("1_npc_data")
+id = &"old_man"
+name_key = &"npc.old_man.name"
+appearance = SubResource("Resource_look")
+lines = Array[StringName]([&"gym.npc.old_man.line_1", &"gym.npc.old_man.line_2", &"gym.npc.old_man.line_3", &"gym.npc.old_man.line_4"])
+umbrella_color = &"red"

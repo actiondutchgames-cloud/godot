@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/npcs/npc.gd" id="1_npc"]
+[ext_resource type="Resource" path="res://data/characters/character_options.tres" id="3_options"]
+[ext_resource type="Script" path="res://scripts/characters/elevation_view.gd" id="4_elevation"]
+[ext_resource type="Script" path="res://scripts/characters/ground_shadow.gd" id="5_shadow"]
+[ext_resource type="Script" path="res://scripts/components/interaction/interactable_component.gd" id="6_interactable"]
+[ext_resource type="Script" path="res://scripts/components/dialogue/speech_bubble_component.gd" id="7_speech_bubble"]
+[ext_resource type="Script" path="res://scripts/components/dialogue/dialogue_component.gd" id="8_dialogue"]
+[ext_resource type="Script" path="res://scripts/characters/held_umbrella.gd" id="9_umbrella"]
+
+[node name="Npc" type="Node2D" node_paths=PackedStringArray("sprite", "interactable", "dialogue", "speech_bubble", "umbrella")]
+script = ExtResource("1_npc")
+sprite = NodePath("Sprite")
+options = ExtResource("3_options")
+interactable = NodePath("Interactable")
+dialogue = NodePath("Dialogue")
+speech_bubble = NodePath("SpeechBubble")
+umbrella = NodePath("Umbrella")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+
+[node name="Elevation" type="Node" parent="." node_paths=PackedStringArray("character")]
+script = ExtResource("4_elevation")
+character = NodePath("..")
+
+[node name="Shadow" type="Node" parent="." node_paths=PackedStringArray("character", "elevation_view")]
+script = ExtResource("5_shadow")
+character = NodePath("..")
+elevation_view = NodePath("../Elevation")
+
+[node name="Interactable" type="Node" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("6_interactable")
+target = NodePath("..")
+prompt = &"ui.prompt.talk"
+prompt_lift = 12.0
+
+[node name="Dialogue" type="Node" parent="."]
+script = ExtResource("8_dialogue")
+
+[node name="SpeechBubble" type="Node" parent="." node_paths=PackedStringArray("character")]
+script = ExtResource("7_speech_bubble")
+character = NodePath("..")
+
+[node name="Umbrella" type="Node" parent="." node_paths=PackedStringArray("character")]
+script = ExtResource("9_umbrella")
+character = NodePath("..")

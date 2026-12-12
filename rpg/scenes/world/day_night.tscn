@@ -5,6 +5,10 @@
 [ext_resource type="Script" path="res://scripts/world/screen_grade.gd" id="3_grade"]
 [ext_resource type="Script" path="res://scripts/world/weather_cycle.gd" id="4_weather"]
 [ext_resource type="Resource" path="res://data/world/weather.tres" id="5_weather_settings"]
+[ext_resource type="Script" path="res://scripts/world/wind.gd" id="6_wind"]
+[ext_resource type="TileSet" path="res://assets/sprites/tiles/ground_tileset.tres" id="7_ground"]
+[ext_resource type="Script" path="res://scripts/world/rain_ripples.gd" id="8_ripples"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_water.png" id="9_water"]
 
 [node name="DayNight" type="Node"]
 script = ExtResource("1_cycle")
@@ -13,6 +17,16 @@ settings = ExtResource("2_settings")
 [node name="Weather" type="Node" parent="."]
 script = ExtResource("4_weather")
 settings = ExtResource("5_weather_settings")
+
+[node name="Wind" type="Node" parent="." node_paths=PackedStringArray("weather")]
+script = ExtResource("6_wind")
+weather = NodePath("../Weather")
+tile_sets = Array[TileSet]([ExtResource("7_ground")])
+
+[node name="RainRipples" type="Node" parent="." node_paths=PackedStringArray("weather")]
+script = ExtResource("8_ripples")
+weather = NodePath("../Weather")
+water_texture = ExtResource("9_water")
 
 [node name="Grade" type="CanvasLayer" parent="." node_paths=PackedStringArray("cycle", "weather")]
 script = ExtResource("3_grade")

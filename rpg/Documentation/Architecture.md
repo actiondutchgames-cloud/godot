@@ -50,12 +50,15 @@ res://
   scenes/tests/      test scenes: gym.tscn (the sandbox, see Gym.md), character_creator_test.tscn, grid_movement_test.tscn (superseded by the Gym)
   scripts/
     resources/       Resource class definitions
-    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs)
+    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella)
     components/      components shared by many entities, one subfolder per kind;
                      character_component.gd (CharacterComponent) is the base for components that act on a GridCharacter
       interaction/   InteractableComponent, InteractorComponent, OpenableComponent
       inventory/     InventoryComponent, EquipmentComponent, CollectibleComponent
       stats/         StatsComponent
+      dialogue/      DialogueComponent, SpeechBubbleComponent
+      quests/        QuestLogComponent
+    npcs/            NPC entities' scripts (Npc)
     items/           item entities' scripts (ItemPickup)
     ui/              screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup) and UiStyle (shared UI colours and labels)
     utils/           static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput); see "Shared code"
@@ -88,15 +91,15 @@ Rules:
 - The `.tres` contains every piece of data: names, text, stats, prices, IDs, references to other data.
 - The scene's root script exposes `@export var data: <Type>Data` and reads everything from it.
 
-**Quests** = data resource only (`data/quests/*.tres`). Runtime quest state (progress, completion) is **TBD** — likely an autoload, not stored in the `.tres`.
+**Quests** = data resource only (`data/quests/*.tres`). Which quests a character has taken is kept by its `QuestLogComponent` (on the player; Claude's working choice, 2026-12-12, instead of an autoload). Progress and completion are **TBD**, not stored in the `.tres`.
 
 ### Resource classes
 
 | Class | Script | Fields |
 |---|---|---|
-| `NpcData` | `scripts/resources/npc_data.gd` | **TBD** — defined on first `/create-npc` run |
+| `NpcData` | `scripts/resources/npc_data.gd` | id, name_key (localization key, not shown yet), appearance (`CharacterAppearance`, same parts as the player), lines (one page each, rich text allowed); Quest group: quest (`QuestData`, offered after lines), accept_lines, deny_lines, quest_taken_lines, turn_in_lines, quest_done_lines. First version 2026-12-12; grows when real dialogue is designed |
 | `ItemData` | `scripts/resources/item_data.gd` | id, name_key, description_key (localization keys, Localization.md), icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), rarity (`Rarity.Tier`), substat_bonuses (`Dictionary[Stats.Substat, int]`; Physical/Mental are their sums). See Items.md, Stats.md |
-| `QuestData` | `scripts/resources/quest_data.gd` | **TBD** — defined on first `/create-quest` run |
+| `QuestData` | `scripts/resources/quest_data.gd` | id, title_key, description_key (not shown yet), required_item (`ItemData` to bring back), reward_currency. First version 2026-12-12 for the Gym's quest; other objectives, rewards and progress **TBD** |
 | `SpritePalette` | `scripts/resources/sprite_palette.gd` | id, display_name, base, shadow, accent, detail |
 | `AppearancePart` | `scripts/resources/appearance_part.gd` | id, display_name, slot (enum), texture, draw_order, uses_palette |
 | `CharacterOptions` | `scripts/resources/character_options.gd` | body; hair_styles, eye_styles, tops, bottoms, footwear; hair_colors, skin_tones, cloth_colors, leather_colors |
@@ -108,7 +111,7 @@ Once fields are agreed, list them here so future skill runs stay consistent.
 
 | Kind | Root node type | Root script | Children |
 |---|---|---|---|
-| NPC | **TBD** (a 2D node; probably `GridCharacter` + `AnimatedSprite2D`) | **TBD** | **TBD** |
+| NPC | `Node2D` with `Npc` (`scripts/npcs/npc.gd`, extends `GridCharacter`), `data: NpcData`, `options: CharacterOptions` | `Npc` | `Sprite` (AnimatedSprite2D, baked from `data.appearance`), `Elevation`, `Shadow`, `Interactable`, `Dialogue`, `SpeechBubble`. All in the base scene `scenes/npcs/npc.tscn`; each NPC's scene inherits it and only sets `data` (`old_man.tscn`, `quest_giver.tscn`) |
 | Item (on the ground) | `Node2D` | `ItemPickup` (`scripts/items/item_pickup.gd`), `item: ItemData` | `Icon` (Sprite2D), `Interactable`, `Collectible`. One shared scene, `scenes/items/item_pickup.tscn` (Items.md) |
 
 Items have two forms: on the ground they're an `ItemPickup` scene; in the inventory and equipment they're just their `ItemData` (no node). How equipped items show on the character is still open (Items.md).
@@ -157,25 +160,36 @@ These are the intended shapes, not built yet. Names and fields are **TBD** until
 | `CharacterComponent` | `scripts/components/character_component.gd` | Base class, not used on its own: a component that acts on a `GridCharacter` (`character` export). Warns and stops processing when no character is set. `ElevationView` and `InteractorComponent` extend it; movement and AI components should too |
 | `ElevationView` | `scripts/characters/elevation_view.gd` | Draws a `GridCharacter` at its height (raise, size, hop); signal `landed` when a hop touches down |
 | `GroundShadow` | `scripts/characters/ground_shadow.gd` | A soft shadow under a character's feet, on the ground it's drawn on. Optional `elevation_view` export (Inspector-set, like `character`) |
+| `HeldUmbrella` | `scripts/characters/held_umbrella.gd` | An umbrella the character pulls out when the `weather` (a `WeatherCycle`) turns rainy, holds, and puts away when it clears, each after a random delay. Two sprites added to the character's sprite (behind and over it); canopy recoloured with `palette`. On NPCs; the level hands it the weather (`Npc.set_weather()`). See CharacterArt.md → "Held umbrella" |
 | `DustPuffs` | `scripts/characters/dust_puffs.gd` | Dust kicked up where a running foot lands and when landing a hop; a pool of sprites next to the character. Optional `elevation_view` export |
-| `InteractableComponent` | `scripts/components/interaction/interactable_component.gd` | Makes its entity usable: has a `prompt`, a ground `area`, a `level`, `is_enabled`, and emits `interacted(actor)`. Joins the `interactables` group. Doesn't know what using it does |
+| `InteractableComponent` | `scripts/components/interaction/interactable_component.gd` | Makes its entity usable: has a `prompt` (lifted by `prompt_lift` for tall things like NPCs), a ground `area`, a `level`, `is_enabled`, and emits `interacted(actor)`. Joins the `interactables` group. Doesn't know what using it does |
 | `InteractorComponent` | `scripts/components/interaction/interactor_component.gd` | On a character: each frame picks the closest enabled interactable within `reach` (20 px) of its feet, on the same level, as `focus` (`focus_changed`). `interact()` uses it. Input stays outside: the Gym's F key calls it |
 | `OpenableComponent` | `scripts/components/interaction/openable_component.gd` | Open/closed state; animates `open_amount` 0→1 over `open_duration`. Signals: `opening_started`, `opened`, `closing_started`, `closed`, `open_amount_changed`. Draws and blocks nothing itself. Base for later variants (slide, fade, scene change) |
-| `InventoryComponent` | `scripts/components/inventory/inventory_component.gd` | On a character: a bag of `base_slot_count` (20) slots plus the slots of the container in its container slot (`CONTAINER_SLOT_COUNT`, 1), each one `ItemData` or empty. `add`, `remove`, `swap`, `get_item`/`set_item`, `get_slot_count`, container methods (Items.md → "Containers"); signals `changed(index)`, `layout_changed`. No stacking yet |
+| `InventoryComponent` | `scripts/components/inventory/inventory_component.gd` | On a character: a bag of `base_slot_count` (20) slots plus the slots of the container in its container slot (`CONTAINER_SLOT_COUNT`, 1), each one `ItemData` or empty. `add`, `remove`, `swap`, `find(item)` (by id), `get_item`/`set_item`, `get_slot_count`, container methods (Items.md → "Containers"); signals `changed(index)`, `layout_changed`, `currency_changed`. No stacking yet |
 | `EquipmentComponent` | `scripts/components/inventory/equipment_component.gd` | On a character: what's worn, one item per `Slot` (main hand, off hand, head, chest, legs, feet, hands, 2 accessories). `equip` checks the item's `equip_type`; signal `changed(slot)`. `get_replaced_by(item)` (what equipping would swap out) and `get_bonus(stat)` (worn items' total) are shared by the stats, the tooltips and the inventory screen. Doesn't change the sprite yet |
 | `StatsComponent` | `scripts/components/stats/stats_component.gd` | On a character: `base` substats plus the bonuses of what its `equipment` wears (`get_total(stat)`, `get_total_substat(substat)`), and which attributes' substats are unlocked (`is_unlocked(stat)`, at 100 base); signals `changed`, `unlocked(stat)`. Stat lists: `Stats.Stat`, `Stats.Substat` (`scripts/characters/stats.gd`). See Stats.md |
 | `CollectibleComponent` | `scripts/components/inventory/collectible_component.gd` | On an item pickup: `collect(actor)` puts its `item` in the actor's `InventoryComponent`; signals `collected` / `collect_failed` (bag full) |
+| `DialogueComponent` | `scripts/components/dialogue/dialogue_component.gd` | Steps through a conversation page by page: `start(lines, choices = [])`, `advance()`, `stop()`, `choose(index)`. Signals `started`, `page_shown(line_key, has_more)`, `choices_offered(choice_keys)` (after the last page when it ends in a choice; `advance()` waits), `chosen(index)`, `finished`. Draws nothing |
+| `SpeechBubbleComponent` | `scripts/components/dialogue/speech_bubble_component.gd` | On a character: `show_page(line_key, more)` shows a page in a bubble over its head (rich text, `RichText` tags), with a hint at the bottom: "F  Next page..." (bobbing, pulsing) or "F  End"; `show_choices(keys)` swaps the hint for buttons clicked with the mouse (`choice_pressed(index)`); `close()`. Drawn at screen size on its own CanvasLayer (sharp text), follows the sprite, hidden while paused, re-localized on language change; text wraps at 260 px |
+| `QuestLogComponent` | `scripts/components/quests/quest_log_component.gd` | On the player: the quests taken and completed. `add(quest)`, `has(quest)`, `is_completed(quest)`, `can_turn_in(quest, inventory)`, `turn_in(quest, inventory)` (takes the required item from the bag or a container's slots, pays `reward_currency`), `get_quests()`, `find_on(entity)`; signals `added(quest)`, `completed(quest)` |
 
 `LockComponent` isn't built yet; a lock would set `InteractableComponent.is_enabled` or stop `Openable` from opening.
 
-Example NPC scene:
+NPC scene as built (`scenes/npcs/npc.tscn`, the base; `old_man.tscn` and `quest_giver.tscn` inherit it and set `data`):
 
 ```
-Guard (GridCharacter)
-  AnimatedSprite2D
-  Movement (PatrolMovement)    # swap for WanderMovement or IdleMovement
-  Interaction (…)              # TBD: talk / shop component
+Npc (Node2D, npc.gd)                    # root (Npc, a GridCharacter): wires the components together
+  Sprite (AnimatedSprite2D)             # baked from data.appearance
+  Elevation (ElevationView)
+  Shadow (GroundShadow)
+  Interactable (InteractableComponent)  # F next to it -> interacted ("F  Talk")
+  Dialogue (DialogueComponent)          # which page of data.lines is shown, and the quest offer's choice
+  SpeechBubble (SpeechBubbleComponent)  # draws the page, its hint, and the Accept / Deny buttons
+  Umbrella (HeldUmbrella)               # out in the rain, in data.umbrella_color; the level calls Npc.set_weather()
+  # Movement (PatrolMovement)           # later: swap for WanderMovement or IdleMovement
 ```
+
+The root connects `Interactable.interacted` to: start a conversation (turn toward whoever talked, empty the prompt so "F  Talk" doesn't cover the bubble, `Dialogue.start()`), or `Dialogue.advance()` if one is going on. `Dialogue.page_shown` → `SpeechBubble.show_page`, `choices_offered` → `show_choices`, `SpeechBubble.choice_pressed` → `Dialogue.choose`. With a quest the lines end in Accept / Deny; Accept adds it to the listener's `QuestLogComponent`, then the NPC says `accept_lines` or `deny_lines`; once taken it says `quest_taken_lines`; talking to it with the quest's item hands the quest in (`QuestLogComponent.turn_in()`) and it says `turn_in_lines`, then `quest_done_lines` from then on. Walking further than `leave_distance` (40 px) from it ends the conversation. Its interact area is its footprint plus `talk_area_margin`, set in `place_at()`. It stands still; the world makes it solid (the Gym: `GymMap.add_standing_character()`).
 
 Door scene as built (`scenes/world/door.tscn`; `gate.tscn` is the same with a `Gate` root and a `GateView`):
 
@@ -214,7 +228,7 @@ Helpers are `class_name` scripts that extend `RefCounted` and hold only `static 
 
 ## Character customization (player)
 
-For the **player only** (NPCs use hand-made sprites unless decided otherwise).
+For the **player**. NPCs can use the same parts too: an `NpcData` holds a `CharacterAppearance` (the Gym's old man does, 2026-12-12). Whether NPCs also get hand-made sprites later is open.
 
 - **Options:** `data/characters/character_options.tres` (`CharacterOptions`) lists every part and palette. Parts and palettes are sub-resources inside that one file.
 - **A player's look:** a `CharacterAppearance` holding option **ids** (e.g. `hair = &"long"`). Ids keep save files small and survive reordering the option lists. Starting look: `data/characters/default_appearance.tres`.
@@ -301,3 +315,6 @@ None so far. `LocalizationDB` and `GameSettings` are static classes that load th
 | 2026-12-11 | Base resolution back to 1280×720, with 1920×1080 as the same layout scaled up (replaces the 1920×1080 base). UI resized to fit 1280×720 (slots 48, portrait 128); Gym camera 4×. Inventory and character windows can be dragged around the screen | Owner: keep quality while testing at 1280×720; the pop-ups were too small at 1920×1080 |
 | 2026-12-11 | World art, first pass: grass, dark grass (flowers, strands), dirt paths as a TileSet with terrains (47-tile edges), stone stairs on ramps, grassy cliffs on outdoor blocks, leafy and pine trees (`TreeProp`, walk behind the crown, solid trunk). The Gym's outdoor floor is now a `TileMapLayer` filled by `TerrainPainter`. Art in `assets/sprites/tiles/` and `assets/sprites/world/`, generated by `tools/sprite_gen/build_tiles.py`. Working choices to confirm in WorldArt.md | Owner asked for grass, paths, stairs, darker grass, grass variants and trees "to add depth" |
 | 2026-12-10 | Component-based architecture: behaviour is split into child-node components (movement, enemy AI, collectible, lock/open…) that can be swapped per entity. Node composition, not strict ECS | Owner's choice: isolate behaviours and systems, reuse them across NPCs, enemies, items and doors |
+| 2026-12-12 | First NPC: the Gym's old man (`scenes/npcs/old_man.tscn` + `data/npcs/old_man.tres`). Walk up and press F to talk; a speech bubble over his head shows one line for 4 s. Built from components: `Npc` root (extends `GridCharacter`), `InteractableComponent`, new `SpeechBubbleComponent`; `NpcData` first fields (id, name_key, appearance, line_key). His look uses the player's layered parts (silver classic hair, closed eyes, brown tunic, grey trousers, slippers), so no new art. Standing NPCs are solid in the Gym | Owner asked for an old man to talk to with F. Working choices to confirm: NPCs reuse the player's parts; one line per NPC until dialogue is designed; the bubble times out after 4 s and he can't be talked to again until it does |
+| 2026-12-12 | Dialogue: NPCs talk in pages (`DialogueComponent`); the bubble shows "F  Next page..." (animated) while there's more and "F  End" on the last page, and F on it closes the bubble (replaces the 4 s timeout). Lines are rich text with colour tags (`RichText`: `[quest]`, `[item]`, `[place]`). NPCs can offer a quest after their lines: Accept / Deny buttons clicked with the mouse; accepted quests go in the player's `QuestLogComponent`. `QuestData` first fields. NPC scenes inherit a base `npc.tscn`. Gym: the old man has four pages; a second NPC (`quest_giver`, placeholder) offers a test quest, "The Lost Book" | Owner asked for multi-page dialogue, rich-text colours and quest offers. Working choices to confirm: walking away ends a conversation; only the mouse picks a choice (F waits); the quest log is a component on the player, not an autoload; the tag names and colours; the quest giver and quest are placeholders (TODO: real names and lore) |
+| 2026-12-12 | Quests can be handed in: talking to the quest giver with the quest's item in the bag (or a container's slots) takes the item and pays `reward_currency` into `InventoryComponent.currency` (1 gold for the test quest). A bridge (`H` in the Gym layout, art `prop_bridge.png`) crosses the Gym's river; the quest's book lies on the far side | Owner's request. Working choices to confirm: hand-in happens as soon as you talk to her (no extra button); the item is matched by id |

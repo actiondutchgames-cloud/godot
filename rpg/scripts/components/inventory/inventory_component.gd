@@ -20,6 +20,8 @@ signal changed(index: int)
 ## Emitted when containers changed: slot count and positions may have
 ## changed, so every slot should be read again.
 signal layout_changed
+## Emitted when currency changes.
+signal currency_changed(new_amount: int)
 
 ## How many container slots the bag has: one (owner, 2026-12-11). The code
 ## handles more, should that change.
@@ -38,7 +40,12 @@ const CONTAINER_SLOT_COUNT: int = 1
 
 ## Money, in the game's one currency for now. TODO: currency kinds and names
 ## are open (Documentation/Items.md).
-@export var currency: int = 0
+@export var currency: int = 0:
+	set(value):
+		if value == currency:
+			return
+		currency = value
+		currency_changed.emit(currency)
 
 var _slots: Array[ItemData] = []
 ## The container in each container slot, or null.
@@ -93,6 +100,17 @@ func remove(index: int) -> ItemData:
 	if item != null:
 		set_item(index, null)
 	return item
+
+
+## Returns the index of the first slot (the bag or a container's slots)
+## holding an item with the same id as item, or -1 if there is none.
+func find(item: ItemData) -> int:
+	if item == null:
+		return -1
+	for index: int in _slots.size():
+		if _slots[index] != null and _slots[index].id == item.id:
+			return index
+	return -1
 
 
 ## Swaps the items in two slots.

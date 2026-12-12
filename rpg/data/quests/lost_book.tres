@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/quest_data.gd" id="1_quest"]
+[ext_resource type="Resource" path="res://data/items/book.tres" id="2_book"]
+
+[resource]
+script = ExtResource("1_quest")
+id = &"lost_book"
+title_key = &"quest.lost_book.title"
+description_key = &"quest.lost_book.description"
+required_item = ExtResource("2_book")
+reward_currency = 1

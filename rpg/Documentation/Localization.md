@@ -59,6 +59,18 @@ Tested 2026-12-11 in Godot 4.7: the inventory and character windows keep the sam
 - **New table:** add the CSV in `data/localization/` and its name to `LocalizationDB.TABLES`.
 - **New language:** add a column to every table (header = locale code, e.g. `de`), fill `language.name` with the language's own name, and add the code to `LocalizationDB.LANGUAGES`. It then shows in the settings dropdown.
 
+## Rich text
+
+Dialogue lines can colour important words with short tags, turned into BBCode by `RichText.to_bbcode()` (`scripts/utils/rich_text.gd`) and shown in a `RichTextLabel` (the NPC speech bubble does this):
+
+| Tag | Colour | For |
+|---|---|---|
+| `[quest]...[/quest]` | gold (`UiStyle.COLOR_GOLD`) | a quest's name |
+| `[item]...[/item]` | pale blue | an item |
+| `[place]...[/place]` | green | a place |
+
+Godot's own BBCode (`[b]`, `[i]`, `[color=#hex]`) works too. Translators keep the tags around the matching words. A line with a comma needs quotes in the CSV. Adding a tag: one entry in `RichText.TAG_COLORS`, and a row here.
+
 ## Open questions
 
 - **Translation workflow:** who translates, and whether to add a context/notes column for translators (Godot skips columns whose header starts with `_`; not tried yet).

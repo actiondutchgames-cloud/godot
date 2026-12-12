@@ -37,7 +37,7 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/Gym.md` | The Gym test scene: trying out or adding a mechanic, changing the test room |
 | `Documentation/Items.md` | Items, the inventory and equipment: `ItemData`, pickups, the inventory and character screens, the "windows never resize" rule, adding an item |
 | `Documentation/Stats.md` | Stats: Physical/Mental, the hidden substats, unlocking them at 100, `StatsComponent` |
-| `Documentation/Localization.md` | Any player-facing text (all of it goes through `LocalizationDB` keys), the localization tables, the pause menu and settings, adding a language |
+| `Documentation/Localization.md` | Any player-facing text (all of it goes through `LocalizationDB` keys), the localization tables, rich-text colour tags in dialogue (`RichText`), the pause menu and settings, adding a language |
 | `Documentation/Classes.md` | Experience, levels and the XP curve, classes (unlocks, offers, rarity), activity tracking, how skills are earned |
 
 New docs go in `Documentation/` and should be added to this table.
@@ -47,34 +47,36 @@ New docs go in `Documentation/` and should be added to this table.
 ```
 res://
   scenes/            # .tscn files, grouped by kind
-    npcs/
+    npcs/            # npc.tscn (the base every NPC inherits) + one scene per NPC (old_man.tscn, quest_giver.tscn)
     items/           # item_pickup.tscn (one scene for every item on the ground)
     ui/              # screens and popups (inventory_screen.tscn, character_screen.tscn, pause_menu.tscn, settings_panel.tscn)
     world/           # world entities (door.tscn, gate.tscn, tree.tscn, day_night.tscn)
     tests/           # test scenes (gym.tscn is the main sandbox)
   data/              # .tres data resources, grouped by kind
     characters/      # player customization options + default look
-    npcs/
+    npcs/            # one NpcData .tres per NPC (old_man.tres, quest_giver.tres)
     items/           # one ItemData .tres per item
     localization/    # the localization database: ui.csv, items.csv, gym.csv (key, en, fr…)
     world/           # world settings: day_night.tres (day/night lengths and colour grade), weather.tres
-    quests/
+    quests/          # one QuestData .tres per quest (lost_book.tres, the Gym's test quest)
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
-    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, Stats, Grade)
+    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, Stats, Grade)
     components/      # Components shared across entities (CharacterComponent base; interaction/: Interactable, Interactor, Openable;
-                     #   inventory/: Inventory, Equipment, Collectible; stats/: Stats)
+                     #   inventory/: Inventory, Equipment, Collectible; stats/: Stats; dialogue/: Dialogue, SpeechBubble; quests/: QuestLog)
+    npcs/            # NPC entities' scripts (Npc: one root script for every NPC)
     items/           # Item entities' scripts (ItemPickup)
     ui/              # Screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup,
                      #   PauseMenu, SettingsPanel, LocalizedLabel, LocalizedButton) + UiStyle, SafeArea
-    utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity, LocalizationDB, GameSettings)
+    utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity, LocalizationDB, GameSettings, RichText)
     world/           # World entities' scripts (Door, Gate and their views, TreeProp), TerrainPainter, and the
-                     #   day/night cycle and weather (DayNightCycle, WeatherCycle, ScreenGrade, ShadowLayer; shadows/: shadow casters)
+                     #   day/night cycle and weather (DayNightCycle, WeatherCycle, Wind, RainRipples, ScreenGrade, ShadowLayer; shadows/: shadow casters)
     tests/           # Scripts for test scenes; gym/ holds the Gym and its mechanics
   assets/
     sprites/
       characters/    # Character sprites (char_base.png is the template)
         parts/       # Layered player customization parts: 44×5 animation sheets (grey palette keys)
+        held/        # Things characters hold, drawn over them (the rain umbrella, tools/sprite_gen/build_umbrella.py)
       effects/       # Ground shadow and dust puff (tools/sprite_gen/build_effects.py)
       items/         # 16×16 item icons (placeholders from tools/sprite_gen/build_item_icons.py)
       tiles/         # Ground, water and swaying grass tiles + ground_tileset.tres, stairs, cliffs (tools/sprite_gen/build_tiles.py)

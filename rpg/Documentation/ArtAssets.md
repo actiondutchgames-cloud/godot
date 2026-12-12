@@ -55,6 +55,8 @@ Rules:
 | `assets/sprites/characters/parts/tops/char_tops_tank_top.png` | 1408×160 | Character part sheet: 44 columns × 5 rows of 32×32 (CharacterArt.md → Sheet layout). Drawn in the four grey keys. | `build_parts.py` |
 | `assets/sprites/characters/parts/tops/char_tops_tee.png` | 1408×160 | Character part sheet: 44 columns × 5 rows of 32×32 (CharacterArt.md → Sheet layout). Drawn in the four grey keys. | `build_parts.py` |
 | `assets/sprites/characters/parts/tops/char_tops_tunic.png` | 1408×160 | Character part sheet: 44 columns × 5 rows of 32×32 (CharacterArt.md → Sheet layout). Drawn in the four grey keys. | `build_parts.py` |
+| `assets/sprites/characters/held/char_umbrella_back.png` | 480×240 | Held umbrella, the part behind the character (the shaft): 10 columns × 5 rows of 48×48, same grid as `char_umbrella_front.png`. CharacterArt.md → Held umbrella. | `build_umbrella.py` |
+| `assets/sprites/characters/held/char_umbrella_front.png` | 480×240 | Held umbrella, the part over the character (canopy, handle, drip): 10 columns × 5 rows (S, SE, E, NE, N) of 48×48, the character's 32×32 frame at (8, 16) in each. Columns 0–5 pull out, 6 held, 7–9 a drop. Canopy in the grey keys. CharacterArt.md → Held umbrella. | `build_umbrella.py` |
 | `assets/sprites/effects/fx_dust_puff.png` | 32×8 | 4 frames of 8×8, left to right. | `build_effects.py` |
 | `assets/sprites/effects/fx_ground_shadow.png` | 18×5 | One frame. Oval under a character's feet. | `build_effects.py` |
 | `assets/sprites/items/item_apple.png` | 16×16 | One 16×16 icon. | `build_item_icons.py` |
@@ -75,10 +77,12 @@ Rules:
 | `assets/sprites/tiles/tile_ground.png` | 256×448 | 32×32 tiles, 8 per row: the ground terrains and their 47 edge tiles. Layout: WorldArt.md → Ground tiles. | `build_tiles.py` |
 | `assets/sprites/tiles/tile_stairs.png` | 128×48 | 4 frames of 32×48: stairs going up north, south, east, west. | `build_tiles.py` |
 | `assets/sprites/tiles/tile_water.png` | 256×800 | 32×32 tiles, each water tile followed by its 4 ripple frames. WorldArt.md → Water. | `build_tiles.py` |
+| `assets/sprites/world/prop_bridge.png` | 96×32 | 3 frames of 32×32, left to right: an east-west bridge deck's west end, middle, east end (`GymMap.BridgePiece`). WorldArt.md → Bridges. | `build_tiles.py` |
 | `assets/sprites/world/prop_fence.png` | 32×34 | Post, rails and gate panel at fixed spots. WorldArt.md → Fences and gates. | `build_tiles.py` |
 | `assets/sprites/world/prop_house.png` | 160×146 | Walls, wall top, floors, roof, door at fixed spots. WorldArt.md → Houses. | `build_tiles.py` |
 | `assets/sprites/world/prop_tree_shadow.png` | 40×12 | Unused since moving shadows (DayNight.md). Safe to delete with its generator code. | `build_tiles.py` |
-| `assets/sprites/world/prop_trees.png` | 128×80 | 2 frames of 64×80: leafy tree, pine. | `build_tiles.py` |
+| `assets/sprites/world/prop_trees.png` | 128×80 | 2 frames of 64×80: leafy tree, pine. Source for `prop_trees_rustle.png`. | `build_tiles.py` |
+| `assets/sprites/world/prop_trees_rustle.png` | 448×160 | 64×80 frames, 7 per row: row 0 leafy tree, row 1 pine; frame 0 still, 1–6 a wave running through the leaves (`TreeProp.RUSTLE_FRAMES`). What the game shows. WorldArt.md → Trees. | `build_tree_rustle.py` (from `prop_trees.png`) |
 
 `assets/sprites/tiles/ground_tileset.tres` is not art: it's the Godot TileSet that cuts `tile_ground.png`, `tile_water.png` and `tile_grass_sway.png` into tiles. It's written by `build_tiles.py` and expects their current layouts.
 

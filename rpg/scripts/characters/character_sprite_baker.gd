@@ -77,6 +77,13 @@ static func apply_to(
 		sprite.play(CharacterSheet.animation_name(CharacterSheet.IDLE, facing))
 
 
+## A copy of a grey-keyed texture with its keys swapped for a palette's
+## colours, e.g. a held item's sheet (HeldUmbrella). Bake once and share it.
+static func recolor_texture(texture: Texture2D, palette: SpritePalette) -> ImageTexture:
+	var region := Rect2i(Vector2i.ZERO, Vector2i(texture.get_width(), texture.get_height()))
+	return ImageTexture.create_from_image(_recolor(_get_image(texture, region), palette))
+
+
 ## SpriteFrames with every CharacterSheet animation in all 8 directions
 ## ("idle_s", "run_nw", "jump_e", ...).
 static func bake_sprite_frames(

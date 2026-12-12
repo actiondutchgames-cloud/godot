@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_data.gd" id="1_npc_data"]
+[ext_resource type="Script" path="res://scripts/resources/character_appearance.gd" id="2_appearance"]
+[ext_resource type="Resource" path="res://data/quests/lost_book.tres" id="3_quest"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("2_appearance")
+hair = &"long"
+hair_color = &"black"
+eyes = &"glint"
+skin = &"tan"
+top = &"dress_shirt"
+top_color = &"blue"
+bottoms = &"skirt"
+bottoms_color = &"brown"
+footwear = &"boots"
+footwear_color = &"black"
+
+[resource]
+script = ExtResource("1_npc_data")
+id = &"quest_giver"
+name_key = &"npc.quest_giver.name"
+appearance = SubResource("Resource_look")
+lines = Array[StringName]([&"gym.npc.quest_giver.line_1", &"gym.npc.quest_giver.line_2"])
+umbrella_color = &"pink"
+quest = ExtResource("3_quest")
+accept_lines = Array[StringName]([&"gym.npc.quest_giver.accept"])
+deny_lines = Array[StringName]([&"gym.npc.quest_giver.deny"])
+quest_taken_lines = Array[StringName]([&"gym.npc.quest_giver.taken"])
+turn_in_lines = Array[StringName]([&"gym.npc.quest_giver.turn_in_1", &"gym.npc.quest_giver.turn_in_2"])
+quest_done_lines = Array[StringName]([&"gym.npc.quest_giver.done"])

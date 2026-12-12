@@ -8,10 +8,12 @@ Python scripts that build the player customization parts (guide: `Documentation/
 |---|---|
 | `build_parts.py` | Draws every part as a 44×5 animation sheet (idle, walk, run, jump, hit, crouch, climb, die) into `assets/sprites/characters/parts/`. Overwrites them. |
 | `build_effects.py` | Draws the ground shadow and dust puff into `assets/sprites/effects/`. Overwrites them. |
+| `build_umbrella.py` | Draws the umbrella characters hold in the rain (pull out, hold, drip) into `assets/sprites/characters/held/` (`char_umbrella_front.png`, `char_umbrella_back.png`). Overwrites them. See `Documentation/CharacterArt.md` → "Held umbrella" |
 | `build_options.py` | Writes `data/characters/character_options.tres` (parts and palettes) |
 | `palettes.py` | The colour palettes, used by the two scripts above and the preview |
 | `preview.py` | Bakes sample looks into `previews/` (sheets + an idle/walk/run GIF with shadow and dust) to check the art |
 | `build_tiles.py` | Draws the world art: ground, water and swaying grass tiles and their TileSet (`assets/sprites/tiles/tile_ground.png`, `tile_water.png`, `tile_grass_sway.png`, `ground_tileset.tres`), `tile_stairs.png`, `tile_cliff.png`, and the trees, houses and fences (`assets/sprites/world/`). Overwrites them. See `Documentation/WorldArt.md` |
+| `build_tree_rustle.py` | Makes `assets/sprites/world/prop_trees_rustle.png` (the trees with their leaf-rustle frames) from `prop_trees.png`. Rerun after `build_tiles.py`. See `Documentation/WorldArt.md` → "Trees" |
 | `build_item_icons.py` | Draws the placeholder 16×16 item icons into `assets/sprites/items/` (outline and shading added automatically). Overwrites them. See `Documentation/Items.md` |
 
 Run from the project folder:
@@ -19,7 +21,9 @@ Run from the project folder:
 ```
 python tools/sprite_gen/build_parts.py
 python tools/sprite_gen/build_effects.py
+python tools/sprite_gen/build_umbrella.py
 python tools/sprite_gen/build_tiles.py
+python tools/sprite_gen/build_tree_rustle.py
 python tools/sprite_gen/preview.py
 ```
 

@@ -16,6 +16,10 @@ extends Node2D
 ## moves anyone still in it out when it shuts; a gate blocks only with its thin
 ## posts and panel.
 
+## Which piece of prop_bridge.png a bridge cell uses, by whether the cells
+## west and east of it are bridge too (frames left to right).
+enum BridgePiece { WEST_END, MIDDLE, EAST_END }
+
 ## Pixels per cell.
 const TILE: int = 32
 ## z_index of the floor, below everything in the map. Overlays drawn on the
@@ -50,7 +54,7 @@ const DEFAULT_LAYOUT: String = """
 #..:...#########.....2....B,,,,,,B.....Y.......~~..#
 #..:...ssss^#####.......P.B,,,,,,B.............~~.T#
 #..:::::::::::::::::::::::BBBDBBBB............~~...#
-#..#......::::::::::::::::::::::::::::::::::::~~...#
+#..#......::::::::::::::::::::::::::::::::::::HH...#
 #.........222..........=====G====....v.......~~~...#
 #;;;;######............=;;;;:;;;=..####<.....~~....#
 #;;;;;;;;;;;.......#...=;;;;:;;;=..####...T..~~...Y#
@@ -61,6 +65,8 @@ const DEFAULT_LAYOUT: String = """
 ## How high a tree counts as, in levels, for the see-through circle: taller
 ## than any block in the Gym, so it fades for a player standing on one too.
 const TREE_LEVEL: int = 4
+## Placeholder colour of a bridge deck when no bridge_texture is set.
+const COLOR_BRIDGE := Color("#b08657")
 ## Placeholder colours, for the floor when no ground_tileset is set and for
 ## indoor floors when no house_texture is.
 const COLOR_FLOOR_LIGHT := Color("#c9d4b0")
@@ -95,6 +101,9 @@ const COLOR_INDOOR_DARK := Color("#bd9a6c")
 @export var house_texture: Texture2D
 ## Fence posts and rails (prop_fence.png).
 @export var fence_texture: Texture2D
+## Bridge decks (prop_bridge.png): its west end, middle and east end, 32x32
+## each, side by side. Without it bridges are drawn in a placeholder colour.
+@export var bridge_texture: Texture2D
 
 ## Width and height of the map, in cells.
 var size := Vector2i.ZERO
@@ -113,6 +122,10 @@ var _fences: Dictionary[Vector2i, GymFence] = {}
 var _roofs: Array[GymRoof] = []
 ## Tree cell -> its tree.
 var _trees: Dictionary[Vector2i, TreeProp] = {}
+## The node that draws every bridge deck, or null if there are none.
+var _bridges: Node2D = null
+## Cell -> the character standing still in it (NPCs), solid by its footprint.
+var _standing: Dictionary[Vector2i, GridCharacter] = {}
 ## Picks the ground tiles. Null without a ground_tileset.
 var _ground: TerrainPainter
 ## The shadows trees, cliffs and buildings cast, moved by set_light().
@@ -126,6 +139,11 @@ func _ready() -> void:
 	if ground_tileset != null:
 		_ground = TerrainPainter.new(ground_tileset)
 		_ground.joins[GymLayout.Ground.DARK_GRASS] = [GymLayout.Ground.PATH]
+		# The floor is one layer under everything: it runs on under raised
+		# blocks and ramps without an edge toward them. Water keeps its bank
+		# against a cliff.
+		_ground.covered = _layout.is_raised
+		_ground.edged_under_cover = [GymLayout.Ground.WATER]
 	_blocks = GymBlockBuilder.new(self, _layout, level_height, door_height)
 	_blocks.set_art(_ground, cliff_texture, stairs_texture, house_texture)
 	_add_shadow_layer()
@@ -142,6 +160,7 @@ func _ready() -> void:
 	for y: int in size.y:
 		for x: int in size.x:
 			_build_cell(Vector2i(x, y))
+	_add_bridges()
 	for building: int in _layout.get_building_count():
 		_add_roof(building)
 	var trees := _layout.get_trees()
@@ -267,7 +286,8 @@ func elevation_at(point: Vector2) -> float:
 
 
 ## Returns the solid rectangles that may touch an area (this node's space):
-## fence posts and rails, tree trunks, and the panels and posts of doors and
+## fence posts and rails, tree trunks, the footprints of characters standing
+## still (add_standing_character()), and the panels and posts of doors and
 ## gates. Pass
 ## this as GridCharacter.get_solids. Only cells near the area are looked at,
 ## so the cost doesn't grow with the size of the map.
@@ -288,10 +308,21 @@ func get_solids(area: Rect2) -> Array[Rect2]:
 				solids.append_array(_fences[cell].get_solids())
 			if is_in_area and _trees.has(cell):
 				solids.append_array(_trees[cell].get_solids())
+			if is_in_area and _standing.has(cell):
+				solids.append(_standing[cell].get_footprint())
 			var passage: Door = _passages.get(cell, null)
 			if passage != null and passage.area.grow(TILE).intersects(area):
 				solids.append_array(passage.get_solids())
 	return solids
+
+
+## Makes a character that stands still (an NPC) solid: others can't walk
+## through its footprint (get_solids()). It counts in the cell it stands in
+## now. The character must be a child of the map.
+## TODO: a character that walks around would need its entry moved on
+## cell_changed (and its footprint can reach into the next cell).
+func add_standing_character(character: GridCharacter) -> void:
+	_standing[character.cell] = character
 
 
 static func _point_to_cell(point: Vector2) -> Vector2i:
@@ -383,6 +414,37 @@ func _add_tree(cell: Vector2i, variant: TreeProp.Variant) -> void:
 	_trees[cell] = tree
 
 
+## Adds one node that draws every bridge deck (BRIDGE_CHAR cells) flat on the
+## ground, over the water and under the shadows and everything standing.
+## Bridges only run east-west for now. TODO: north-south bridges need their
+## own art.
+func _add_bridges() -> void:
+	var cells: Array[Vector2i] = []
+	for y: int in size.y:
+		for x: int in size.x:
+			if _layout.is_bridge(Vector2i(x, y)):
+				cells.append(Vector2i(x, y))
+	if cells.is_empty():
+		return
+	_bridges = Node2D.new()
+	_bridges.name = "Bridges"
+	_bridges.z_index = FLOOR_Z_INDEX
+	_bridges.set_meta(BUILDING_META, -1)
+	add_child(_bridges)
+	_bridges.draw.connect(_on_bridges_draw.bind(cells))
+
+
+## Returns which piece of the bridge art a bridge cell uses.
+func _get_bridge_piece(cell: Vector2i) -> BridgePiece:
+	var has_west := _layout.is_bridge(cell + Vector2i.LEFT)
+	var has_east := _layout.is_bridge(cell + Vector2i.RIGHT)
+	if has_west and has_east:
+		return BridgePiece.MIDDLE
+	if has_west:
+		return BridgePiece.EAST_END
+	return BridgePiece.WEST_END
+
+
 ## Adds the layer the cast shadows are drawn on, over the floor.
 func _add_shadow_layer() -> void:
 	_shadows.name = "Shadows"
@@ -392,8 +454,11 @@ func _add_shadow_layer() -> void:
 
 
 ## Adds the outdoor ground: a TileMapLayer filled with grass, dirt path and
-## dark grass tiles from the layout, edges matched by TerrainPainter. Cells of
-## buildings are left empty: their own floors draw them.
+## dark grass tiles from the layout, edges matched by TerrainPainter. It's one
+## complete layer: under raised blocks and ramps it carries on from the floor
+## around them (GymLayout.get_floor_ground()), so their rounded corners and rims
+## show the path or grass that runs under them. Cells of buildings are left
+## empty: their own floors draw them.
 func _add_ground() -> void:
 	var ground := TileMapLayer.new()
 	ground.name = "Ground"
@@ -408,7 +473,7 @@ func _add_ground() -> void:
 func _get_ground_terrain(cell: Vector2i) -> int:
 	if _layout.is_part_of_building(cell):
 		return -1
-	return _layout.get_ground(cell)
+	return _layout.get_floor_ground(cell)
 
 
 ## Adds a floor node that draws the cells of one building, or (-1) every cell
@@ -485,6 +550,17 @@ func _on_floor_draw(floor_node: Node2D, building: int) -> void:
 			if building >= 0:
 				color = COLOR_INDOOR_LIGHT if is_light else COLOR_INDOOR_DARK
 			floor_node.draw_rect(rect, color)
+
+
+## Draws the bridge decks: their piece of bridge_texture, or a placeholder.
+func _on_bridges_draw(cells: Array[Vector2i]) -> void:
+	for cell: Vector2i in cells:
+		var rect := Rect2(Vector2(cell * TILE), Vector2.ONE * TILE)
+		if bridge_texture == null:
+			_bridges.draw_rect(rect, COLOR_BRIDGE)
+			continue
+		var region := Rect2(_get_bridge_piece(cell) * TILE, 0.0, TILE, TILE)
+		_bridges.draw_texture_rect_region(bridge_texture, rect, region)
 
 
 ## Moves every character the panel came to rest on out to one side of it: the

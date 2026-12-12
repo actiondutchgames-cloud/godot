@@ -45,9 +45,13 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/tile_stairs.png" id="43_stairs"]
 [ext_resource type="Texture2D" path="res://assets/sprites/world/prop_house.png" id="44_house"]
 [ext_resource type="Texture2D" path="res://assets/sprites/world/prop_fence.png" id="45_fence"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/prop_bridge.png" id="52_bridge"]
 [ext_resource type="PackedScene" path="res://scenes/world/day_night.tscn" id="46_day_night"]
 [ext_resource type="Script" path="res://scripts/tests/gym/mechanics/time_of_day.gd" id="47_time_of_day"]
 [ext_resource type="Script" path="res://scripts/tests/gym/mechanics/weather.gd" id="48_weather"]
+[ext_resource type="PackedScene" path="res://scenes/npcs/old_man.tscn" id="49_old_man"]
+[ext_resource type="PackedScene" path="res://scenes/npcs/quest_giver.tscn" id="50_quest_giver"]
+[ext_resource type="Script" path="res://scripts/components/quests/quest_log_component.gd" id="51_quest_log"]
 
 [node name="Gym" type="Node2D"]
 texture_filter = 1
@@ -67,6 +71,7 @@ cliff_texture = ExtResource("42_cliff")
 stairs_texture = ExtResource("43_stairs")
 house_texture = ExtResource("44_house")
 fence_texture = ExtResource("45_fence")
+bridge_texture = ExtResource("52_bridge")
 
 [node name="Player" type="Node2D" parent="Map" node_paths=PackedStringArray("sprite")]
 unique_name_in_owner = true
@@ -107,6 +112,10 @@ script = ExtResource("17_equipment")
 unique_name_in_owner = true
 script = ExtResource("30_stats")
 equipment = NodePath("../Equipment")
+
+[node name="QuestLog" type="Node" parent="Map/Player"]
+unique_name_in_owner = true
+script = ExtResource("51_quest_log")
 
 [node name="Pickup_IronSword" parent="Map" instance=ExtResource("19_item_pickup")]
 position = Vector2(208, 66)
@@ -149,7 +158,7 @@ position = Vector2(496, 66)
 item = ExtResource("29_apple")
 
 [node name="Pickup_Book" parent="Map" instance=ExtResource("19_item_pickup")]
-position = Vector2(528, 66)
+position = Vector2(1584, 290)
 item = ExtResource("31_book")
 
 [node name="Pickup_RustyDagger" parent="Map" instance=ExtResource("19_item_pickup")]
@@ -163,6 +172,12 @@ item = ExtResource("34_leather_pouch")
 [node name="Pickup_LeatherPouch2" parent="Map" instance=ExtResource("19_item_pickup")]
 position = Vector2(624, 66)
 item = ExtResource("34_leather_pouch")
+
+[node name="OldMan" parent="Map" instance=ExtResource("49_old_man")]
+position = Vector2(656, 226)
+
+[node name="QuestGiver" parent="Map" instance=ExtResource("50_quest_giver")]
+position = Vector2(592, 162)
 
 [node name="Camera" type="Camera2D" parent="."]
 unique_name_in_owner = true

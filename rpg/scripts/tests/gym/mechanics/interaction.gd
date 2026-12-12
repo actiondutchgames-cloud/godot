@@ -13,11 +13,9 @@ extends GymMechanic
 const PROMPT_LAYER: int = 5
 ## "F  Open": {key} and {action}.
 const PROMPT_FORMAT_KEY: StringName = &"ui.prompt.key_action"
-## The key shown in the prompt. Key names aren't localized.
-const INTERACT_KEY_NAME: String = "F"
 
 ## How far above the bottom of the interactable's area the prompt points, in
-## map pixels.
+## map pixels. Each interactable can lift it further (prompt_lift).
 @export var prompt_height: float = 28.0
 
 var _interactor: InteractorComponent
@@ -76,10 +74,10 @@ func get_help() -> String:
 
 ## Keeps the shown prompt over its interactable as the camera moves.
 func _place_prompt() -> void:
-	if not is_instance_valid(_shown):
+	if not is_instance_valid(_shown) or _shown.prompt.is_empty():
 		return
 	var area := _shown.get_global_area()
-	var anchor := Vector2(area.get_center().x, area.end.y - prompt_height)
+	var anchor := Vector2(area.get_center().x, area.end.y - prompt_height - _shown.prompt_lift)
 	var screen_point := get_viewport().get_canvas_transform() * anchor
 	var bounds := get_viewport().get_visible_rect()
 	if _item_prompt.visible:
@@ -95,11 +93,13 @@ func _refresh() -> void:
 	_item_prompt.hide()
 	_text_prompt.hide()
 	# Only follow the camera while a prompt is shown.
-	set_process(is_instance_valid(_shown))
-	if not is_instance_valid(_shown):
+	# An empty prompt shows nothing (an NPC mid-conversation shows its own hint).
+	var has_prompt: bool = is_instance_valid(_shown) and not _shown.prompt.is_empty()
+	set_process(has_prompt)
+	if not has_prompt:
 		return
 	var footer := LocalizationDB.localize_format(PROMPT_FORMAT_KEY, {
-		"key": INTERACT_KEY_NAME,
+		"key": InteractorComponent.KEY_NAME,
 		"action": LocalizationDB.localize(_shown.prompt),
 	})
 	var pickup := _shown.target as ItemPickup

@@ -6,7 +6,8 @@ extends Resource
 ##
 ## The look fields are relative to the day/night grade: a white tint,
 ## saturation 1, glow and shadow scales 1 and no fog or rain leave the picture
-## as the time of day makes it (that's clear weather).
+## as the time of day makes it (that's clear weather). Wind speed 1 and no
+## gusts is a calm day.
 
 ## Name used in code and debug tools (&"rain").
 @export var id: StringName = &""
@@ -40,6 +41,15 @@ extends Resource
 ## The colour of the rain streaks; alpha is how strongly they show.
 @export var rain_color: Color = Color(0.75, 0.82, 0.92, 0.55)
 
+@export_group("Wind")
+## How fast the wind moves things (Wind): trees' leaves and sway, the swaying
+## grass and the water animate this many times faster than normal. 1 is a
+## calm day.
+@export_range(0.0, 4.0, 0.05) var wind_speed: float = 1.0
+## How much the wind bends whole trees (Wind.gusts): 0 calm, only their leaves
+## rustle; 1 they lean their full sway_distance in gusts.
+@export_range(0.0, 1.0, 0.05) var gusts: float = 0.0
+
 
 ## Sets this weather's look to the blend of a and b, weight (0-1) of the way
 ## from a to b. The other fields are left alone.
@@ -52,3 +62,5 @@ func set_blend(a: WeatherData, b: WeatherData, blend_weight: float) -> void:
 	fog_density = lerpf(a.fog_density, b.fog_density, blend_weight)
 	rain_amount = lerpf(a.rain_amount, b.rain_amount, blend_weight)
 	rain_color = a.rain_color.lerp(b.rain_color, blend_weight)
+	wind_speed = lerpf(a.wind_speed, b.wind_speed, blend_weight)
+	gusts = lerpf(a.gusts, b.gusts, blend_weight)

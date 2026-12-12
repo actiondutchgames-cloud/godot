@@ -54,6 +54,9 @@ const _EDGE_GAP: float = 0.01
 ## Half the size of the box, centred on the feet, that collides with blocked
 ## cells. Wider than tall: it's the character's footprint on the ground.
 @export var collision_half_size: Vector2 = Vector2(6.0, 4.0)
+## Speed of the idle (breathing) animation: 1 is normal. NPCs vary it a
+## little so a crowd doesn't breathe in step.
+@export var idle_speed_scale: float = 1.0
 
 ## Direction to move in. Length 1 is full speed; shorter (an analog stick held
 ## part way) is slower; longer is cut to 1. Zero means stand still.
@@ -112,7 +115,7 @@ func _process(delta: float) -> void:
 	var input: Vector2 = move_direction.limit_length(1.0)
 	if input == Vector2.ZERO or delta <= 0.0:
 		velocity = Vector2.ZERO
-		_play(CharacterSheet.IDLE, 1.0)
+		_play(CharacterSheet.IDLE, idle_speed_scale)
 		return
 	facing = CharacterSheet.nearest_direction(input)
 	var start: Vector2 = position
@@ -120,7 +123,7 @@ func _process(delta: float) -> void:
 	velocity = (position - start) / delta
 	if not is_moving():
 		# Pushing straight into a wall: stand still, facing it.
-		_play(CharacterSheet.IDLE, 1.0)
+		_play(CharacterSheet.IDLE, idle_speed_scale)
 	else:
 		_play(CharacterSheet.RUN if is_running else CharacterSheet.WALK, input.length())
 
@@ -159,7 +162,7 @@ func place_at(new_cell: Vector2i) -> void:
 	position = cell_to_position(new_cell) - Vector2(0.0, feet_offset)
 	velocity = Vector2.ZERO
 	_update_ground()
-	_play(CharacterSheet.IDLE, 1.0)
+	_play(CharacterSheet.IDLE, idle_speed_scale)
 
 
 ## Moves the character by offset right away, stopping at blocked cells and

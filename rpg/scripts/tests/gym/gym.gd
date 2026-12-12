@@ -6,6 +6,9 @@ extends Node2D
 ## each one adds its own controls and a line in the help panel. See
 ## Documentation/Gym.md for how to add a mechanic.
 ##
+## NPCs (Npc scenes placed under the Map) are hooked up to the map like the
+## player and stand where they're placed, solid.
+##
 ## The day/night cycle (DayNight) and its weather grade the screen by
 ## themselves; the Gym passes their light on to the map's shadows.
 ##
@@ -36,7 +39,6 @@ var _status_format: String = ""
 
 @onready var _map: GymMap = %Map
 @onready var _player: GridCharacter = %Player
-@onready var _player_elevation: ElevationView = %Elevation
 @onready var _camera: Camera2D = %Camera
 @onready var _day_night: DayNightCycle = %DayNight
 @onready var _weather: WeatherCycle = $DayNight/Weather
@@ -50,13 +52,9 @@ func _ready() -> void:
 	# new position instead of lagging a frame behind. Input then applies on the
 	# next frame, which isn't noticeable.
 	_player.process_priority = -1
-	_player.tile_size = GymMap.TILE
-	_player.feet_offset = GymMap.FEET_OFFSET
-	_player.can_enter = _map.can_enter
-	_player.elevation_at = _map.elevation_at
-	_player.get_solids = _map.get_solids
-	_player_elevation.level_height = _map.level_height
+	_set_up_character(_player)
 	_player.place_at(_map.player_start)
+	_set_up_npcs()
 	_day_night.changed.connect(_update_light)
 	_weather.changed.connect(_update_light)
 	_update_light()
@@ -87,6 +85,34 @@ func _notification(what: int) -> void:
 	# Also sent when entering the tree, before the nodes below are ready.
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		_update_text()
+
+
+## Hooks a character up to the map: grid size, feet, where it may walk, the
+## ground's height and solids, and the height its ElevationView draws.
+func _set_up_character(character: GridCharacter) -> void:
+	character.tile_size = GymMap.TILE
+	character.feet_offset = GymMap.FEET_OFFSET
+	character.can_enter = _map.can_enter
+	character.elevation_at = _map.elevation_at
+	character.get_solids = _map.get_solids
+	var elevation := NodeUtils.find_child_of_type(character, ElevationView) as ElevationView
+	if elevation != null:
+		elevation.level_height = _map.level_height
+
+
+## Hooks up every NPC placed under the map, snaps it to the middle of the cell
+## it was placed in, makes it solid, and lets it follow the weather (its
+## umbrella comes out in the rain).
+func _set_up_npcs() -> void:
+	for child: Node in _map.get_children():
+		var npc := child as Npc
+		# An NPC with missing data removes itself in its _ready().
+		if npc == null or npc.is_queued_for_deletion():
+			continue
+		_set_up_character(npc)
+		npc.set_weather(_weather)
+		npc.place_at(npc.cell)
+		_map.add_standing_character(npc)
 
 
 ## Moves the map's shadows with the sun (or moon) and fades them by the time

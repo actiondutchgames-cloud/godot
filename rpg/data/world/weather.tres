@@ -25,6 +25,8 @@ shadow_scale = 0.15
 fog_color = Color(0.72, 0.76, 0.82, 1)
 fog_density = 0.12
 rain_amount = 1.0
+wind_speed = 2.0
+gusts = 1.0
 
 [sub_resource type="Resource" id="weather_fog"]
 script = ExtResource("2_weather")

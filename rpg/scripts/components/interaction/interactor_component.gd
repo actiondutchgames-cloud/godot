@@ -11,6 +11,10 @@ extends CharacterComponent
 ## Emitted when the focused interactable changes. null when nothing is in reach.
 signal focus_changed(new_focus: InteractableComponent)
 
+## The key that interacts, as shown in prompts and hints ("F  Open"). Key
+## names aren't localized. TODO: read it from the input map once there is one.
+const KEY_NAME: String = "F"
+
 ## How far from an interactable's area the feet may be, in pixels.
 @export var reach: float = 20.0
 

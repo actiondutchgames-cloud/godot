@@ -115,9 +115,11 @@ ItemPickup (Node2D, item_pickup.gd)     # root: item, wiring, shadow
   Collectible (CollectibleComponent)    # puts the item in the actor's bag
 ```
 
-The root connects `Interactable.interacted` to `Collectible.collect(actor)`. The collectible finds the actor's `InventoryComponent` among its children (`InventoryComponent.find_on()`) and adds the item. On `collected` the pickup removes itself; on `collect_failed` (bag full) the prompt says "Bag is full" for a moment (trying again while it shows restarts the moment). The prompt is the action ("Pick up"); what shows it reads the pickup's `item` to show the full tooltip (see "Item tooltips").
+The root connects `Interactable.interacted` to `Collectible.collect(actor)`. The collectible finds the actor's `InventoryComponent` among its children (`InventoryComponent.find_on()`) and adds the item. On `collected` the icon flies into the character who took it, shrinking and fading over `collect_seconds` (0.25 s), and then the pickup removes itself. On `collect_failed` (bag full) the icon shakes from side to side, `shake_distance` (3) px each way, `shake_count` (4) times over `shake_seconds` (0.35 s), dying down, and the prompt says "Inventory full" for a moment (trying again while it shows restarts both). These are in the root's **Feedback** group. The prompt is the action ("Pick up"); what shows it reads the pickup's `item` to show the full tooltip (see "Item tooltips").
 
 Like a character, a pickup's position is its sort point, 14 px (`ground_offset`) above where it lies, so it y-sorts with characters. In the Gym, cell (x, y) → position (x·32 + 16, y·32 + 2). The item is in reach when the character's feet are within the interactor's `reach` (20 px) of a 16×16 square around that ground point.
+
+The icon bobs gently, `bounce_height` (2) px up and back down every `bounce_seconds` (1.2 s), while the shadow shrinks a little at the top. Each pickup starts at a random point in the bounce and gets its own period, up to `bounce_variation` (15%) faster or slower, so items lying together don't bob in step. All three are in the root's **Bounce** group; a height of 0 turns it off.
 
 Pickups only work on the floor for now: one on a raised block wouldn't be drawn higher (no `ElevationView`) and needs its Interactable **Level** set by hand.
 
@@ -157,7 +159,7 @@ In the Gym, **I** or **B** opens and closes it, Esc closes it (`Mechanics/Invent
 
 - **Top:** the title, a **search** box and a **Sort** button. Typing in the search greys out every item whose name doesn't contain the text (any case); clearing it brings them back. Sort packs the bag from the first slot, grouped: worn items in equipment order (weapons, off hand, head, chest, legs, feet, hands, accessories), then containers, consumables, materials, quest items and junk. Inside a group, rarer items come first, then by name (`ItemData.sort_before`, `InventoryComponent.sort_items()`). Sort only touches the bag's 20 slots and the container's slots, not the container slot itself.
 - **Middle:** the bag, 5 columns × 4 rows for 20 slots.
-- **Bottom:** the container slot on the left, the currency on the right ("0 gold"; `InventoryComponent.currency` is a placeholder, nothing gives gold yet).
+- **Bottom:** the container slot on the left, the currency on the right ("0 gold"; `InventoryComponent.currency`, signal `currency_changed`). Handing in a quest pays into it (the Gym's test quest gives 1 gold).
 - **Right of the window:** the container's box, only while a container is in the slot (see "Containers").
 
 ## Character screen

@@ -174,6 +174,16 @@ var _inner_tops: Dictionary[int, Array] = {}
 ## only while the south wall tops are hidden, so the side walls keep an edge
 ## down to the bottom.
 var _inner_edges: Dictionary[int, Array] = {}
+## Rim frame -> the pixels of its overlay outside the outline (round a rounded
+## back corner, and where the side outline wobbles out), where the floor below
+## should show. Worked out once per frame from tile_cliff.png.
+var _rim_outsides: Dictionary[int, Array] = {}
+## Vector4i(atlas x, atlas y, source id, rim frame) -> that grass tile with its
+## rim frame's outside pixels cut away, for a block top.
+var _cut_tops: Dictionary[Vector4i, ImageTexture] = {}
+## Atlas images read back from their textures, for cutting tops: tile_cliff.png
+## under -1, the ground atlases under their source id.
+var _images: Dictionary[int, Image] = {}
 
 
 ## map is the node the pieces are added to; layout the room they're built
@@ -284,15 +294,23 @@ func _add_top(cell: Vector2i) -> void:
 	var area := Rect2(_get_top_corner(cell), Vector2.ONE * TILE)
 	var is_house: bool = _layout.is_part_of_building(cell)
 	var is_grass: bool = _ground != null and not is_house
+	var drop := _layout.get_ledge_drop(cell)
 	if is_grass:
 		var full := TerrainPainter.FULL_MASK
 		var tile := _ground.pick_tile(GymLayout.Ground.GRASS, full, cell)
-		_add_rect(top, area, Color.WHITE, _ground.get_texture(tile), Rect2(_ground.get_region(tile)))
+		# The grass stops at the rim's outline, so round a rounded corner the
+		# floor below shows (a path running on behind the block).
+		var cut: Texture2D = null
+		if _cliff_texture != null:
+			cut = _get_cut_top(tile, _get_rim_frame(cell, drop))
+		if cut != null:
+			_add_rect(top, area, Color.WHITE, cut, Rect2(Vector2.ZERO, cut.get_size()))
+		else:
+			_add_rect(top, area, Color.WHITE, _ground.get_texture(tile), Rect2(_ground.get_region(tile)))
 	elif is_house:
 		_add_wall_top(top, area, true)
 	else:
 		_add_rect(top, area, COLOR_WALL_TOP.lightened(TOP_LIGHTEN_PER_LEVEL * (height - 1)))
-	var drop := _layout.get_ledge_drop(cell)
 	if is_grass and _cliff_texture != null:
 		_add_cliff_rims(top, cell, area, drop)
 		if drop != Vector2i.DOWN:
@@ -323,10 +341,7 @@ func _add_edge_strips(top: Node2D, cell: Vector2i, area: Rect2, color: Color) ->
 ## drop side (drop, or Vector2i.ZERO) gets a grass lip instead: the edge you
 ## can jump down from (a south drop shows it on the face).
 func _add_cliff_rims(top: Node2D, cell: Vector2i, area: Rect2, drop: Vector2i) -> void:
-	var rim_frame: int = 0
-	for side: Vector2i in CLIFF_RIMS:
-		if _is_lower(cell, side) and side != drop:
-			rim_frame += CLIFF_RIMS[side]
+	var rim_frame := _get_rim_frame(cell, drop)
 	if rim_frame > 0:
 		_add_rect(top, area, Color.WHITE, _cliff_texture, _get_rim_region(rim_frame))
 	if CLIFF_GRASS_LIPS.has(drop):
@@ -335,6 +350,83 @@ func _add_cliff_rims(top: Node2D, cell: Vector2i, area: Rect2, drop: Vector2i) -
 		if _is_inner_corner(cell, back_corner):
 			var region := _get_rim_region(CLIFF_CORNER_RIMS[back_corner])
 			_add_rect(top, area, Color.WHITE, _cliff_texture, region)
+
+
+## Returns the rim overlay frame of a grass top: the sum of the bits
+## (CLIFF_RIMS) of the sides whose neighbour is lower, except a ledge's drop
+## side (drop, or Vector2i.ZERO), which gets a grass lip instead.
+func _get_rim_frame(cell: Vector2i, drop: Vector2i) -> int:
+	var rim_frame: int = 0
+	for side: Vector2i in CLIFF_RIMS:
+		if _is_lower(cell, side) and side != drop:
+			rim_frame += CLIFF_RIMS[side]
+	return rim_frame
+
+
+## Returns a grass tile (from TerrainPainter.pick_tile()) for a top with its
+## rim frame's outside pixels cut away (_get_rim_outside()), or null if
+## nothing needs cutting (draw the tile straight from its atlas). Made once
+## per tile and frame.
+func _get_cut_top(tile: Vector3i, rim_frame: int) -> Texture2D:
+	if rim_frame == 0:
+		return null
+	var outside := _get_rim_outside(rim_frame)
+	if outside.is_empty():
+		return null
+	var key := Vector4i(tile.x, tile.y, tile.z, rim_frame)
+	if _cut_tops.has(key):
+		return _cut_tops[key]
+	var atlas := _get_image(tile.z, _ground.get_texture(tile))
+	var image := atlas.get_region(_ground.get_region(tile))
+	for pixel: Vector2i in outside:
+		image.set_pixelv(pixel, Color.TRANSPARENT)
+	var texture := ImageTexture.create_from_image(image)
+	_cut_tops[key] = texture
+	return texture
+
+
+## Returns the pixels of a rim overlay that lie outside its outline: the clear
+## pixels reached from the tile's edge on the sides that have a rim, without
+## crossing the outline (round a back corner's curve, and where the side
+## outline wobbles in from the edge). The grass inside the rim is clear in the
+## overlay too, but the outline walls it off.
+func _get_rim_outside(rim_frame: int) -> Array:
+	if _rim_outsides.has(rim_frame):
+		return _rim_outsides[rim_frame]
+	var rim := _get_image(-1, _cliff_texture).get_region(Rect2i(_get_rim_region(rim_frame)))
+	var queue: Array[Vector2i] = []
+	for along: int in TILE:
+		if rim_frame & CLIFF_RIMS[Vector2i.UP]:
+			queue.append(Vector2i(along, 0))
+		if rim_frame & CLIFF_RIMS[Vector2i.LEFT]:
+			queue.append(Vector2i(0, along))
+		if rim_frame & CLIFF_RIMS[Vector2i.RIGHT]:
+			queue.append(Vector2i(TILE - 1, along))
+		if rim_frame & CLIFF_RIMS[Vector2i.DOWN]:
+			queue.append(Vector2i(along, TILE - 1))
+	var outside: Dictionary[Vector2i, bool] = {}
+	var bounds := Rect2i(0, 0, TILE, TILE)
+	while not queue.is_empty():
+		var pixel: Vector2i = queue.pop_back()
+		if outside.has(pixel) or not bounds.has_point(pixel) or rim.get_pixelv(pixel).a > 0.0:
+			continue
+		outside[pixel] = true
+		for side: Vector2i in GymLayout.SIDES:
+			queue.append(pixel + side)
+	_rim_outsides[rim_frame] = outside.keys()
+	return _rim_outsides[rim_frame]
+
+
+## Returns a texture's image, read back once and kept under key, decompressed
+## and in RGBA8 so its pixels can be read and cut.
+func _get_image(key: int, texture: Texture2D) -> Image:
+	if not _images.has(key):
+		var image := texture.get_image()
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		_images[key] = image
+	return _images[key]
 
 
 ## Adds the wide curve at each inner front corner of a top: its front drops

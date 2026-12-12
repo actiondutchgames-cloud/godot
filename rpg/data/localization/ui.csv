@@ -29,7 +29,12 @@ ui.prompt.close,Close,Fermer
 ui.prompt.open_gate,Open gate,Ouvrir le portail
 ui.prompt.close_gate,Close gate,Fermer le portail
 ui.prompt.pick_up,Pick up,Ramasser
-ui.prompt.bag_full,Bag is full,Le sac est plein
+ui.prompt.inventory_full,Inventory full,Inventaire plein
+ui.prompt.talk,Talk,Parler
+ui.dialogue.next_page,Next page...,Page suivante...
+ui.dialogue.end,End,Fin
+ui.dialogue.accept,Accept,Accepter
+ui.dialogue.deny,Deny,Refuser
 ui.character.level_line,Level {level},Niveau {level}
 ui.character.section.general,General,Général
 ui.character.section.attributes,Attributes,Attributs

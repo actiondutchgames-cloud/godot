@@ -88,6 +88,7 @@ Owner's ask (2026-12-11): water sits slightly below the ground around it, has a 
 - **Blocking:** `GymLayout.can_enter` never lets anyone into a water cell, so characters stop at the grass edge of the bank. It's checked by cell like every other rule, so the whole cell counts, grass fringe included.
 - **Off the edge:** cells outside the room take the ground of the nearest cell inside it, so a river running off the map (the Gym's river crosses its north and south walls) has no bank at the edge.
 - **Trees** never take water as their ground, and the player never starts in water.
+- **Bridges:** `H` is a bridge cell: its ground is water (the river and its banks run under it) but `can_enter` lets characters onto it, at floor height. Only east-west bridges are drawn so far (WorldArt.md → "Bridges"). The Gym has one where the dirt path meets the river (row 9).
 
 **Making it swimmable later.** The rule is one check at the top of `GymLayout.can_enter`. Swimming would need: who may swim (a character ability passed to `can_enter`, since it's per character), a swim animation, and the swimmer drawn sunk into the water (a negative `elevation_at` over water, or an `ElevationView` offset). Deep and shallow water (wading) would be two grounds. None of this is decided.
 

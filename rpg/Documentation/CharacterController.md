@@ -91,6 +91,7 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 
 - It plays `idle_<facing>`, `walk_<facing>` or `run_<facing>` from the `SpriteFrames` that `CharacterSpriteBaker.bake_sprite_frames()` builds.
 - When switching between walk and run, or turning, it keeps the same point in the step cycle (frame 4 of 8 walking becomes frame 3 of 6 running), so the feet don't jump. Starting to move or stopping begins the new animation at its first frame.
+- Idle plays at `idle_speed_scale` (1.0 by default). An NPC (`Npc`) sets it to a random value within `idle_speed_variation` (±15%) and starts its idle at a random frame, so NPCs standing together don't breathe in step. The player keeps 1.0.
 - `animation` holds what is playing (`CharacterSheet.IDLE`, `WALK` or `RUN`), whatever the facing; components such as `DustPuffs` read it.
 - With an analog stick pushed part way, the animation slows down by the same amount (`speed_scale`), so the feet don't slide.
 - **Speeds are tuned together:** at the default speeds one walk cycle (16 fps × 8 frames) covers two tiles, as does one run cycle (18 fps × 6 frames). Change the speeds and the fps in `CharacterSheet.ANIMATIONS` together, or the feet will slide.
