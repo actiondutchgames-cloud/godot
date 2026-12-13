@@ -19,6 +19,10 @@ extends Control
 ## in _refresh(). The scene needs a %Window panel and a full-screen
 ## %Tooltips control.
 ##
+## Sounds: the screen's own when it opens and closes (open_sound,
+## close_sound), and one for every item moved: put on, taken off, or just
+## placed in another slot (owner, 2026-12-13).
+##
 ## Text: fixed labels are LocalizedLabels and update themselves; when the
 ## language changes the screen calls _update_text(), which refreshes the
 ## slots and the open tooltip. Subclasses add any other text they set from
@@ -28,6 +32,15 @@ extends Control
 const EQUIP_HINT_KEY: StringName = &"ui.item.equip_hint"
 const UNEQUIP_HINT_KEY: StringName = &"ui.item.unequip_hint"
 const BOTH_HANDS_HINT_KEY: StringName = &"ui.item.both_hands_hint"
+## Sounds (Sounds ids) of an item put on, taken off, or moved between slots.
+const EQUIP_SOUND: StringName = &"ui_equip"
+const UNEQUIP_SOUND: StringName = &"ui_unequip"
+const PLACE_SOUND: StringName = &"ui_item_place"
+
+## Sounds of the screen opening and closing (Sounds ids), set in each
+## screen's scene.
+@export var open_sound: StringName = &""
+@export var close_sound: StringName = &""
 
 var _inventory: InventoryComponent = null
 var _equipment: EquipmentComponent = null
@@ -48,6 +61,7 @@ func _ready() -> void:
 	_tooltip.hide()
 	_tooltips.add_child(_tooltip)
 	visibility_changed.connect(_hide_tooltip)
+	visibility_changed.connect(_on_visibility_changed)
 	_window.gui_input.connect(_on_window_gui_input)
 	# Keeps a dragged window on screen when the game window shrinks.
 	resized.connect(_keep_window_on_screen)
@@ -242,6 +256,7 @@ func _move(source: ItemSlot, target: ItemSlot) -> void:
 		_put(target, moving)
 		_put(source, replaced)
 		_store(displaced)
+	_play_move_sound(source, target)
 	_refresh_tooltip()
 
 
@@ -275,42 +290,49 @@ func _on_slot_quick_used(slot: ItemSlot) -> void:
 	var item := _item_in(slot)
 	if item == null:
 		return
+	var is_moved: bool = false
 	match slot.kind:
 		ItemSlot.Kind.CONTAINER:
-			_inventory.take_out_container(slot.index)
+			is_moved = _inventory.take_out_container(slot.index)
 		ItemSlot.Kind.EQUIPMENT:
-			_take_off(slot)
+			is_moved = _take_off(slot)
 		_:
 			if item.is_container():
-				_put_in_container_slot(slot.index)
+				is_moved = _put_in_container_slot(slot.index)
 			elif item.is_equippable():
-				_wear(slot.index, item)
+				is_moved = _wear(slot.index, item)
+	if is_moved:
+		_play_quick_use_sound(slot, item)
 	_refresh_tooltip()
 
 
 ## Moves a worn item to the first empty bag slot. Does nothing if the bag is
-## full.
-func _take_off(slot: ItemSlot) -> void:
+## full. Returns true if it moved.
+func _take_off(slot: ItemSlot) -> bool:
 	var free_index := _inventory.get_first_empty()
-	if free_index >= 0:
-		_inventory.set_item(free_index, _equipment.unequip(_equipment_slot_of(slot)))
+	if free_index < 0:
+		return false
+	_inventory.set_item(free_index, _equipment.unequip(_equipment_slot_of(slot)))
+	return true
 
 
 ## Wears the item from bag slot index; whatever it replaces takes its place
 ## in the bag. A two-handed weapon also takes off the off-hand item, into the
-## first free bag slot; with no room for it, nothing happens.
-func _wear(index: int, item: ItemData) -> void:
+## first free bag slot; with no room for it, nothing happens. Returns true if
+## it was worn.
+func _wear(index: int, item: ItemData) -> bool:
 	var target := _equipment.find_slot_for(item)
 	if target < 0:
-		return
+		return false
 	var slot := target as EquipmentComponent.Slot
 	var displaced := _equipment.get_cleared_by(slot, item)
 	if displaced != null and _inventory.get_first_empty() < 0 and _equipment.get_item(slot) != null:
-		return
+		return false
 	_take_off_displaced(displaced)
 	var replaced := _equipment.equip(slot, item)
 	_inventory.set_item(index, replaced)
 	_store(displaced)
+	return true
 
 
 ## Takes the off-hand item off if it's displaced (not null), and returns it.
@@ -329,7 +351,7 @@ func _store(item: ItemData) -> void:
 
 ## Puts the container in a bag slot into the first empty container slot, or
 ## else swaps it with the first container that allows it.
-func _put_in_container_slot(index: int) -> void:
+func _put_in_container_slot(index: int) -> bool:
 	var target := _inventory.get_first_empty_container()
 	if target < 0 or not _inventory.can_swap_with_container(index, target):
 		target = -1
@@ -337,8 +359,39 @@ func _put_in_container_slot(index: int) -> void:
 			if _inventory.can_swap_with_container(index, container_index):
 				target = container_index
 				break
-	if target >= 0:
-		_inventory.swap_with_container(index, target)
+	return target >= 0 and _inventory.swap_with_container(index, target)
+
+
+## Plays the sound of an item moved between two slots: put on if an
+## equipment slot now holds something, taken off if one was emptied,
+## otherwise placed.
+func _play_move_sound(source: ItemSlot, target: ItemSlot) -> void:
+	var worn_slot: ItemSlot = null
+	if target.kind == ItemSlot.Kind.EQUIPMENT:
+		worn_slot = target
+	elif source.kind == ItemSlot.Kind.EQUIPMENT:
+		worn_slot = source
+	if worn_slot == null:
+		Sounds.play_ui(PLACE_SOUND)
+	else:
+		Sounds.play_ui(EQUIP_SOUND if _item_in(worn_slot) != null else UNEQUIP_SOUND)
+
+
+## Plays the sound of a quick use (right-click) of item in slot, once it has
+## moved the item.
+func _play_quick_use_sound(slot: ItemSlot, item: ItemData) -> void:
+	if slot.kind == ItemSlot.Kind.EQUIPMENT:
+		Sounds.play_ui(UNEQUIP_SOUND)
+	elif slot.kind == ItemSlot.Kind.INVENTORY and item.is_equippable():
+		Sounds.play_ui(EQUIP_SOUND)
+	else:
+		Sounds.play_ui(PLACE_SOUND)
+
+
+func _on_visibility_changed() -> void:
+	var sound: StringName = open_sound if visible else close_sound
+	if not sound.is_empty():
+		Sounds.play_ui(sound)
 
 
 func _on_slot_hover_ended(slot: ItemSlot) -> void:

@@ -14,3 +14,5 @@ equip_type = 2
 damage = 2
 substat_bonuses = Dictionary[int, int]({2: 1})
 held_texture = ExtResource("3_held")
+draw_sound = &"sfx_weapon_draw_dagger"
+stow_sound = &"sfx_weapon_sheathe_sword"

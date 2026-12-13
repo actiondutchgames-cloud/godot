@@ -22,6 +22,10 @@ enum Field {
 ## Optional: takes the weapons out and puts them away as reported.
 @export var look: EquipmentLook
 
+## True once a pose has been shown. The first one only shows how the
+## character already was, so its weapons appear with no draw.
+var _has_shown_pose: bool = false
+
 
 ## Returns a pose of a character: the action it plays and whether its weapons
 ## are out (from look, if given).
@@ -58,4 +62,5 @@ func apply(pose: Array) -> void:
 	elif character.action != action:
 		character.play_action(action, true)
 	if look != null:
-		look.set_armed(pose[Field.IS_ARMED])
+		look.set_armed(pose[Field.IS_ARMED], not _has_shown_pose)
+	_has_shown_pose = true

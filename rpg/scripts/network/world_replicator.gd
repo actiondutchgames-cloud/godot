@@ -198,7 +198,7 @@ func _apply_world(world: Dictionary) -> void:
 				door != null and state is Array and state.size() == 2
 				and state[0] is bool and state[1] is int
 		):
-			door.set_open(state[0], state[1])
+			door.set_open(state[0], state[1], true)
 	for key: Variant in world[TAKEN]:
 		var pickup := _find(key, ItemPickup) as ItemPickup
 		if pickup != null:

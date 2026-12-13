@@ -15,3 +15,4 @@ damage = 6
 is_two_handed = true
 substat_bonuses = Dictionary[int, int]({2: 2})
 held_texture = ExtResource("3_held")
+draw_sound = &"sfx_weapon_draw_bow"

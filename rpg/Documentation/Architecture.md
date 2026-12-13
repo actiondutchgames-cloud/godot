@@ -51,14 +51,15 @@ res://
   scenes/tests/      test scenes: gym.tscn (the sandbox, see Gym.md), character_creator_test.tscn, grid_movement_test.tscn (superseded by the Gym)
   scripts/
     resources/       Resource class definitions
-    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, EquipmentLook)
+    audio/           sound (Audio.md): Sounds (static: plays a sound by id, in the world or the UI), AmbiencePlayer (weather, day/night and indoor ambience)
+    characters/      character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, EquipmentLook, MovementSounds, FootfallTracker)
     components/      components shared by many entities, one subfolder per kind;
                      character_component.gd (CharacterComponent) is the base for components that act on a GridCharacter
       interaction/   InteractableComponent, InteractorComponent, OpenableComponent
       inventory/     InventoryComponent, EquipmentComponent, CollectibleComponent
       stats/         StatsComponent
       dialogue/      DialogueComponent, SpeechBubbleComponent
-      quests/        QuestLogComponent
+      quests/        QuestLogComponent, QuestSoundsComponent
       combat/        CombatComponent (engaged or not; Combat.md)
       movement/      DodgeComponent (the dodge roll; CharacterController.md)
       network/       PlayerNetInput, RollbackMovementComponent (netfox movement), RemoteCharacterComponent (another player's actions and weapons)
@@ -80,10 +81,12 @@ res://
       tiles/         ground tiles (tile_ground.png + ground_tileset.tres), tile_stairs.png, tile_cliff.png (built by tools/sprite_gen/build_tiles.py, see WorldArt.md)
       world/         world props: prop_trees.png, prop_house.png, prop_fence.png (same script); prop_tree_shadow.png is unused since the day/night shadows (DayNight.md)
     shaders/         .gdshader files: screen_grade (day/night colour grade), world_shadow (cast shadows)
-                     (other asset folders, e.g. audio/, fonts/: TBD)
+    audio/           sounds (built by tools/sound_gen/build_sounds.py, see Audio.md): sfx/ (world), ui/ (interface), ambience/ (weather, birds, crickets)
+                     (other asset folders, e.g. fonts/: TBD)
   Documentation/
   tools/             not game content; has a .gdignore so Godot skips it
     sprite_gen/      Python generators: character part sheets (CharacterArt.md), item icons, world tiles and trees (WorldArt.md)
+    sound_gen/       Python sound generator: every placeholder sound (Audio.md)
 ```
 
 Rules:
@@ -104,8 +107,8 @@ Rules:
 
 | Class | Script | Fields |
 |---|---|---|
-| `NpcData` | `scripts/resources/npc_data.gd` | id, name_key (localization key, not shown yet), appearance (`CharacterAppearance`, same parts as the player), lines (one page each, rich text allowed); Quest group: quest (`QuestData`, offered after lines), accept_lines, deny_lines, quest_taken_lines, turn_in_lines, quest_done_lines. First version 2026-12-12; grows when real dialogue is designed |
-| `ItemData` | `scripts/resources/item_data.gd` | id, name_key, description_key (localization keys, Localization.md), icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), rarity (`Rarity.Tier`), substat_bonuses (`Dictionary[Stats.Substat, int]`; Physical/Mental are their sums). See Items.md, Stats.md |
+| `NpcData` | `scripts/resources/npc_data.gd` | id, name_key (localization key, not shown yet), appearance (`CharacterAppearance`, same parts as the player), lines (one page each, rich text allowed), voice_pitch (its babble's pitch, Audio.md); Quest group: quest (`QuestData`, offered after lines), accept_lines, deny_lines, quest_taken_lines, turn_in_lines, quest_done_lines. First version 2026-12-12; grows when real dialogue is designed |
+| `ItemData` | `scripts/resources/item_data.gd` | id, name_key, description_key (localization keys, Localization.md), icon, equip_type (enum `EquipType`: NONE, MAIN_HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, HANDS, ACCESSORY), category (enum `Category`: CONSUMABLE, QUEST_ITEM, JUNK, MATERIAL; for items that can't be worn), rarity (`Rarity.Tier`), substat_bonuses (`Dictionary[Stats.Substat, int]`; Physical/Mental are their sums), draw_sound / stow_sound (weapons and shields, Audio.md). See Items.md, Stats.md |
 | `QuestData` | `scripts/resources/quest_data.gd` | id, title_key, description_key (not shown yet), required_item (`ItemData` to bring back), reward_currency. First version 2026-12-12 for the Gym's quest; other objectives, rewards and progress **TBD** |
 | `SpritePalette` | `scripts/resources/sprite_palette.gd` | id, display_name, base, shadow, accent, detail |
 | `AppearancePart` | `scripts/resources/appearance_part.gd` | id, display_name, slot (enum), texture, draw_order, uses_palette |
@@ -168,6 +171,8 @@ These are the intended shapes, not built yet. Names and fields are **TBD** until
 | `ElevationView` | `scripts/characters/elevation_view.gd` | Draws a `GridCharacter` at its height (raise, size, hop); signal `landed` when a hop touches down |
 | `GroundShadow` | `scripts/characters/ground_shadow.gd` | A soft shadow under a character's feet, on the ground it's drawn on. Optional `elevation_view` export (Inspector-set, like `character`) |
 | `HeldUmbrella` | `scripts/characters/held_umbrella.gd` | An umbrella the character pulls out when the `weather` (a `WeatherCycle`) turns rainy, holds, and puts away when it clears, each after a random delay. Two sprites added to the character's sprite (behind and over it); canopy recoloured with `palette`. On NPCs; the level hands it the weather (`Npc.set_weather()`). See CharacterArt.md → "Held umbrella" |
+| `MovementSounds` | `scripts/characters/movement_sounds.gd` | Footsteps on the ground under the feet (grass, dirt, stone, wood; the level sets `surface_at`), the dodge roll's whoosh, jumping off a ledge and landing. Shares `FootfallTracker` with `DustPuffs`. Audio.md |
+| `QuestSoundsComponent` | `scripts/components/quests/quest_sounds_component.gd` | On the player: a phrase when a quest is taken, a jingle when one is handed in (its `quest_log`'s signals). Audio.md |
 | `DustPuffs` | `scripts/characters/dust_puffs.gd` | Dust kicked up where a running foot lands and when landing a hop; a pool of sprites next to the character. Optional `elevation_view` export |
 | `InteractableComponent` | `scripts/components/interaction/interactable_component.gd` | Makes its entity usable: has a `prompt` (lifted by `prompt_lift` for tall things like NPCs), a ground `area`, a `level`, `is_enabled`, and emits `interacted(actor)`. Joins the `interactables` group. Doesn't know what using it does |
 | `InteractorComponent` | `scripts/components/interaction/interactor_component.gd` | On a character: each frame picks the closest enabled interactable within `reach` (20 px) of its feet, on the same level, as `focus` (`focus_changed`). `interact()` uses it. Input stays outside: the Gym's F key calls it |
@@ -224,7 +229,7 @@ The root connects `Interactable.interacted` to `Openable.toggle()`, `Openable.op
 |---|---|---|
 | Base classes (variants of one kind of thing) | Next to the variants | `CharacterComponent`, `PassageView`, `Door` (base of `Gate`), `GymMechanic`, `OpenableComponent` (base for later slide/fade variants) |
 | Static helper classes (small functions used by unrelated scripts) | `scripts/utils/` | `ShapeUtils` (rect corners, line boxes, point-to-rect distance, keeping a box inside the screen for tooltips, pop-outs and draggable windows), `NodeUtils` (find a child component by type, free children, parent-to-global transform), `MoveInput` (movement keys and stick, Shift to run) |
-| Static services (state kept in static variables, no autoload) | `scripts/utils/` | `LocalizationDB` (player-facing text, Localization.md), `GameSettings` (`user://settings.cfg`) |
+| Static services (state kept in static variables, no autoload) | `scripts/utils/` (or with their topic) | `LocalizationDB` (player-facing text, Localization.md), `GameSettings` (`user://settings.cfg`), `Sounds` (`scripts/audio/`: plays sounds by id from a pool of players it adds under the tree's root, Audio.md) |
 | Topic helpers | With their topic | `UiStyle` (`scripts/ui/`): UI colours, labels, gain/loss colours. `CharacterSheet` (`scripts/characters/`): sheet layout and animation names |
 | Methods on the owner of the data | The resource or component | `EquipmentComponent.get_replaced_by()` / `get_bonus()`, `CharacterOptions.randomize_appearance()`, `CharacterSpriteBaker.apply_to()` |
 
@@ -316,6 +321,7 @@ None so far. `NetworkSession` is a node in the Gym, not an autoload (Claude's wo
 | 2026-12-09 | Movement test: 2D grid, 32 px tiles, tile-to-tile in 8 directions, hold Shift to run | Owner's choice; the 2.5D approach itself is still open |
 | 2026-12-09 | New top-level `tools/` folder; `tools/sprite_gen/` holds the character sprite generator | Owner's choice: keep the generator with the project so parts can be rebuilt |
 | 2026-12-09 | Docs split: ArtStyle.md (overall style and palette), CharacterArt.md, CharacterController.md, World.md | Owner's choice |
+| 2026-12-13 | Sound: placeholder sounds synthesised by a Python generator (`tools/sound_gen/`, no MIDI), named so each can be replaced; played by id through the static `Sounds` service (no autoload) and `AmbiencePlayer`; buses SFX, UI, Ambience, Outdoors (`default_bus_layout.tres`); sounds never sent over the network, each game plays them from what it already knows | Owner agreed to the approach (2026-12-13); details in Audio.md |
 | 2026-12-10 | 2.5D approach: 2D sprite characters in a 2.5D world, built with 2D nodes to start; layers for depth, 3D elements (e.g. particles) later | Owner's choice |
 | 2026-12-10 | Player moves freely in any direction (analog), sprite faces the nearest of 8 directions. The grid stays for spawning, pathfinding and AoE | Owner's choice |
 | 2026-12-10 | A Gym test scene (`scenes/tests/gym.tscn`) is the sandbox; mechanics are added to it one at a time as `GymMechanic` nodes | Owner asked for a proper Gym to add mechanics to over time |

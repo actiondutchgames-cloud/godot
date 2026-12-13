@@ -293,6 +293,21 @@ func elevation_at(point: Vector2) -> float:
 	return _layout.get_ground_height(cell, point / TILE - Vector2(cell))
 
 
+## Returns what the ground at a point (this node's space) is made of, for
+## footsteps: wood in buildings and on bridges, stone on stairs (ramps),
+## dirt on paths, grass elsewhere (block tops are grass too). Pass this as
+## MovementSounds.surface_at.
+func surface_at(point: Vector2) -> StringName:
+	var cell := _point_to_cell(point)
+	if _layout.is_part_of_building(cell) or _layout.is_bridge(cell):
+		return MovementSounds.WOOD
+	if _layout.is_ramp(cell):
+		return MovementSounds.STONE
+	if _layout.get_height(cell) == 0 and _layout.get_ground(cell) == GymLayout.Ground.PATH:
+		return MovementSounds.DIRT
+	return MovementSounds.GRASS
+
+
 ## Returns the solid rectangles that may touch an area (this node's space):
 ## fence posts and rails, tree trunks, the footprints of characters standing
 ## still (add_standing_character()), placed props (add_solids()), and the

@@ -15,3 +15,4 @@ rarity = 3
 armor = 3
 substat_bonuses = Dictionary[int, int]({1: 1})
 held_texture = ExtResource("3_held")
+draw_sound = &"sfx_weapon_draw_shield"

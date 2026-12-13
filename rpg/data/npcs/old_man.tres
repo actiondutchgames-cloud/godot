@@ -18,6 +18,7 @@ footwear_color = &"brown"
 
 [resource]
 script = ExtResource("1_npc_data")
+voice_pitch = 0.8
 id = &"old_man"
 name_key = &"npc.old_man.name"
 appearance = SubResource("Resource_look")

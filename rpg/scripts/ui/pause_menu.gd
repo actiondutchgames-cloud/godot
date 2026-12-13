@@ -17,8 +17,12 @@ extends CanvasLayer
 ## full-screen backdrop.
 ##
 ## Each box has a fixed size, set in the scene: windows never resize
-## (Items.md → "Windows never resize").
+## (Items.md → "Windows never resize"). Opening and closing it play a soft
+## two-note sound.
 
+## Sounds of opening and closing (Sounds ids).
+const OPEN_SOUND: StringName = &"ui_menu_open"
+const CLOSE_SOUND: StringName = &"ui_menu_close"
 ## Keys that still reach the menu's buttons and dropdown while it's open.
 const NAVIGATION_ACTIONS: Array[StringName] = [
 	&"ui_up",
@@ -91,11 +95,13 @@ func open() -> void:
 	get_tree().paused = true
 	_root.show()
 	_show_buttons()
+	Sounds.play_ui(OPEN_SOUND)
 
 
 ## Hides the menu and lets the game run again (unless it was paused before).
 func close() -> void:
 	_root.hide()
+	Sounds.play_ui(CLOSE_SOUND)
 	get_tree().paused = _was_paused
 
 

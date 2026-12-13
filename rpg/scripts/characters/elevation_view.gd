@@ -10,6 +10,8 @@ extends CharacterComponent
 ## character (from CharacterComponent) is the character to draw; its sprite is
 ## moved and scaled.
 
+## Emitted when the character steps off a ledge and starts hopping down.
+signal dropped
 ## Emitted when a hop down a ledge touches the ground.
 signal landed
 
@@ -52,6 +54,7 @@ func _process(delta: float) -> void:
 		# Fell more than half a level in one frame: a ledge drop, so hop down.
 		_drop_from = shown_elevation
 		_drop_progress = 0.0
+		dropped.emit()
 	var arc: float = 0.0
 	if _drop_progress < 1.0:
 		var duration: float = drop_duration * sqrt(maxf(1.0, _drop_from - target))

@@ -24,6 +24,10 @@ extends Node2D
 ## bag is full it shakes from side to side and the prompt says
 ## "Inventory full" for a moment (show_full()). In multiplayer the host
 ## decides who gets it; play_taken() shows someone else taking it.
+##
+## Sounds: a pick-up sound when taken (on every game, where it lay), a dull
+## bonk when the bag is full, and a quest item hums and twinkles softly while
+## it lies there, so it can be found by ear (owner, 2026-12-13).
 
 ## Shadow under the item. Placeholder look.
 const SHADOW_COLOR := Color(0.14, 0.14, 0.24, 0.35)
@@ -38,6 +42,10 @@ const SHADOW_MIN_SCALE: float = 0.75
 ## Where on the character the icon flies to when picked up, from their
 ## position (their sort point, around the middle of the body).
 const COLLECT_TARGET_OFFSET := Vector2(0.0, -4.0)
+## Sounds (Sounds ids): taken, bag full, and a quest item's loop.
+const PICK_UP_SOUND: StringName = &"sfx_item_pickup"
+const FULL_SOUND: StringName = &"sfx_item_bag_full"
+const QUEST_ITEM_SOUND: StringName = &"sfx_quest_item_shimmer_loop"
 
 @export var item: ItemData
 ## Pixels from the node's position down to the ground point. 14 matches
@@ -84,6 +92,8 @@ var _shake: float = 0.0
 var _shake_tween: Tween
 ## True once it's flying away (play_taken()), so it's never taken twice.
 var _is_taken: bool = false
+## A quest item's hum, or null for other items.
+var _shimmer: AudioStreamPlayer2D = null
 
 
 func _ready() -> void:
@@ -106,6 +116,8 @@ func _ready() -> void:
 	interactable.interacted.connect(collectible.collect)
 	collectible.collected.connect(_on_collectible_collected)
 	collectible.collect_failed.connect(_on_collectible_collect_failed)
+	if item.is_quest_item():
+		_start_shimmer()
 
 
 func _process(delta: float) -> void:
@@ -127,6 +139,9 @@ func play_taken(actor: GridCharacter) -> void:
 		return
 	_is_taken = true
 	interactable.is_enabled = false
+	_play_sound(PICK_UP_SOUND)
+	if _shimmer != null:
+		_shimmer.stop()
 	set_process(false)
 	if _shake_tween != null:
 		_shake_tween.kill()
@@ -143,11 +158,30 @@ func play_taken(actor: GridCharacter) -> void:
 ## Shakes the icon and says "Inventory full" for a moment.
 func show_full() -> void:
 	_start_shake()
+	_play_sound(FULL_SOUND)
 	interactable.prompt = FULL_PROMPT
 	_full_prompt_count += 1
 	# A connection (not await) so nothing runs if the pickup is freed first.
 	var timer := get_tree().create_timer(FULL_PROMPT_SECONDS)
 	timer.timeout.connect(_on_full_prompt_timeout.bind(_full_prompt_count))
+
+
+## Plays a sound where the item lies.
+func _play_sound(id: StringName) -> void:
+	Sounds.play_at(id, to_global(Vector2(0.0, ground_offset)))
+
+
+## Starts a quest item's hum, from where it lies, at a random point of the
+## loop so two quest items don't hum in step.
+func _start_shimmer() -> void:
+	_shimmer = Sounds.make_world_player(QUEST_ITEM_SOUND)
+	if _shimmer.stream == null:
+		_shimmer.free()
+		_shimmer = null
+		return
+	_shimmer.position = Vector2(0.0, ground_offset)
+	add_child(_shimmer)
+	_shimmer.play(randf() * _shimmer.stream.get_length())
 
 
 func _place_icon() -> void:

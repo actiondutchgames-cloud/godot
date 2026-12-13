@@ -95,6 +95,7 @@ func _ready() -> void:
 	interactable.is_shared = false
 	_update_interactable()
 	interactable.interacted.connect(_on_interactable_interacted)
+	speech_bubble.voice_pitch = data.voice_pitch
 	dialogue.page_shown.connect(speech_bubble.show_page)
 	dialogue.choices_offered.connect(speech_bubble.show_choices)
 	speech_bubble.choice_pressed.connect(dialogue.choose)

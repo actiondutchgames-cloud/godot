@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/characters/equipment_look.gd" id="6_look"]
 [ext_resource type="Script" path="res://scripts/components/network/remote_character_component.gd" id="7_remote"]
 [ext_resource type="Script" path="res://scripts/components/movement/dodge_component.gd" id="8_dodge"]
+[ext_resource type="Script" path="res://scripts/characters/movement_sounds.gd" id="9_movement_sounds"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
 
@@ -49,3 +50,8 @@ character = NodePath("..")
 script = ExtResource("7_remote")
 character = NodePath("..")
 look = NodePath("../Look")
+
+[node name="Sounds" type="Node" parent="." node_paths=PackedStringArray("character", "elevation_view")]
+script = ExtResource("9_movement_sounds")
+character = NodePath("..")
+elevation_view = NodePath("../Elevation")

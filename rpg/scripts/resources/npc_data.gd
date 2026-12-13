@@ -24,6 +24,9 @@ extends Resource
 ## one of the cloth colours (data/characters/character_options.tres), e.g.
 ## &"red". Empty: a random cloth colour each time the NPC is made.
 @export var umbrella_color: StringName = &""
+## The pitch of its voice, the babble played as it talks
+## (SpeechBubbleComponent.voice_pitch): 1 is normal, lower is deeper.
+@export_range(0.5, 2.0, 0.01) var voice_pitch: float = 1.0
 
 @export_group("Quest")
 ## The quest it offers at the end of lines, or null for none. It's offered

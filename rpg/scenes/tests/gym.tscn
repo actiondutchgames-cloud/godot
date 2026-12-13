@@ -81,6 +81,9 @@
 [ext_resource type="Script" path="res://scripts/network/sky_replicator.gd" id="81_sky_replicator"]
 [ext_resource type="Script" path="res://scripts/network/world_replicator.gd" id="82_world_replicator"]
 [ext_resource type="Script" path="res://scripts/components/movement/dodge_component.gd" id="83_dodge"]
+[ext_resource type="Script" path="res://scripts/characters/movement_sounds.gd" id="84_movement_sounds"]
+[ext_resource type="Script" path="res://scripts/components/quests/quest_sounds_component.gd" id="85_quest_sounds"]
+[ext_resource type="Script" path="res://scripts/audio/ambience_player.gd" id="86_ambience"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
 
@@ -165,6 +168,15 @@ script = ExtResource("54_equipment_look")
 character = NodePath("..")
 equipment = NodePath("../Equipment")
 combat = NodePath("../Combat")
+
+[node name="Sounds" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "elevation_view")]
+script = ExtResource("84_movement_sounds")
+character = NodePath("..")
+elevation_view = NodePath("../Elevation")
+
+[node name="QuestSounds" type="Node" parent="Map/Player" node_paths=PackedStringArray("quest_log")]
+script = ExtResource("85_quest_sounds")
+quest_log = NodePath("../QuestLog")
 
 [node name="Pickup_IronSword" parent="Map" instance=ExtResource("19_item_pickup")]
 position = Vector2(208, 290)
@@ -305,6 +317,12 @@ zoom = Vector2(3.3333333, 3.3333333)
 
 [node name="DayNight" parent="." instance=ExtResource("46_day_night")]
 unique_name_in_owner = true
+
+[node name="Ambience" type="Node" parent="." node_paths=PackedStringArray("day_night", "weather")]
+unique_name_in_owner = true
+script = ExtResource("86_ambience")
+day_night = NodePath("../DayNight")
+weather = NodePath("../DayNight/Weather")
 
 [node name="Network" type="Node" parent="."]
 unique_name_in_owner = true

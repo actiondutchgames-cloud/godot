@@ -50,6 +50,8 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_screen")
+open_sound = &"ui_character_open"
+close_sound = &"ui_character_close"
 
 [node name="Window" type="PanelContainer" parent="."]
 unique_name_in_owner = true

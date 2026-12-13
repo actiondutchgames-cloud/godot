@@ -41,6 +41,7 @@ Don't load everything up front. Read the relevant doc when the task touches it:
 | `Documentation/Localization.md` | Any player-facing text (all of it goes through `LocalizationDB` keys), the localization tables, rich-text colour tags in dialogue (`RichText`), the pause menu and settings, adding a language |
 | `Documentation/Multiplayer.md` | Networked play: hosting and joining (`NetworkSession`), transports (ENet now, Steam later), server lists (LAN now), the rule that the host decides and clients predict, syncing players (`PlayerReplicator`, netfox movement, `RemoteCharacterComponent`), the shared world (`SkyReplicator`, `WorldReplicator`), testing with two windows, port forwarding, rules for network code |
 | `Documentation/Netcode.md` | How networked movement and combat work and why: netfox rollback (host decides, clients predict and replay), the generous dodge rule, melee and spells over the network, effects as events, tick rate and bandwidth, netfox versus GD-Sync |
+| `Documentation/Audio.md` | Any sound: adding, naming or replacing a sound file, the generator `tools/sound_gen/build_sounds.py` and its hand-made lock, the buses, `Sounds`, `AmbiencePlayer`, footsteps (`MovementSounds`), what plays when |
 | `Documentation/Classes.md` | Experience, levels and the XP curve, classes (unlocks, offers, rarity), activity tracking, how skills are earned |
 
 New docs go in `Documentation/` and should be added to this table.
@@ -65,15 +66,16 @@ res://
     quests/          # one QuestData .tres per quest (lost_book.tres, the Gym's test quest)
   scripts/
     resources/       # Resource class definitions (NpcData, ItemData, QuestData…)
-    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, EquipmentLook, Stats, Grade)
+    characters/      # Character systems (CharacterSheet, CharacterSpriteBaker, GridCharacter, ElevationView, GroundShadow, DustPuffs, HeldUmbrella, EquipmentLook, MovementSounds, FootfallTracker, Stats, Grade)
     components/      # Components shared across entities (CharacterComponent base; interaction/: Interactable, Interactor, Openable;
-                     #   inventory/: Inventory, Equipment, Collectible; stats/: Stats; dialogue/: Dialogue, SpeechBubble; quests/: QuestLog; combat/: Combat;
+                     #   inventory/: Inventory, Equipment, Collectible; stats/: Stats; dialogue/: Dialogue, SpeechBubble; quests/: QuestLog, QuestSounds; combat/: Combat;
                      #   movement/: Dodge; network/: RemoteCharacter, PlayerNetInput, RollbackMovement)
     network/         # Networked play (NetworkSession, NetworkTransport, EnetTransport, PlayerReplicator, SkyReplicator, WorldReplicator, ServerList, LanServerList, LanBeacon, ServerInfo)
     npcs/            # NPC entities' scripts (Npc: one root script for every NPC)
     items/           # Item entities' scripts (ItemPickup)
     ui/              # Screen scripts (ItemScreen base, InventoryScreen, CharacterScreen, ItemSlot, ItemTooltip, ItemTooltipGroup,
                      #   PauseMenu, SettingsPanel, MultiplayerPanel, LocalizedLabel, LocalizedButton, EyeToggle, HelpLabel) + UiStyle, SafeArea
+    audio/           # Sound (Sounds: static, plays a sound by id; AmbiencePlayer)
     utils/           # Static helper classes shared by many scripts (ShapeUtils, NodeUtils, MoveInput, Rarity, LocalizationDB, GameSettings, RichText)
     world/           # World entities' scripts (Door, Gate and their views, TreeProp, TrainingDummy), TerrainPainter, and the
                      #   day/night cycle and weather (DayNightCycle, WeatherCycle, Wind, RainRipples, ScreenGrade, ShadowLayer; shadows/: shadow casters)
@@ -89,9 +91,10 @@ res://
       tiles/         # Ground, water and swaying grass tiles + ground_tileset.tres, stairs, cliffs (tools/sprite_gen/build_tiles.py)
       world/         # World props: trees, houses, fences (same script), training dummy (build_training_dummy.py)
     shaders/         # .gdshader files (screen_grade, world_shadow)
+    audio/           # Sounds: sfx/, ui/, ambience/ (tools/sound_gen/build_sounds.py; Audio.md)
   Documentation/     # Design + technical docs (markdown)
   addons/            # Third-party plugins: netfox, netfox.internals, netfox.extras (rollback netcode, v1.49.12, MIT; Netcode.md). Don't edit; update by replacing the folders
-  tools/             # Not game content (.gdignore). sprite_gen/ = sprite generators (characters, items, tiles)
+  tools/             # Not game content (.gdignore). sprite_gen/ = sprite generators (characters, items, tiles); sound_gen/ = sound generator
   .claude/           # Claude settings and skills (gitignored)
 ```
 Full details and rationale live in `Documentation/Architecture.md`.
@@ -105,6 +108,14 @@ Applies to every sprite sheet and art file, now and later. Details in `Documenta
 - **Never rename or resize a file the game uses.** Code reads frames by position; changing a sheet's size or grid is a code change (ask first).
 - **List every new art file** in ArtAssets.md → "Every art file" (size, layout, generator).
 - **Generators save through `tools/sprite_gen/art_lock.py`** (`art_lock.save(image, path)`), never `image.save()`, so files listed in `tools/sprite_gen/hand_made.txt` (an artist's work) are never overwritten. Never paint over or regenerate a file listed there.
+
+## Sound files: named so they can be replaced (owner, 2026-12-13)
+
+Details in `Documentation/Audio.md`.
+- **Name:** `<type>_<subject>[_<variant>]_<NN>.wav` in `assets/audio/<folder>/`, type prefix `sfx_` (world, `sfx/`), `ui_` (interface, `ui/`) or `amb_` (ambience, `ambience/`). Code plays a sound by its id (the name without `_NN`) and picks a numbered variant at random, so adding `_05` adds a variant.
+- **List every sound** in Audio.md → "Every sound".
+- **The generator saves through `tools/sound_gen/sound_lock.py`**, so files listed in `tools/sound_gen/hand_made.txt` are never overwritten.
+- Sounds are never sent over the network: each game plays them from what it already knows.
 
 ## Core data pattern
 

@@ -10,6 +10,8 @@
 script = ExtResource("1_door")
 open_prompt = &"ui.prompt.open_gate"
 close_prompt = &"ui.prompt.close_gate"
+open_sound = &"sfx_gate_open"
+close_sound = &"sfx_gate_close"
 hinge_inset = 3.0
 interactable = NodePath("Interactable")
 openable = NodePath("Openable")

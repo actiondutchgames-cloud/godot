@@ -114,6 +114,11 @@ const CATEGORY_NAMES: Dictionary[Category, StringName] = {
 ## weapon), the last EquipmentLook.DRAW_COLUMNS are taking it out. Empty: it
 ## doesn't show.
 @export var held_texture: Texture2D
+## Weapons and shields: the sound of taking it out when the character
+## engages, and of putting it away (Sounds ids, Documentation/Audio.md).
+## Empty: silent.
+@export var draw_sound: StringName = &""
+@export var stow_sound: StringName = &"sfx_weapon_stow"
 
 
 ## Returns true if the item can be worn in some equipment slot.
@@ -124,6 +129,11 @@ func is_equippable() -> bool:
 ## Returns true if the item is a weapon that takes both hands.
 func takes_both_hands() -> bool:
 	return equip_type == EquipType.MAIN_HAND and is_two_handed
+
+
+## Returns true if the item is something a quest asks for.
+func is_quest_item() -> bool:
+	return not is_equippable() and category == Category.QUEST_ITEM
 
 
 ## Returns true if the item is a container that can go in a container slot.

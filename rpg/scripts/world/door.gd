@@ -4,7 +4,8 @@ extends Node2D
 ##
 ## Interactable (InteractableComponent) lets a character use it; Openable
 ## (OpenableComponent) opens and closes it; View (a PassageView) draws it. This
-## root script wires them together and owns the panel's swing: the panel turns
+## root script wires them together, plays its open and close sounds, and owns
+## the panel's swing: the panel turns
 ## on a hinge at one side of the opening, open_angle_degrees at most. A door
 ## swings outward (outward_swing, set by the world); a Gate overrides
 ## _choose_swing() to swing away from whoever opens it. In multiplayer the
@@ -32,6 +33,10 @@ const PUSH_GAP: float = 0.5
 ## Prompt shown while closed, and while open (localization keys).
 @export var open_prompt: StringName = &"ui.prompt.open"
 @export var close_prompt: StringName = &"ui.prompt.close"
+## Sounds of it starting to open and starting to close (Sounds ids). A gate
+## has its own (gate.tscn), so doors and gates never sound alike.
+@export var open_sound: StringName = &"sfx_door_open"
+@export var close_sound: StringName = &"sfx_door_close"
 ## How far the panel turns when fully open, in degrees from closed.
 @export_range(0.0, 180.0, 1.0) var open_angle_degrees: float = 80.0
 ## Gap between the side of the opening and the hinge (and the tip), in pixels:
@@ -58,6 +63,8 @@ var _panel: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO]
 var _rest_solids: Array[Rect2] = []
 ## Solids that never move (a gate's posts). Set in place().
 var _fixed_solids: Array[Rect2] = []
+## True during a set_open() that plays no sound.
+var _is_silent: bool = false
 
 
 func _ready() -> void:
@@ -68,6 +75,8 @@ func _ready() -> void:
 	openable.open_amount_changed.connect(_on_openable_open_amount_changed)
 	openable.opening_started.connect(_update_prompt)
 	openable.closing_started.connect(_update_prompt)
+	openable.opening_started.connect(_play_sound.bind(open_sound))
+	openable.closing_started.connect(_play_sound.bind(close_sound))
 	_update_prompt()
 
 
@@ -98,13 +107,16 @@ func place(
 
 ## Opens it swinging to a side (1 or -1), or closes it, as if someone had
 ## used it. For the multiplayer host's answer on the other games, where the
-## door doesn't decide itself.
-func set_open(is_now_open: bool, swing: int) -> void:
+## door doesn't decide itself. is_silent: plays no sound (a state that was
+## already so, like the world a joining player is sent).
+func set_open(is_now_open: bool, swing: int, is_silent: bool = false) -> void:
+	_is_silent = is_silent
 	if is_now_open and not openable.is_open:
 		_swing = 1 if swing >= 0 else -1
 		openable.open()
 	elif not is_now_open:
 		openable.close()
+	_is_silent = false
 
 
 ## Returns the side (1 or -1) the panel swings to while it's open.
@@ -240,6 +252,14 @@ func _update_view() -> void:
 			PackedVector2Array([_panel[0] - position, _panel[1] - position]),
 			front,
 	)
+
+
+## Plays a sound from the middle of the doorway. On every game: the host's
+## answer opens the door on the others too (set_open()).
+func _play_sound(id: StringName) -> void:
+	if _is_silent:
+		return
+	Sounds.play_at(id, NodeUtils.get_parent_transform(self) * area.get_center())
 
 
 func _on_interactable_interacted(actor: GridCharacter) -> void:

@@ -1,0 +1,5 @@
+# Sounds made or recorded by hand: build_sounds.py never overwrites these files.
+# One path per line, from the project folder, e.g.
+#   assets/audio/sfx/sfx_door_open_01.wav
+# Add a file here as soon as a designer's version replaces the generated one.
+# Guide: Documentation/Audio.md

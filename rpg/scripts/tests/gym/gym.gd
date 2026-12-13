@@ -19,7 +19,10 @@ extends Node2D
 ## (Documentation/Multiplayer.md).
 ##
 ## The day/night cycle (DayNight) and its weather grade the screen by
-## themselves; the Gym passes their light on to the map's shadows.
+## themselves; the Gym passes their light on to the map's shadows. Ambience
+## (AmbiencePlayer) plays the weather and the time of day; the Gym tells it
+## when the player is inside a building. Characters' footsteps
+## (MovementSounds) ask the map what the ground is made of.
 ##
 ## Movement is read directly (MoveInput), with Space for a dodge roll (the
 ## player's DodgeComponent). The help panel is a HelpLabel: the
@@ -61,6 +64,7 @@ var _was_dodge_held: bool = false
 @onready var _help: HelpLabel = %Help
 @onready var _replicator: PlayerReplicator = %Replicator
 @onready var _sky: SkyReplicator = %Sky
+@onready var _ambience: AmbiencePlayer = %Ambience
 
 
 func _ready() -> void:
@@ -73,6 +77,8 @@ func _ready() -> void:
 	_set_up_npcs()
 	_set_up_props()
 	_replicator.puppet_added.connect(_set_up_character)
+	_player.cell_changed.connect(_on_player_cell_changed)
+	_update_indoors(_player.cell)
 	_replicator.spawn_cell = _map.player_start
 	_day_night.changed.connect(_update_light)
 	_weather.changed.connect(_update_light)
@@ -111,7 +117,8 @@ func _notification(what: int) -> void:
 
 
 ## Hooks a character up to the map: grid size, feet, where it may walk, the
-## ground's height and solids, and the height its ElevationView draws.
+## ground's height and solids, the height its ElevationView draws, and the
+## ground its MovementSounds step on.
 func _set_up_character(character: GridCharacter) -> void:
 	character.tile_size = GymMap.TILE
 	character.feet_offset = GymMap.FEET_OFFSET
@@ -121,6 +128,9 @@ func _set_up_character(character: GridCharacter) -> void:
 	var elevation := NodeUtils.find_child_of_type(character, ElevationView) as ElevationView
 	if elevation != null:
 		elevation.level_height = _map.level_height
+	var sounds := NodeUtils.find_child_of_type(character, MovementSounds) as MovementSounds
+	if sounds != null:
+		sounds.surface_at = _map.surface_at
 
 
 ## Hooks up every NPC placed under the map, snaps it to the middle of the cell
@@ -166,6 +176,15 @@ func _update_light() -> void:
 			strength,
 			_day_night.settings.shadow_color,
 	)
+
+
+## Muffles the ambience while the player is inside a building.
+func _update_indoors(cell: Vector2i) -> void:
+	_ambience.set_indoors(_map.building_at(cell) >= 0)
+
+
+func _on_player_cell_changed(_old_cell: Vector2i, new_cell: Vector2i) -> void:
+	_update_indoors(new_cell)
 
 
 ## Sets up every mechanic that's switched on.

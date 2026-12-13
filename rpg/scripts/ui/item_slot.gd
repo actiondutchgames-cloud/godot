@@ -26,6 +26,8 @@ enum Kind {
 	CONTAINER,
 }
 
+## Sound of picking an item up to drag it (Sounds id).
+const LIFT_SOUND: StringName = &"ui_item_lift"
 ## Placeholder look. TODO: UI art is still TBD (ArtStyle.md).
 const BORDER_WIDTH: float = 2.0
 const COLOR_BACKGROUND := Color("#1c1c30")
@@ -146,6 +148,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	holder.add_child(preview)
 	set_drag_preview(holder)
 	hover_ended.emit(self)
+	Sounds.play_ui(LIFT_SOUND)
 	return self
 
 

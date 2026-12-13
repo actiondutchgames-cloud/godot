@@ -13,6 +13,10 @@ extends CharacterComponent
 ## rises with the character's height). It's hidden while the game is paused.
 ## The text updates when the language changes.
 ##
+## Each page shown plays a short babble at the character (owner, 2026-12-13:
+## a small sound when NPCs talk, not the words), at the speaker's
+## voice_pitch.
+##
 ## character (from CharacterComponent) is the character that speaks.
 
 ## Emitted when one of show_choices()'s buttons is clicked: its index.
@@ -59,10 +63,14 @@ const TAIL_HEIGHT: float = 14.0
 const TAIL_CURVE_POINTS: int = 6
 ## The bubble's border width; the tail's border is drawn this much wider.
 const TAIL_BORDER: float = 2.0
+## The babble played with each page (Sounds id).
+const VOICE_SOUND: StringName = &"sfx_npc_voice"
 
 ## How far above the sprite's centre the tail's tip points, in map pixels.
 ## 18 is just over the head of a 32 px character.
 @export var height_above_sprite: float = 18.0
+## The speaker's voice: the babble's pitch, 1 is normal, lower is deeper.
+@export_range(0.5, 2.0, 0.01) var voice_pitch: float = 1.0
 
 ## Key of the page shown, or empty while hidden.
 var line_key: StringName = &""
@@ -125,6 +133,7 @@ func show_page(key: StringName, more: bool) -> void:
 	_bubble.show()
 	set_process(true)
 	_place()
+	Sounds.play_at(VOICE_SOUND, character.get_global_feet_position(), 0.0, voice_pitch)
 
 
 ## Shows a button for each choice (localization keys of their labels) at the

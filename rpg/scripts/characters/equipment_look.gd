@@ -13,7 +13,8 @@ extends CharacterComponent
 ##   taking-out columns over the character, then follows the character's
 ##   frames: its sheet has a frame for each of the character's, with the item
 ##   in the hand wherever the pose puts it. Disengaging plays the taking-out
-##   columns backwards (putting them away).
+##   columns backwards (putting them away). Each plays its item's draw_sound
+##   or stow_sound (an unsheathing sword, a bow's twang).
 ## - A two-handed weapon is held in both hands: while it's out the character's
 ##   frames are baked from the parts' "grip" sheets (CharacterSpriteBaker
 ##   variant), which have both arms reaching for it.
@@ -158,11 +159,18 @@ func is_armed() -> bool:
 ## Takes the weapons out (true) or puts them away (false), as engaging and
 ## disengaging do. For a character without a CombatComponent whose combat
 ## state comes from elsewhere (another player's, over the network).
-func set_armed(is_now_armed: bool) -> void:
+## is_instant: shows them there at once, with no sound (a state that was
+## already so, like the first pose of a player who was armed before we saw
+## them).
+func set_armed(is_now_armed: bool, is_instant: bool = false) -> void:
 	if is_now_armed == _is_out:
 		return
 	_is_out = is_now_armed
 	set_process(true)
+	if is_instant:
+		_progress = float(DRAW_COLUMNS) if _is_out else 0.0
+	else:
+		_play_draw_sounds()
 
 
 ## Returns the look the gear is drawn over (set_look()), or null before it's
@@ -262,6 +270,18 @@ func _place_overlays(column: int, row: int, is_flipped: bool) -> void:
 		sprite.show_behind_parent = row in BEHIND_ROWS
 		sprite.offset = character.sprite.offset
 		sprite.visible = sprite.texture != null
+
+
+## Plays each shown weapon's or shield's sound of coming out or going away
+## (ItemData.draw_sound, stow_sound), at the character's feet.
+func _play_draw_sounds() -> void:
+	for slot: EquipmentComponent.Slot in WEAPON_SLOTS:
+		if _get_held_texture(slot) == null:
+			continue
+		var item := equipment.get_item(slot)
+		var sound: StringName = item.draw_sound if _is_out else item.stow_sound
+		if not sound.is_empty():
+			Sounds.play_at(sound, character.get_global_feet_position())
 
 
 func _make_overlay(sprite_name: String) -> Sprite2D:

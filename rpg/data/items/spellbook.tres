@@ -13,3 +13,4 @@ icon = ExtResource("2_icon")
 equip_type = 2
 substat_bonuses = Dictionary[int, int]({3: 1})
 held_texture = ExtResource("3_held")
+draw_sound = &"sfx_weapon_draw_magic"

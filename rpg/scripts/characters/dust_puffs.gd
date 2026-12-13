@@ -2,7 +2,7 @@ class_name DustPuffs
 extends CharacterComponent
 ## Component: little puffs of dust kicked up behind a running GridCharacter.
 ##
-## A puff starts where a running foot lands (CharacterSheet.STEP_FRAMES), and
+## A puff starts where a running foot lands (FootfallTracker), and
 ## two at once when a jump lands or the character lands a hop down a ledge (the
 ## hop needs elevation_view). Puffs are a small pool of Sprite2Ds built once and added
 ## next to the character, so they stay where they were kicked up and y-sort
@@ -33,9 +33,8 @@ var _puffs: Array[_Puff] = []
 var _next_puff: int = 0
 ## Puffs still playing, so frames without dust don't walk the pool.
 var _active_count: int = 0
-## The frame seen last time, so a step only puffs once (-1 when not running or
-## jumping, so the first frame of a run puffs too).
-var _last_frame: int = -1
+## Tells when a running foot or a jump lands.
+var _footfalls := FootfallTracker.new()
 ## Alternates puffs between the left and right foot.
 var _foot_side: float = 1.0
 
@@ -66,18 +65,12 @@ func _process(delta: float) -> void:
 
 ## Starts a puff on the frame a running foot lands, and two when a jump lands.
 func _check_steps() -> void:
-	var animation: StringName = character.animation
-	var is_running: bool = animation == CharacterSheet.RUN and character.is_moving()
-	var is_jumping: bool = animation == CharacterSheet.JUMP
-	if not (is_running or is_jumping) or character.sprite == null:
-		_last_frame = -1
+	var footfall := _footfalls.check(character, false)
+	if footfall == FootfallTracker.Footfall.NONE:
 		return
-	var frame: int = character.sprite.frame
-	if frame != _last_frame and frame in CharacterSheet.STEP_FRAMES[animation]:
+	_spawn()
+	if footfall == FootfallTracker.Footfall.LANDING:
 		_spawn()
-		if is_jumping:
-			_spawn()
-	_last_frame = frame
 
 
 ## Starts a puff behind the feet, beside whichever foot is next. Standing still

@@ -22,6 +22,9 @@ extends CharacterComponent
 ## Art: assets/sprites/characters/held/ (tools/sprite_gen/build_umbrella.py).
 ## See Documentation/CharacterArt.md → "Held umbrella".
 ##
+## Pulling it out and putting it away each make a sound (owner, 2026-12-13),
+## at the character, on every game.
+##
 ## In multiplayer the host's umbrellas decide: out_changed says when one
 ## starts coming out or going away, and on the other games is_remote makes
 ## it ignore the weather and follow set_out() instead.
@@ -46,6 +49,9 @@ const DRIP_FRAMES: int = 3
 ## character's 32 px frame sits 8 px in from the 48 px frame's sides and 16 px
 ## down from its top, leaving room for the canopy above the head.
 const FRAME_OFFSET := Vector2(0.0, -8.0)
+## Sounds of pulling it out and putting it away (Sounds ids).
+const OPEN_SOUND: StringName = &"sfx_umbrella_open"
+const CLOSE_SOUND: StringName = &"sfx_umbrella_close"
 
 ## The weather it follows. Without one the umbrella stays away.
 @export var weather: WeatherCycle:
@@ -110,6 +116,7 @@ func _process(delta: float) -> void:
 		_delay_left -= delta
 		if _delay_left < 0.0 and _is_out != _wants_out:
 			_is_out = _wants_out
+			_play_sound()
 			out_changed.emit(_is_out)
 	var target: float = float(OPEN_FRAMES) if _is_out else 0.0
 	_progress = move_toward(_progress, target, delta * frames_per_second)
@@ -142,8 +149,11 @@ func set_weather(value: WeatherCycle) -> void:
 ## Starts it coming out or going away now, or with is_instant puts it there
 ## without the animation (for a game joining while it's out).
 func set_out(is_now_out: bool, is_instant: bool = false) -> void:
+	var is_turning: bool = is_now_out != _is_out
 	_wants_out = is_now_out
 	_is_out = is_now_out
+	if is_turning and not is_instant:
+		_play_sound()
 	_delay_left = -1.0
 	if is_instant:
 		_progress = float(OPEN_FRAMES) if _is_out else 0.0
@@ -278,6 +288,12 @@ func _set_shown(shown: bool) -> void:
 		return
 	_front.visible = shown
 	_back.visible = shown
+
+
+## Plays the sound of it coming out or going away, as _is_out says.
+func _play_sound() -> void:
+	if has_character():
+		Sounds.play_at(OPEN_SOUND if _is_out else CLOSE_SOUND, character.get_global_feet_position())
 
 
 func _on_weather_changed() -> void:
