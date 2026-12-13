@@ -12,6 +12,7 @@ Anything marked **TBD** is open; ask the owner before deciding it.
 | Facing | The sprite faces the nearest of the 8 drawn directions. No new art needed. (2026-12-10) |
 | The grid | Still there, for spawning, pathfinding and AoE abilities, and for blocking. (2026-12-10) |
 | Run | Hold **Shift**: faster, with the run animation |
+| Dodge roll | **Space** (pad B): a short roll with a window where hits miss; asked for 2026-12-12 to test netfox. Distance, timing and the roll art are placeholders (TBD) |
 | Space | 2D (see Architecture.md → "2.5D approach") |
 | Tile size | 32 px |
 
@@ -37,6 +38,7 @@ It owns movement, blocking and animation; it does **not** read input. Whatever c
 | Setting | Default | Notes |
 |---|---|---|
 | `sprite` | — | The `AnimatedSprite2D` to drive |
+| `dodge` | — | Optional `DodgeComponent` (below): the roll `step()` starts when asked |
 | `tile_size` | 32 | Pixels per tile |
 | `walk_speed` | 128 px/s | One tile per 0.25 s, the old walk step |
 | `run_speed` | 200 px/s | One tile per 0.16 s, the old run step |
@@ -53,6 +55,11 @@ It owns movement, blocking and animation; it does **not** read input. Whatever c
 | `can_enter: Callable` | `func(from_cell: Vector2i, to_cell: Vector2i) -> bool`. May the character, standing in `from_cell`, move into `to_cell`? Taking both cells allows one-way moves (ledges) and ramps. Defaults to always true. |
 | `elevation_at: Callable` | `func(point: Vector2) -> float`. Ground height in levels at a point; fractions part way up a ramp. Defaults to 0 (flat). |
 | `get_solids: Callable` | `func(area: Rect2) -> Array[Rect2]`. Solid rectangles (parent space) near an area, for things thinner than a cell such as fence rails and gates. The footprint stops at them. Defaults to none. |
+| `step(delta, direction, running, wants_dodge = false)` | One step of movement (below). Called by the character itself every frame while `steps_itself`, or by netfox on fixed ticks in a networked game |
+| `steps_itself: bool` | True (default): the character steps itself each frame from `move_direction` and `is_running`. False in a networked game (`RollbackMovementComponent` steps it) |
+| `gait: StringName`, `gait_scale: float` | The movement animation the last step chose (`IDLE`, `WALK`, `RUN` or the roll's) and its speed. Shown whenever no action plays |
+| `step_by(offset, delta)` | Moves like a walk (blocking, solids) and sets `velocity`. For movements that take over from walking, like the roll |
+| `refresh_ground()` | Works out `cell` and `elevation` again after the position was set from outside (netfox restoring or smoothing it) |
 | `nudge(offset)` | Moves the character right away by `offset`, still stopping at blocked cells and solids. Used to push it, e.g. out of a gate that closed on it. |
 | `elevation: float` | Ground height under the feet, in levels. Updated every frame. |
 | `level: int` | `elevation` rounded to a whole level |
@@ -80,7 +87,10 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 
 ### How movement works
 
-1. Each frame, if `move_direction` is zero, the character stands idle.
+`step()` only changes state (position, `facing`, `velocity`, `gait`), never the sprite: the sprite is set from that state every frame in `_process()`. That's what lets netfox replay old steps when the host corrects a client (Netcode.md) without the animation stuttering.
+
+0. If the character has a `dodge` and a roll is asked for and ready, or one is under way, the roll moves the character instead (see `DodgeComponent`) and the rest is skipped.
+1. Each step, if the steering is zero, the character stands idle.
 2. Otherwise `facing` turns to the nearest direction, even if the character is then blocked.
 3. The character moves `direction × speed × delta`, one axis at a time (x, then y). On each axis, if its collision box would newly overlap a cell where `can_enter(feet cell, that cell)` is false, it stops at that cell's edge. Moving the axes separately is what lets it **slide along walls** when moving diagonally into them. Only cells the box is entering are checked, not ones it already overlaps, so a character standing across a ledge or the end of a ramp (which was allowed when it stepped there) is never pushed back. Then the box stops at the first solid from `get_solids` on its path (the whole path is checked, so a fast step can't skip a thin rail). If something moved into it so it already overlaps a solid, it can only move out on the side it's on, never through.
 4. Long moves (a slow frame) are split into pieces of at most half a tile, so nothing can skip through a wall.
@@ -92,13 +102,28 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 - It plays `idle_<facing>`, `walk_<facing>` or `run_<facing>` from the `SpriteFrames` that `CharacterSpriteBaker.bake_sprite_frames()` builds.
 - When switching between walk and run, or turning, it keeps the same point in the step cycle (frame 4 of 8 walking becomes frame 3 of 6 running), so the feet don't jump. Starting to move or stopping begins the new animation at its first frame.
 - Idle plays at `idle_speed_scale` (1.0 by default). An NPC (`Npc`) sets it to a random value within `idle_speed_variation` (±15%) and starts its idle at a random frame, so NPCs standing together don't breathe in step. The player keeps 1.0.
-- `animation` holds what is playing (`CharacterSheet.IDLE`, `WALK` or `RUN`), whatever the facing; components such as `DustPuffs` read it.
+- `animation` holds what is playing (`CharacterSheet.IDLE`, `WALK`, `RUN`, an action, or the roll's), whatever the facing; components such as `DustPuffs` read it. `gait` is what movement chose; `animation` is what's shown.
 - With an analog stick pushed part way, the animation slows down by the same amount (`speed_scale`), so the feet don't slide.
 - **Speeds are tuned together:** at the default speeds one walk cycle (16 fps × 8 frames) covers two tiles, as does one run cycle (18 fps × 6 frames). Change the speeds and the fps in `CharacterSheet.ANIMATIONS` together, or the feet will slide.
 
 ### Actions
 
-`play_action(action_name, hold = false)` plays `CharacterSheet.JUMP`, `HIT`, `CROUCH`, `CLIMB` or `DIE` in place, facing the way the character faces. While an action plays, `action` holds its name, the character doesn't move and `move_direction` is ignored. Without `hold` the action ends when its animation does (a jump, a hit); with `hold` it stays until `stop_action()` (crouching while a key is held, climbing, lying dead). Either way `action_finished(action_name)` is emitted, and walking and idling take over. Starting another action replaces the current one. The animations are cosmetic: a jump doesn't leave the ground in the game yet, and nothing deals hits yet.
+`play_action(action_name, hold = false)` plays `CharacterSheet.JUMP`, `HIT`, `CROUCH`, `CLIMB` or `DIE` in place, facing the way the character faces. While an action plays, `action` holds its name, and the character doesn't move: whoever steps it passes no steering (the character itself while `steps_itself`, `PlayerNetInput` in a networked game). `step()` doesn't look at `action`, so the host never holds a player still because of an action it only heard about. Without `hold` the action ends when its animation does (a jump, a hit); with `hold` it stays until `stop_action()` (crouching while a key is held, climbing, lying dead). Either way `action_finished(action_name)` is emitted, and walking and idling take over. Starting another action replaces the current one. The animations are cosmetic: a jump doesn't leave the ground in the game yet, and nothing deals hits yet.
+
+### Networked (netfox)
+
+In a networked game every player's character is stepped by netfox on fixed ticks, 30 a second (`steps_itself` off): `RollbackMovementComponent._rollback_tick()` calls `step()` with that tick's `PlayerNetInput`. The host does this for everyone; each player's own game also does it for its own character at once, and replays from the host's state when that arrives. netfox saves and restores the state `step()` changes (position, facing, velocity, gait, gait_scale, the dodge's three timers), so anything new that `step()` changes and that must carry over to the next step has to be added to that list (`PlayerReplicator.STATE_PROPERTIES`). The position is smoothed between ticks (netfox's `TickInterpolator`), and `cell` and `elevation` follow the smoothed position. Actions (a jump, a crouch) on other players' characters are only shown (`RemoteCharacterComponent`). See Multiplayer.md and Netcode.md.
+
+## `DodgeComponent` (component)
+
+`scripts/components/movement/dodge_component.gd`, extends `CharacterComponent`. The dodge roll, on the player (and on other players' characters, so the host can roll them).
+
+- `request()` asks for a roll; the next step takes it (`take_request()`). The Gym calls it when Space (or pad B) is pressed (`MoveInput.is_dodge_held()`).
+- `step(delta, steering, wants_roll)` is called from `GridCharacter.step()`. A roll starts if asked and the cooldown is over, in the steering direction, or the way the character faces when standing still. It covers `distance` (80 px, 2.5 tiles) in `duration` (0.3 s) at an even speed, stopping at walls and solids like a walk, and turns the character to face it.
+- `is_invulnerable()` is true for the first `invulnerable_time` (0.2 s) of the roll: hits should miss then. The sprite flickers meanwhile. Hits must check it inside a netfox tick, so a roll the host learns of late still counts (Netcode.md → generous dodge rule). Nothing deals hits yet.
+- After a roll ends, `cooldown` (0.4 s) must pass before the next.
+- State netfox saves: `time_left`, `cooldown_left`, `direction`.
+- **Art:** plays the roll animation (`CharacterSheet.ROLL`, columns 44–49; CharacterArt.md → Sheet layout), sped up or slowed so its 6 frames fill `duration`.
 
 ## Hooking up a character
 
@@ -153,11 +178,12 @@ Two small components that make characters sit on the ground. The art and its rul
   - Arrows or WASD move (two keys for a diagonal); a gamepad's left stick moves at any angle and speed.
   - Hold Shift to run.
   - R gives a random look; T resets it.
-- **Input:** keys and the stick are read directly (`Input.is_physical_key_pressed`, `Input.get_joy_axis`), because `project.godot` has no input actions yet and shouldn't be edited without asking.
+  - ` (backtick / tilde) hides or shows the help line (`HelpLabel`, input action `toggle_help`).
+- **Input:** keys and the stick are read directly (`Input.is_physical_key_pressed`, `Input.get_joy_axis`), because `project.godot` has no movement input actions yet and shouldn't be edited without asking. The one input action so far is `toggle_help` (owner, 2026-12-12).
 
 ## Open questions (TBD)
 
-- **Input actions** in Project Settings (rebindable keys, a gamepad run button, maybe click-to-move). This needs the owner's OK to edit `project.godot`.
+- **Input actions** for the rest of the controls in Project Settings (`toggle_help` is the first; rebindable keys, a gamepad run button, maybe click-to-move). This needs the owner's OK to edit `project.godot`.
 - **Collision:** keep the grid-based blocking, or move to `CharacterBody2D` and physics shapes (for example once levels use `TileMapLayer` collision, or for non-square obstacles)?
 - **Characters blocking each other:** can characters walk through each other, push, or block?
 - **Ledges:** automatic hop when walking off (current), or a jump button? Can NPCs and enemies drop off ledges too?

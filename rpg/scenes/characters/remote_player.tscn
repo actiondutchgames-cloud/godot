@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/grid_character.gd" id="1_grid_character"]
+[ext_resource type="Script" path="res://scripts/characters/elevation_view.gd" id="2_elevation"]
+[ext_resource type="Script" path="res://scripts/characters/ground_shadow.gd" id="3_shadow"]
+[ext_resource type="Script" path="res://scripts/characters/dust_puffs.gd" id="4_dust"]
+[ext_resource type="Script" path="res://scripts/components/inventory/equipment_component.gd" id="5_equipment"]
+[ext_resource type="Script" path="res://scripts/characters/equipment_look.gd" id="6_look"]
+[ext_resource type="Script" path="res://scripts/components/network/remote_character_component.gd" id="7_remote"]
+[ext_resource type="Script" path="res://scripts/components/movement/dodge_component.gd" id="8_dodge"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
+
+[node name="RemotePlayer" type="Node2D" node_paths=PackedStringArray("sprite", "dodge")]
+script = ExtResource("1_grid_character")
+sprite = NodePath("Sprite")
+dodge = NodePath("Dodge")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = SubResource("SpriteFrames_empty")
+
+[node name="Elevation" type="Node" parent="." node_paths=PackedStringArray("character")]
+script = ExtResource("2_elevation")
+character = NodePath("..")
+
+[node name="Shadow" type="Node" parent="." node_paths=PackedStringArray("character", "elevation_view")]
+script = ExtResource("3_shadow")
+character = NodePath("..")
+elevation_view = NodePath("../Elevation")
+
+[node name="Dust" type="Node" parent="." node_paths=PackedStringArray("character", "elevation_view")]
+script = ExtResource("4_dust")
+character = NodePath("..")
+elevation_view = NodePath("../Elevation")
+
+[node name="Equipment" type="Node" parent="."]
+script = ExtResource("5_equipment")
+
+[node name="Look" type="Node" parent="." node_paths=PackedStringArray("character", "equipment")]
+script = ExtResource("6_look")
+character = NodePath("..")
+equipment = NodePath("../Equipment")
+
+[node name="Dodge" type="Node" parent="." node_paths=PackedStringArray("character")]
+script = ExtResource("8_dodge")
+character = NodePath("..")
+
+[node name="Remote" type="Node" parent="." node_paths=PackedStringArray("character", "look")]
+script = ExtResource("7_remote")
+character = NodePath("..")
+look = NodePath("../Look")

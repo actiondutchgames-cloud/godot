@@ -210,6 +210,17 @@ Write code that stays fast as the game grows: more characters, bigger levels, mo
 - Test scenes and their scripts go in `scenes/tests/` and `scripts/tests/`. They follow the same rules, but may be less documented.
 - Debug `print()` calls are removed before committing, unless they're in a test script. Use `print_debug()` or `push_warning()` for messages that should stay.
 
+## 12. Network code
+
+Rules for anything sent between players' games (details and why: `Documentation/Multiplayer.md` → "Rules for network code").
+
+- **Never trust what arrives.** RPC arguments and packets come from another player's game: check every value's type and range before use, and look things up only in known places (`ItemData.load_by_id()`). Never turn on object decoding.
+- **The host decides shared state (owner's rule).** A client asks (an `"any_peer"` RPC to peer 1); the host checks the request and sends the result to everyone (an `"authority"` RPC). Show the likely result on the client at once only where smoothness needs it (movement, a ticking clock), and let the host's answer correct it.
+- **A player's message only changes that player's own things, or asks the host.** Find the sender by `multiplayer.get_remote_sender_id()`, never by an id inside the message. Name world things by their path from the level's map and look the path up in a list of known entities.
+- **Keep messages small and rare.** Send state when it changes (reliable) or at a fixed rate (unreliable, for positions), not every frame.
+- **RPC methods live on nodes at the same path in every game**, and are marked with the narrowest `@rpc` mode that works.
+- **Bump `NetworkSession.PROTOCOL_VERSION`** when what's sent changes.
+
 ---
 
 ## Where the sources disagree (and what we chose)

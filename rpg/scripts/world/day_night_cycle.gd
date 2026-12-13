@@ -15,7 +15,7 @@ extends Node
 ## ShadowLayer) update on changed. See Documentation/DayNight.md.
 
 ## Emitted whenever the time moves: every frame while the clock runs, and when
-## it's set.
+## it's set; also when speed changes.
 signal changed
 
 ## Durations, sun path and grading keys (data/world/day_night.tres).
@@ -24,8 +24,13 @@ signal changed
 ## settings.day_duration is sunset.
 @export var start_time: float = 0.0
 ## How fast time runs: 1 is real time, 0 stops the clock. Debug tools change
-## it.
-@export var speed: float = 1.0
+## it. Changing it emits changed.
+@export var speed: float = 1.0:
+	set(value):
+		if value == speed:
+			return
+		speed = value
+		changed.emit()
 
 ## Seconds since sunrise, from 0 to the length of the cycle. Set it with
 ## set_time().
@@ -45,7 +50,8 @@ var _sun_direction := Vector2.UP
 
 func _ready() -> void:
 	if settings == null or settings.get_cycle_duration() <= 0.0:
-		push_error("DayNightCycle: no settings (or a zero-length day and night); the clock is stopped.")
+		push_error("DayNightCycle: no settings (or a zero-length day and night); "
+				+ "the clock is stopped.")
 		set_process(false)
 		return
 	_collect_keys()

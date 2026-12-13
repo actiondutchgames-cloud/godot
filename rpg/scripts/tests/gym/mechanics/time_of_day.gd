@@ -3,6 +3,10 @@ extends GymMechanic
 ## x10, x60, stopped), and holding , or . scrubs time backward or forward
 ## (Shift: faster). A clock in the top-right corner shows whether it's day or
 ## night, how far through it is and the speed.
+##
+## Changes go through the Sky replicator (context.sky), so in multiplayer
+## they're the host's to make: on a client they show at once and are sent to
+## the host, which makes them everyone's.
 
 ## The speeds N steps through. 0 stops the clock.
 const SPEEDS: Array[float] = [1.0, 10.0, 60.0, 0.0]
@@ -19,11 +23,10 @@ const STOPPED_KEY: StringName = &"gym.time_of_day.stopped"
 ## Seconds of the cycle that pass per real second while , or . is held.
 @export var scrub_speed: float = 60.0
 
-var _speed_index: int = 0
 ## -1 while , is held, 1 while . is held, 0 otherwise.
 var _scrub_direction: int = 0
 var _clock: Label
-## What the clock shows (phase, whole seconds, speed), so its text is only
+## What the clock shows (phase, whole seconds, speed index), so its text is only
 ## rebuilt when that changes, not every frame.
 var _shown_state := Vector3i(-1, -1, -1)
 
@@ -41,7 +44,6 @@ func setup(new_context: GymContext) -> void:
 	_clock.offset_right = -CLOCK_MARGIN.x
 	_clock.offset_top = CLOCK_MARGIN.y
 	layer.add_child(_clock)
-	context.day_night.speed = SPEEDS[_speed_index]
 	context.day_night.changed.connect(_update_clock)
 	_update_clock()
 	set_process(false)
@@ -55,15 +57,12 @@ func _process(delta: float) -> void:
 	var rate: float = scrub_speed
 	if Input.is_physical_key_pressed(KEY_SHIFT):
 		rate *= FAST_SCRUB_FACTOR
-	var day_night := context.day_night
-	day_night.set_time(day_night.time + _scrub_direction * rate * delta)
+	context.sky.request_time(context.day_night.time + _scrub_direction * rate * delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _get_pressed_key(event) == KEY_N:
-		_speed_index = (_speed_index + 1) % SPEEDS.size()
-		context.day_night.speed = SPEEDS[_speed_index]
-		_update_clock()
+		context.sky.request_speed(SPEEDS[(_get_speed_index() + 1) % SPEEDS.size()])
 		return
 	var key := event as InputEventKey
 	if context == null or key == null:
@@ -89,11 +88,12 @@ func _update_clock() -> void:
 	var day_night := context.day_night
 	if day_night.settings == null:
 		return
-	var state := Vector3i(int(day_night.is_day()), int(day_night.get_phase_time()), _speed_index)
+	var state := Vector3i(
+			int(day_night.is_day()), int(day_night.get_phase_time()), _get_speed_index())
 	if state == _shown_state:
 		return
 	_shown_state = state
-	var speed: float = SPEEDS[_speed_index]
+	var speed: float = day_night.speed
 	var speed_text: String = (
 			LocalizationDB.localize(STOPPED_KEY) if is_zero_approx(speed)
 			else "x%d" % int(speed)
@@ -103,6 +103,11 @@ func _update_clock() -> void:
 		"length": _format_minutes(day_night.get_phase_duration()),
 		"speed": speed_text,
 	})
+
+
+## Returns the index in SPEEDS of the clock's speed, or -1 for another speed.
+func _get_speed_index() -> int:
+	return SPEEDS.find(context.day_night.speed)
 
 
 ## Returns seconds as minutes and seconds, like "3:07".

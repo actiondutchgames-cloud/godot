@@ -1,0 +1,156 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/multiplayer_panel.gd" id="1_panel"]
+[ext_resource type="Script" path="res://scripts/ui/localized_label.gd" id="2_localized_label"]
+[ext_resource type="Script" path="res://scripts/ui/localized_button.gd" id="3_localized_button"]
+[ext_resource type="Script" path="res://scripts/network/lan_server_list.gd" id="4_lan_server_list"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_window"]
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+bg_color = Color(0.168627, 0.168627, 0.270588, 0.97)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.352941, 0.352941, 0.501961, 1)
+shadow_color = Color(0.137255, 0.137255, 0.239216, 1)
+shadow_size = 2
+
+[node name="MultiplayerPanel" type="PanelContainer"]
+custom_minimum_size = Vector2(440, 460)
+theme_override_styles/panel = SubResource("StyleBoxFlat_window")
+script = ExtResource("1_panel")
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Layout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+clip_text = true
+script = ExtResource("2_localized_label")
+key = &"ui.multiplayer.title"
+
+[node name="Fields" type="GridContainer" parent="Layout"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="AddressLabel" type="Label" parent="Layout/Fields"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+clip_text = true
+script = ExtResource("2_localized_label")
+key = &"ui.multiplayer.address"
+
+[node name="Address" type="LineEdit" parent="Layout/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "127.0.0.1"
+max_length = 253
+
+[node name="PortLabel" type="Label" parent="Layout/Fields"]
+layout_mode = 2
+clip_text = true
+script = ExtResource("2_localized_label")
+key = &"ui.multiplayer.port"
+
+[node name="Port" type="SpinBox" parent="Layout/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1024.0
+max_value = 65535.0
+value = 24565.0
+rounded = true
+
+[node name="PasswordLabel" type="Label" parent="Layout/Fields"]
+layout_mode = 2
+clip_text = true
+script = ExtResource("2_localized_label")
+key = &"ui.multiplayer.password"
+
+[node name="Password" type="LineEdit" parent="Layout/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 64
+secret = true
+
+[node name="Buttons" type="HBoxContainer" parent="Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HostButton" type="Button" parent="Layout/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+script = ExtResource("3_localized_button")
+key = &"ui.multiplayer.host"
+tooltip_key = &"ui.multiplayer.host_tooltip"
+
+[node name="JoinButton" type="Button" parent="Layout/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+script = ExtResource("3_localized_button")
+key = &"ui.multiplayer.join"
+
+[node name="LeaveButton" type="Button" parent="Layout/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+script = ExtResource("3_localized_button")
+key = &"ui.multiplayer.leave"
+
+[node name="Status" type="Label" parent="Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.764706, 0.788235, 0.839216, 1)
+autowrap_mode = 3
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="GamesTitle" type="Label" parent="Layout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
+clip_text = true
+script = ExtResource("2_localized_label")
+key = &"ui.multiplayer.lan_title"
+
+[node name="Games" type="ItemList" parent="Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="GamesNote" type="Label" parent="Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.541176, 0.541176, 0.658824, 1)
+autowrap_mode = 3
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Back" type="Button" parent="Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+script = ExtResource("3_localized_button")
+key = &"ui.multiplayer.back"
+
+[node name="ServerList" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4_lan_server_list")

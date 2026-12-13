@@ -20,6 +20,9 @@ signal weather_started(weather: WeatherData)
 
 ## True while a debug tool holds a weather: it stays until released.
 var is_held: bool = false
+## True while something else decides the weather (a multiplayer host, through
+## set_weather()): it never changes by itself, but still fades.
+var is_remote: bool = false
 
 ## The weather coming in (or here), and the one it's fading from.
 var _current: WeatherData
@@ -52,7 +55,7 @@ func _process(delta: float) -> void:
 		var duration: float = maxf(settings.transition_duration, 0.001)
 		_amount = minf(_amount + step / duration, 1.0)
 		_update_state()
-	if is_held:
+	if is_held or is_remote:
 		return
 	_time_left -= step
 	if _time_left <= 0.0:
@@ -70,7 +73,8 @@ func set_weather(id: StringName, is_hold: bool, is_instant: bool = false) -> voi
 	_start(weather, is_instant)
 
 
-## Lets the weather change by itself again after set_weather().
+## Lets the weather change by itself again after set_weather() (unless
+## is_remote).
 func release() -> void:
 	is_held = false
 
@@ -98,7 +102,8 @@ func _start(weather: WeatherData, is_instant: bool) -> void:
 	if weather != _current:
 		_current = weather
 		weather_started.emit(weather)
-	_time_left = _random.randf_range(weather.min_duration, maxf(weather.max_duration, weather.min_duration))
+	_time_left = _random.randf_range(
+			weather.min_duration, maxf(weather.max_duration, weather.min_duration))
 	_update_state()
 
 

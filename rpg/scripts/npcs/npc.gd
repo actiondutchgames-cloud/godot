@@ -24,10 +24,21 @@ extends GridCharacter
 ## interactable's prompt is empty, so "F  Talk" doesn't cover the bubble: the
 ## bubble shows its own hint ("F  Next page...", "F  End").
 ##
+## In multiplayer each player has their own conversation, on their own screen
+## (the interactable isn't shared), but the host decides which way the NPC
+## faces and when its umbrella comes out: talked_to lets a game ask the host,
+## turned lets the host tell everyone, and on the other games is_remote stops
+## the NPC turning by itself.
+##
 ## It stands still for now. Its interact area is its footprint (plus
 ## talk_area_margin), worked out when it's placed (place_at()).
 ## TODO: a movement component (Architecture.md → "Planned components") would
 ## move it; the area would then need to follow it.
+
+## Emitted when someone starts a conversation with it here.
+signal talked_to(listener: GridCharacter)
+## Emitted when it turns to face a new way.
+signal turned(new_facing: StringName)
 
 ## The quest offer's answers: indexes into QUEST_CHOICES.
 enum QuestChoice {
@@ -61,6 +72,10 @@ const QUEST_CHOICES: Array[StringName] = [&"ui.dialogue.accept", &"ui.dialogue.d
 ## standing together don't breathe in step.
 @export_range(0.0, 0.5, 0.01) var idle_speed_variation: float = 0.15
 
+## True while another game (the multiplayer host) decides which way it
+## faces: it doesn't turn toward whoever talks to it here.
+var is_remote: bool = false
+
 ## The character being talked to, or null when there is no conversation.
 var _listener: GridCharacter = null
 
@@ -76,6 +91,8 @@ func _ready() -> void:
 	_set_up_umbrella()
 	interactable.target = self
 	interactable.prompt = TALK_PROMPT
+	# Each player talks to it on their own screen.
+	interactable.is_shared = false
 	_update_interactable()
 	interactable.interacted.connect(_on_interactable_interacted)
 	dialogue.page_shown.connect(speech_bubble.show_page)
@@ -108,9 +125,16 @@ func place_at(new_cell: Vector2i) -> void:
 ## Turns the NPC toward a point in its parent's space, e.g. whoever talks to
 ## it. The idle animation picks up the new facing on the next frame.
 func face_toward(point: Vector2) -> void:
-	var direction := CharacterSheet.nearest_direction(point - get_feet_position())
-	if not direction.is_empty():
-		facing = direction
+	turn_to(CharacterSheet.nearest_direction(point - get_feet_position()))
+
+
+## Turns the NPC to face a direction (one of CharacterSheet.DIRECTIONS; others
+## are ignored).
+func turn_to(direction: StringName) -> void:
+	if direction == facing or not direction in CharacterSheet.DIRECTIONS:
+		return
+	facing = direction
+	turned.emit(facing)
 
 
 ## Lets the NPC's umbrella follow a weather: out in the rain, away when it
@@ -136,7 +160,8 @@ func _set_up_umbrella() -> void:
 	var color := CharacterOptions.find_palette(options.cloth_colors, data.umbrella_color)
 	if color == null:
 		if not data.umbrella_color.is_empty():
-			push_warning("Npc %s: no cloth colour %s for the umbrella, picking one." % [name, data.umbrella_color])
+			push_warning("Npc %s: no cloth colour %s for the umbrella, picking one."
+					% [name, data.umbrella_color])
 		color = options.cloth_colors.pick_random()
 	umbrella.palette = color
 
@@ -182,7 +207,9 @@ func _on_interactable_interacted(actor: GridCharacter) -> void:
 	if lines.is_empty():
 		return
 	_listener = actor
-	face_toward(actor.get_feet_position())
+	if not is_remote:
+		face_toward(actor.get_feet_position())
+	talked_to.emit(actor)
 	interactable.prompt = &""
 	dialogue.start(lines, choices)
 

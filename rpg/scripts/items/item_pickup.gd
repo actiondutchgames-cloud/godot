@@ -22,7 +22,8 @@ extends Node2D
 ##
 ## Picked up, the icon shrinks away into the character who took it. When their
 ## bag is full it shakes from side to side and the prompt says
-## "Inventory full" for a moment.
+## "Inventory full" for a moment (show_full()). In multiplayer the host
+## decides who gets it; play_taken() shows someone else taking it.
 
 ## Shadow under the item. Placeholder look.
 const SHADOW_COLOR := Color(0.14, 0.14, 0.24, 0.35)
@@ -81,6 +82,8 @@ var _lift: float = 0.0
 ## How far to the side the icon is shaken right now, in whole pixels.
 var _shake: float = 0.0
 var _shake_tween: Tween
+## True once it's flying away (play_taken()), so it's never taken twice.
+var _is_taken: bool = false
 
 
 func _ready() -> void:
@@ -116,6 +119,37 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Shows the item being taken by a character, without putting it in a bag,
+## and removes the pickup: the icon flies into the actor (or just fades with
+## no actor). For an item another game's player took.
+func play_taken(actor: GridCharacter) -> void:
+	if _is_taken:
+		return
+	_is_taken = true
+	interactable.is_enabled = false
+	set_process(false)
+	if _shake_tween != null:
+		_shake_tween.kill()
+	# Drawn over everything while it flies, so it doesn't vanish behind the
+	# character before it has shrunk.
+	z_index += 1
+	var start := icon_sprite.position
+	var tween := create_tween()
+	var flight := tween.tween_method(_fly_to.bind(actor, start), 0.0, 1.0, collect_seconds)
+	flight.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(queue_free)
+
+
+## Shakes the icon and says "Inventory full" for a moment.
+func show_full() -> void:
+	_start_shake()
+	interactable.prompt = FULL_PROMPT
+	_full_prompt_count += 1
+	# A connection (not await) so nothing runs if the pickup is freed first.
+	var timer := get_tree().create_timer(FULL_PROMPT_SECONDS)
+	timer.timeout.connect(_on_full_prompt_timeout.bind(_full_prompt_count))
+
+
 func _place_icon() -> void:
 	icon_sprite.position = _icon_rest + Vector2(_shake, -_lift)
 
@@ -134,26 +168,11 @@ func _icon_half_height() -> float:
 	return item.icon.get_height() * 0.5
 
 
-func _on_collectible_collected(actor: GridCharacter) -> void:
-	interactable.is_enabled = false
-	set_process(false)
-	if _shake_tween != null:
-		_shake_tween.kill()
-	# Drawn over everything while it flies, so it doesn't vanish behind the
-	# character before it has shrunk.
-	z_index += 1
-	var start := icon_sprite.position
-	var tween := create_tween()
-	tween.tween_method(_fly_to.bind(actor, start), 0.0, 1.0, collect_seconds) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_callback(queue_free)
-
-
 ## One step of flying into the actor: weight 0 is where the icon started, 1 is
 ## the actor (wherever they are by then), shrunk to nothing.
 func _fly_to(weight: float, actor: GridCharacter, start: Vector2) -> void:
 	var target := start
-	if is_instance_valid(actor):
+	if actor != null and is_instance_valid(actor):
 		target = to_local(actor.global_position) + COLLECT_TARGET_OFFSET
 	icon_sprite.position = start.lerp(target, weight).round()
 	icon_sprite.scale = Vector2.ONE * (1.0 - weight)
@@ -162,13 +181,12 @@ func _fly_to(weight: float, actor: GridCharacter, start: Vector2) -> void:
 	queue_redraw()
 
 
+func _on_collectible_collected(actor: GridCharacter) -> void:
+	play_taken(actor)
+
+
 func _on_collectible_collect_failed(_actor: GridCharacter) -> void:
-	_start_shake()
-	interactable.prompt = FULL_PROMPT
-	_full_prompt_count += 1
-	# A connection (not await) so nothing runs if the pickup is freed first.
-	var timer := get_tree().create_timer(FULL_PROMPT_SECONDS)
-	timer.timeout.connect(_on_full_prompt_timeout.bind(_full_prompt_count))
+	show_full()
 
 
 ## Shakes the icon side to side, dying down, from the start each time.

@@ -9,7 +9,7 @@ extends RefCounted
 ## See Documentation/ArtStyle.md for the drawing rules.
 
 const FRAME_SIZE: int = 32
-const COLUMNS: int = 44
+const COLUMNS: int = 50
 ## Rows in a part PNG.
 const DRAWN_ROWS: int = 5
 ## Row order of a baked sheet. The first DRAWN_ROWS are drawn, the rest mirrored.
@@ -37,6 +37,9 @@ const CROUCH: StringName = &"crouch"
 ## Climbing always shows the back view, whatever the facing.
 const CLIMB: StringName = &"climb"
 const DIE: StringName = &"die"
+## The dodge roll (DodgeComponent): a squat, a tumble, a landing. Added at the
+## end of the sheet (columns 44-49), so the older columns kept their places.
+const ROLL: StringName = &"roll"
 ## Animation -> [first column, frame count, frames per second, loops].
 ## One walk cycle (8 frames at 16 fps) and one run cycle (8 at 24 fps) each
 ## cover two tiles at GridCharacter's default speeds; change them together.
@@ -50,6 +53,7 @@ const ANIMATIONS: Dictionary[StringName, Array] = {
 	CROUCH: [31, 3, 12.0, false],
 	CLIMB: [34, 4, 6.0, true],
 	DIE: [38, 6, 8.0, false],
+	ROLL: [44, 6, 20.0, false],
 }
 ## Animation -> the frames on which a foot lands (for dust and, later, footstep
 ## sounds). The same in every direction. A jump lands on frame 6.

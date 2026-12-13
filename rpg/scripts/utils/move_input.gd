@@ -2,7 +2,7 @@ class_name MoveInput
 extends RefCounted
 ## Static helpers that read movement input for a player-driven GridCharacter:
 ## the arrows or WASD give 8 directions, the left stick any angle and speed,
-## and Shift runs.
+## Shift runs, and Space (or the pad's bottom-right face button) dodges.
 ##
 ## Input is read directly, so project.godot needs no input actions yet.
 
@@ -36,3 +36,12 @@ static func read_direction() -> Vector2:
 ## Returns true while the run key (Shift) is held.
 static func is_run_held() -> bool:
 	return Input.is_physical_key_pressed(KEY_SHIFT)
+
+
+## Returns true while the dodge key (Space, or the pad's B / Circle) is held.
+## A roll starts on the press: compare with the last frame.
+static func is_dodge_held() -> bool:
+	return (
+			Input.is_physical_key_pressed(KEY_SPACE)
+			or Input.is_joy_button_pressed(0, JOY_BUTTON_B)
+	)

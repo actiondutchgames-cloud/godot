@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://scripts/tests/gym/mechanics/stat_training.gd" id="33_stat_training"]
 [ext_resource type="Resource" path="res://data/items/leather_pouch.tres" id="34_leather_pouch"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="35_safe_area"]
+[ext_resource type="Script" path="res://scripts/ui/help_label.gd" id="57_help_label"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="36_pause_menu"]
 [ext_resource type="Resource" path="res://data/items/rusty_dagger.tres" id="32_rusty_dagger"]
 [ext_resource type="Script" path="res://scripts/characters/ground_shadow.gd" id="37_ground_shadow"]
@@ -73,6 +74,13 @@
 [ext_resource type="Resource" path="res://data/items/shield.tres" id="74_shield"]
 [ext_resource type="Resource" path="res://data/items/spellbook.tres" id="75_spellbook"]
 [ext_resource type="Resource" path="res://data/items/offhand_dagger.tres" id="76_offhand_dagger"]
+[ext_resource type="Script" path="res://scripts/network/network_session.gd" id="77_network_session"]
+[ext_resource type="Script" path="res://scripts/network/lan_beacon.gd" id="78_lan_beacon"]
+[ext_resource type="Script" path="res://scripts/network/player_replicator.gd" id="79_player_replicator"]
+[ext_resource type="PackedScene" path="res://scenes/characters/remote_player.tscn" id="80_remote_player"]
+[ext_resource type="Script" path="res://scripts/network/sky_replicator.gd" id="81_sky_replicator"]
+[ext_resource type="Script" path="res://scripts/network/world_replicator.gd" id="82_world_replicator"]
+[ext_resource type="Script" path="res://scripts/components/movement/dodge_component.gd" id="83_dodge"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
 
@@ -96,10 +104,11 @@ house_texture = ExtResource("44_house")
 fence_texture = ExtResource("45_fence")
 bridge_texture = ExtResource("52_bridge")
 
-[node name="Player" type="Node2D" parent="Map" node_paths=PackedStringArray("sprite")]
+[node name="Player" type="Node2D" parent="Map" node_paths=PackedStringArray("sprite", "dodge")]
 unique_name_in_owner = true
 script = ExtResource("5_grid_character")
 sprite = NodePath("Sprite")
+dodge = NodePath("Dodge")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Map/Player"]
 sprite_frames = SubResource("SpriteFrames_empty")
@@ -144,6 +153,10 @@ script = ExtResource("51_quest_log")
 [node name="Combat" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
 unique_name_in_owner = true
 script = ExtResource("53_combat")
+character = NodePath("..")
+
+[node name="Dodge" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
+script = ExtResource("83_dodge")
 character = NodePath("..")
 
 [node name="Look" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "equipment", "combat")]
@@ -293,6 +306,37 @@ zoom = Vector2(3.3333333, 3.3333333)
 [node name="DayNight" parent="." instance=ExtResource("46_day_night")]
 unique_name_in_owner = true
 
+[node name="Network" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("77_network_session")
+
+[node name="LanBeacon" type="Node" parent="Network"]
+script = ExtResource("78_lan_beacon")
+
+[node name="Replicator" type="Node" parent="Network" node_paths=PackedStringArray("session", "local_player", "local_look", "puppet_parent")]
+unique_name_in_owner = true
+script = ExtResource("79_player_replicator")
+session = NodePath("..")
+local_player = NodePath("../../Map/Player")
+local_look = NodePath("../../Map/Player/Look")
+puppet_scene = ExtResource("80_remote_player")
+puppet_parent = NodePath("../../Map")
+options = ExtResource("2_options")
+
+[node name="Sky" type="Node" parent="Network" node_paths=PackedStringArray("session", "day_night", "weather")]
+unique_name_in_owner = true
+script = ExtResource("81_sky_replicator")
+session = NodePath("..")
+day_night = NodePath("../../DayNight")
+weather = NodePath("../../DayNight/Weather")
+
+[node name="World" type="Node" parent="Network" node_paths=PackedStringArray("session", "players", "world_root", "local_player")]
+script = ExtResource("82_world_replicator")
+session = NodePath("..")
+players = NodePath("../Replicator")
+world_root = NodePath("../../Map")
+local_player = NodePath("../../Map/Player")
+
 [node name="Mechanics" type="Node" parent="."]
 unique_name_in_owner = true
 
@@ -351,5 +395,7 @@ unique_name_in_owner = true
 
 [node name="Help" type="Label" parent="UI/SafeArea/Panel"]
 unique_name_in_owner = true
+script = ExtResource("57_help_label")
 
-[node name="PauseMenu" parent="." instance=ExtResource("36_pause_menu")]
+[node name="PauseMenu" parent="." node_paths=PackedStringArray("network") instance=ExtResource("36_pause_menu")]
+network = NodePath("../Network")

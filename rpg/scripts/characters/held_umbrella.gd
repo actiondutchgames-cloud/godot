@@ -21,6 +21,14 @@ extends CharacterComponent
 ## rows, like the character sheets.
 ## Art: assets/sprites/characters/held/ (tools/sprite_gen/build_umbrella.py).
 ## See Documentation/CharacterArt.md → "Held umbrella".
+##
+## In multiplayer the host's umbrellas decide: out_changed says when one
+## starts coming out or going away, and on the other games is_remote makes
+## it ignore the weather and follow set_out() instead.
+
+## Emitted when it starts coming out (is_now_out true) or going away, after
+## its random wait. Not emitted by set_weather() or set_out().
+signal out_changed(is_now_out: bool)
 
 const FRONT_TEXTURE: Texture2D = preload("res://assets/sprites/characters/held/char_umbrella_front.png")
 const BACK_TEXTURE: Texture2D = preload("res://assets/sprites/characters/held/char_umbrella_back.png")
@@ -60,6 +68,12 @@ const FRAME_OFFSET := Vector2(0.0, -8.0)
 @export var min_drip_wait: float = 1.5
 @export var max_drip_wait: float = 4.0
 
+## True while something else (a multiplayer host) decides when it comes out:
+## the weather is ignored and set_out() moves it. Turning it off follows the
+## weather again, at once.
+var is_remote: bool = false:
+	set = set_remote
+
 ## Recoloured [front, back] textures for each palette, shared by every
 ## umbrella of that colour so each colour is recoloured once.
 static var _textures: Dictionary = {}
@@ -94,8 +108,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _delay_left >= 0.0:
 		_delay_left -= delta
-		if _delay_left < 0.0:
+		if _delay_left < 0.0 and _is_out != _wants_out:
 			_is_out = _wants_out
+			out_changed.emit(_is_out)
 	var target: float = float(OPEN_FRAMES) if _is_out else 0.0
 	_progress = move_toward(_progress, target, delta * frames_per_second)
 	if _progress <= 0.0 and not _is_out and _delay_left < 0.0:
@@ -107,19 +122,45 @@ func _process(delta: float) -> void:
 
 ## Follows a weather (or none). The umbrella snaps to what that weather calls
 ## for right away, without the animation, so a scene that starts in the rain
-## starts with umbrellas up.
+## starts with umbrellas up. While is_remote it only remembers the weather.
 func set_weather(value: WeatherCycle) -> void:
 	if weather != null and weather.changed.is_connected(_on_weather_changed):
 		weather.changed.disconnect(_on_weather_changed)
 	weather = value
 	if weather != null:
 		weather.changed.connect(_on_weather_changed)
+	if is_remote:
+		return
 	_wants_out = _is_rainy()
 	_is_out = _wants_out
 	_delay_left = -1.0
 	_progress = float(OPEN_FRAMES) if _is_out else 0.0
 	_drip_wait = _random.randf_range(min_drip_wait, max_drip_wait)
 	_refresh()
+
+
+## Starts it coming out or going away now, or with is_instant puts it there
+## without the animation (for a game joining while it's out).
+func set_out(is_now_out: bool, is_instant: bool = false) -> void:
+	_wants_out = is_now_out
+	_is_out = is_now_out
+	_delay_left = -1.0
+	if is_instant:
+		_progress = float(OPEN_FRAMES) if _is_out else 0.0
+	_refresh()
+
+
+## Returns true while it's out or coming out (not going away).
+func is_out() -> bool:
+	return _is_out
+
+
+func set_remote(value: bool) -> void:
+	if value == is_remote:
+		return
+	is_remote = value
+	if not is_remote:
+		set_weather(weather)
 
 
 func set_palette(value: SpritePalette) -> void:
@@ -240,6 +281,8 @@ func _set_shown(shown: bool) -> void:
 
 
 func _on_weather_changed() -> void:
+	if is_remote:
+		return
 	var wants: bool = _is_rainy()
 	if wants == _wants_out:
 		return

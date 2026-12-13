@@ -11,11 +11,19 @@ extends Node2D
 ## the Map are snapped to their cell, made solid and cast a shadow; the Combat
 ## mechanic makes them the player's combat targets.
 ##
+## Multiplayer: the Network node (NetworkSession) hosts and joins games from
+## the pause menu's Multiplayer box; its Replicator puts other players'
+## characters under the Map, which the Gym hooks up like the player. The host
+## runs the world: Sky (SkyReplicator) shares its time and weather, World
+## (WorldReplicator) its doors, items on the ground and NPCs
+## (Documentation/Multiplayer.md).
+##
 ## The day/night cycle (DayNight) and its weather grade the screen by
 ## themselves; the Gym passes their light on to the map's shadows.
 ##
-## Input is read directly (MoveInput) so project.godot needs no input actions
-## yet.
+## Movement is read directly (MoveInput), with Space for a dodge roll (the
+## player's DodgeComponent). The help panel is a HelpLabel: the
+## toggle_help input action (`) hides or shows it.
 ##
 ## All text comes from LocalizationDB. The help panel and status line are
 ## rebuilt when the language changes (the pause menu's settings).
@@ -23,8 +31,10 @@ extends Node2D
 ## The core controls' help lines (localization keys), above the mechanics'.
 const CORE_HELP: Array[StringName] = [
 	&"gym.help.move",
+	&"gym.help.dodge",
 	&"gym.help.ramps",
 	&"gym.help.pause",
+	&"gym.help.toggle_help",
 ]
 ## The status line with {fps}, {position}, {cell}, {level}, {elevation},
 ## {facing} and {animation} (localization key).
@@ -38,6 +48,8 @@ var _active_mechanics: Array[GymMechanic] = []
 ## The status line's text in the player's language, looked up when the
 ## language changes rather than every frame.
 var _status_format: String = ""
+## Whether the dodge key was down last frame (a roll starts on the press).
+var _was_dodge_held: bool = false
 
 @onready var _map: GymMap = %Map
 @onready var _player: GridCharacter = %Player
@@ -46,7 +58,9 @@ var _status_format: String = ""
 @onready var _weather: WeatherCycle = $DayNight/Weather
 @onready var _mechanics: Node = %Mechanics
 @onready var _status: Label = %Status
-@onready var _help: Label = %Help
+@onready var _help: HelpLabel = %Help
+@onready var _replicator: PlayerReplicator = %Replicator
+@onready var _sky: SkyReplicator = %Sky
 
 
 func _ready() -> void:
@@ -58,11 +72,13 @@ func _ready() -> void:
 	_player.place_at(_map.player_start)
 	_set_up_npcs()
 	_set_up_props()
+	_replicator.puppet_added.connect(_set_up_character)
+	_replicator.spawn_cell = _map.player_start
 	_day_night.changed.connect(_update_light)
 	_weather.changed.connect(_update_light)
 	_update_light()
 	var context := GymContext.new(
-			_player, _map, _camera, _day_night, _weather, options, default_appearance)
+			_player, _map, _camera, _day_night, _weather, _sky, options, default_appearance)
 	context.rebake_player()
 	_set_up_mechanics(context)
 	_update_text()
@@ -72,6 +88,10 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_player.move_direction = MoveInput.read_direction()
 	_player.is_running = MoveInput.is_run_held()
+	var is_dodge_held := MoveInput.is_dodge_held()
+	if is_dodge_held and not _was_dodge_held and _player.dodge != null:
+		_player.dodge.request()
+	_was_dodge_held = is_dodge_held
 	_camera.position = _player.position
 	_status.text = _status_format.format({
 		"fps": Engine.get_frames_per_second(),

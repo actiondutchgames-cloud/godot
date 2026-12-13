@@ -56,6 +56,8 @@ const SORT_CATEGORY_ORDER: Array[Category] = [
 	Category.QUEST_ITEM,
 	Category.JUNK,
 ]
+## Where an item's .tres is, by its id (file and id share the name).
+const PATH_BY_ID: String = "res://data/items/%s.tres"
 const CATEGORY_NAMES: Dictionary[Category, StringName] = {
 	Category.CONSUMABLE: &"item_category.consumable",
 	Category.QUEST_ITEM: &"item_category.quest_item",
@@ -133,6 +135,21 @@ func is_container() -> bool:
 ## container).
 func get_bag_slots() -> int:
 	return bag_slots if is_container() else 0
+
+
+## Returns the item with an id, loaded from data/items/, or null if there's
+## none. Ids from elsewhere (another player's game over the network) are
+## checked first, so only an item's own file can be loaded.
+static func load_by_id(item_id: String) -> ItemData:
+	if not item_id.is_valid_ascii_identifier():
+		return null
+	var path := PATH_BY_ID % item_id
+	if not ResourceLoader.exists(path):
+		return null
+	var item := load(path) as ItemData
+	if item == null or item.id != StringName(item_id):
+		return null
+	return item
 
 
 ## Returns true if a should come before b when a bag is sorted: grouped by

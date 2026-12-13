@@ -25,6 +25,16 @@ extends Node2D
 ## Actions (jump, hit, crouch, climb, die) interrupt walking: play_action()
 ## plays one in place, and movement waits until it ends (see play_action()).
 ##
+## Each step of movement is step(): by itself every frame (steps_itself), or,
+## in a networked game, on netfox's fixed ticks (RollbackMovementComponent),
+## where it may be run again for past ticks when the host corrects it. step()
+## only changes state (position, facing, velocity, gait); the sprite is drawn
+## from that state every frame, so replaying steps never touches it.
+## Documentation/Netcode.md.
+##
+## An optional DodgeComponent (dodge) adds a dodge roll that takes over from
+## walking while it lasts.
+##
 ## Expects an AnimatedSprite2D whose SpriteFrames come from
 ## CharacterSpriteBaker.bake_sprite_frames().
 
@@ -37,11 +47,20 @@ signal level_changed(old_level: int, new_level: int)
 ## playing out) or by stop_action().
 signal action_finished(action_name: StringName)
 
+## The animations of moving and standing; the others are actions
+## (play_action()).
+const LOCOMOTION: Array[StringName] = [
+	CharacterSheet.IDLE,
+	CharacterSheet.WALK,
+	CharacterSheet.RUN,
+]
 ## Gap kept between the collision box and a blocked cell, so touching a wall
 ## doesn't count as being inside it.
 const _EDGE_GAP: float = 0.01
 
 @export var sprite: AnimatedSprite2D
+## Optional: the dodge roll step() starts when asked (wants_dodge).
+@export var dodge: DodgeComponent
 @export var tile_size: int = 32
 ## Pixels per second. The defaults match the old grid steps (0.25 s and 0.16 s
 ## per tile), which the walk and run animation speeds in
@@ -63,6 +82,11 @@ const _EDGE_GAP: float = 0.01
 var move_direction: Vector2 = Vector2.ZERO
 ## Run instead of walk.
 var is_running: bool = false
+## True: the character runs step() itself every frame from move_direction and
+## is_running (and dodge's request). False: something else runs it, like
+## netfox's ticks in a networked game (RollbackMovementComponent); the sprite
+## still follows every frame.
+var steps_itself: bool = true
 ## Returns whether the character may move from its current cell (from_cell)
 ## into to_cell: func(from_cell: Vector2i, to_cell: Vector2i) -> bool. Taking
 ## both cells lets the world allow one-way moves, like dropping off a ledge.
@@ -91,12 +115,19 @@ var facing: StringName = &"s"
 var animation: StringName = CharacterSheet.IDLE
 ## The action playing (see play_action()), or empty when there is none.
 var action: StringName = &""
+## The movement animation the last step() chose (IDLE, WALK, RUN, or a dodge
+## roll's) and its speed (1 is normal). Shown unless an action plays. Part of
+## the networked state, unlike action and animation.
+var gait: StringName = CharacterSheet.IDLE
+var gait_scale: float = 1.0
 
 ## True when the action stays until stop_action() instead of ending with its
 ## animation.
 var _is_action_held: bool = false
 ## Speed and direction actually moved last frame, after blocking.
 var velocity: Vector2 = Vector2.ZERO
+## Whether the sprite is in its walk or run cycle (see _play()).
+var _is_stepping: bool = false
 
 
 func _ready() -> void:
@@ -109,23 +140,49 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not action.is_empty():
-		velocity = Vector2.ZERO
+	if steps_itself:
+		# An action holds the character in place.
+		var is_free: bool = action.is_empty()
+		var wants_dodge: bool = dodge != null and dodge.take_request() and is_free
+		step(delta, move_direction if is_free else Vector2.ZERO, is_running, wants_dodge)
+	if action.is_empty():
+		_play(gait, gait_scale)
+
+
+## Moves the character for delta seconds, steered by direction (length 1 is
+## full speed, see move_direction) at a run or a walk. wants_dodge starts a
+## dodge roll if there's a dodge and it's ready; while one lasts it moves the
+## character instead. Sets facing, velocity and gait; doesn't touch the
+## sprite. Doesn't look at action: whoever steps the character passes no
+## steering while one plays.
+func step(delta: float, direction: Vector2, running: bool, wants_dodge: bool = false) -> void:
+	if delta <= 0.0:
 		return
-	var input: Vector2 = move_direction.limit_length(1.0)
-	if input == Vector2.ZERO or delta <= 0.0:
+	if dodge != null and dodge.step(delta, direction, wants_dodge):
+		return
+	var input: Vector2 = direction.limit_length(1.0)
+	if input == Vector2.ZERO:
 		velocity = Vector2.ZERO
-		_play(CharacterSheet.IDLE, idle_speed_scale)
+		_set_gait(CharacterSheet.IDLE, idle_speed_scale)
 		return
 	facing = CharacterSheet.nearest_direction(input)
 	var start: Vector2 = position
-	_move_by(input * (run_speed if is_running else walk_speed) * delta)
+	_move_by(input * (run_speed if running else walk_speed) * delta)
 	velocity = (position - start) / delta
 	if not is_moving():
 		# Pushing straight into a wall: stand still, facing it.
-		_play(CharacterSheet.IDLE, idle_speed_scale)
+		_set_gait(CharacterSheet.IDLE, idle_speed_scale)
 	else:
-		_play(CharacterSheet.RUN if is_running else CharacterSheet.WALK, input.length())
+		_set_gait(CharacterSheet.RUN if running else CharacterSheet.WALK, input.length())
+
+
+## Moves the character by offset for a step that takes delta seconds,
+## stopping at blocked cells and solids like walking, and sets velocity. For
+## movements that take over from walking (a DodgeComponent's roll).
+func step_by(offset: Vector2, delta: float) -> void:
+	var start: Vector2 = position
+	_move_by(offset)
+	velocity = (position - start) / delta if delta > 0.0 else Vector2.ZERO
 
 
 ## Plays an action animation (CharacterSheet.JUMP, HIT, CROUCH, CLIMB, DIE) in
@@ -145,6 +202,7 @@ func play_action(action_name: StringName, hold: bool = false) -> void:
 	sprite.speed_scale = 1.0
 	sprite.stop()   # so playing the same action again starts it over
 	sprite.play(animation_name)
+	_is_stepping = false
 
 
 ## Ends the action playing, if any; walking and idling take over again.
@@ -163,7 +221,8 @@ func place_at(new_cell: Vector2i) -> void:
 	position = cell_to_position(new_cell) - Vector2(0.0, feet_offset)
 	velocity = Vector2.ZERO
 	_update_ground()
-	_play(CharacterSheet.IDLE, idle_speed_scale)
+	_set_gait(CharacterSheet.IDLE, idle_speed_scale)
+	_play(gait, gait_scale)
 
 
 ## Moves the character by offset right away, stopping at blocked cells and
@@ -177,6 +236,13 @@ func nudge(offset: Vector2) -> void:
 ## Returns true if the character moved last frame (after blocking).
 func is_moving() -> bool:
 	return not velocity.is_zero_approx()
+
+
+## Works out cell and elevation again from where the feet are now, after the
+## position was set directly (netfox restoring or smoothing it). Emits
+## cell_changed and level_changed if they changed.
+func refresh_ground() -> void:
+	_update_ground()
 
 
 ## Returns where the feet are, in the parent's space.
@@ -323,24 +389,32 @@ func _has_animation(animation_name: StringName) -> bool:
 	)
 
 
+## Sets the gait step() chose.
+func _set_gait(new_gait: StringName, speed_scale: float) -> void:
+	gait = new_gait
+	gait_scale = speed_scale
+
+
 ## Plays an animation for the current facing. speed_scale slows the walk or run
-## cycle when the stick is only pushed part way, so the feet don't slide.
+## cycle when the stick is only pushed part way, so the feet don't slide. A
+## looping animation that stopped (after an action) starts again; one that
+## doesn't loop (a dodge roll's) plays once.
 func _play(new_animation: StringName, speed_scale: float) -> void:
-	var was_stepping: bool = animation != CharacterSheet.IDLE
+	var was_stepping: bool = _is_stepping
 	animation = new_animation
 	var animation_name: StringName = CharacterSheet.animation_name(new_animation, facing)
 	if not _has_animation(animation_name):
 		return
+	_is_stepping = new_animation == CharacterSheet.WALK or new_animation == CharacterSheet.RUN
 	sprite.speed_scale = speed_scale
 	if sprite.animation != animation_name:
 		# Keep the step rhythm when switching between walk and run or turning.
 		# Starting or stopping begins the new cycle at its first frame.
 		var frame_ratio: float = 0.0
 		var frame_count: int = sprite.sprite_frames.get_frame_count(sprite.animation)
-		var is_stepping: bool = new_animation != CharacterSheet.IDLE
-		if was_stepping and is_stepping and sprite.is_playing() and frame_count > 1:
+		if was_stepping and _is_stepping and sprite.is_playing() and frame_count > 1:
 			frame_ratio = float(sprite.frame) / frame_count
 		sprite.play(animation_name)
 		sprite.frame = int(frame_ratio * sprite.sprite_frames.get_frame_count(animation_name))
-	elif not sprite.is_playing():
+	elif not sprite.is_playing() and sprite.sprite_frames.get_animation_loop(animation_name):
 		sprite.play(animation_name)

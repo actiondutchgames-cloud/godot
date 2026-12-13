@@ -4,18 +4,20 @@ extends GymMechanic
 ## weather settings). A held weather fades in as usual. A line under the clock
 ## shows the weather and whether it's held. Weather time runs at the day/night
 ## clock's speed (the TimeOfDay mechanic's N), so x60 shows it changing too.
+##
+## Changes go through the Sky replicator (context.sky), so in multiplayer
+## they're the host's to make, and the label shows the host's weather.
 
-## _index when the weather changes by itself.
-const AUTO_INDEX: int = -1
 ## Under the TimeOfDay clock, on the UI layer.
 const LABEL_LAYER: int = 2
 const LABEL_MARGIN := Vector2(12.0, 30.0)
 const AUTO_KEY: StringName = &"gym.weather.auto"
 const HELD_KEY: StringName = &"gym.weather.held"
 
-## -1: changes by itself; otherwise the index of the held weather.
-var _index: int = AUTO_INDEX
 var _label: Label
+## Whether the label shows the weather as held, so a release (which doesn't
+## start a new weather) still updates it.
+var _shown_held: bool = false
 
 
 func setup(new_context: GymContext) -> void:
@@ -42,6 +44,8 @@ func get_help() -> String:
 func _process(_delta: float) -> void:
 	# Keep weather time in step with the day/night clock's debug speed.
 	context.weather.speed = context.day_night.speed
+	if context.weather.is_held != _shown_held:
+		_update_label()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -50,14 +54,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	var weather := context.weather
 	if weather.settings == null:
 		return
+	# Changing by itself -> the first weather, held -> the next ... -> the last
+	# -> changing by itself again.
 	var weathers := weather.settings.weathers
-	_index += 1
-	if _index >= weathers.size():
-		_index = AUTO_INDEX
-	if _index == AUTO_INDEX:
-		weather.release()
-	else:
-		weather.set_weather(weathers[_index].id, true)
+	var next: int = weathers.find(weather.get_current()) + 1 if weather.is_held else 0
+	context.sky.request_weather(weathers[next].id if next < weathers.size() else &"")
 	_update_label()
 
 
@@ -77,7 +78,8 @@ func _update_label() -> void:
 	if current == null:
 		_label.text = ""
 		return
-	var key: StringName = AUTO_KEY if _index == AUTO_INDEX else HELD_KEY
+	_shown_held = context.weather.is_held
+	var key: StringName = HELD_KEY if _shown_held else AUTO_KEY
 	_label.text = LocalizationDB.localize_format(key, {
 		"weather": LocalizationDB.localize(current.name_key),
 	})

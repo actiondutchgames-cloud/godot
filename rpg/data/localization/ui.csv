@@ -88,3 +88,29 @@ item_category.container,Container,Contenant
 weather.clear,Clear,Dégagé
 weather.rain,Rain,Pluie
 weather.fog,Fog,Brouillard
+ui.pause.multiplayer,Multiplayer,Multijoueur
+ui.multiplayer.title,Multiplayer,Multijoueur
+ui.multiplayer.address,Address,Adresse
+ui.multiplayer.port,Port,Port
+ui.multiplayer.password,Password,Mot de passe
+ui.multiplayer.host,Host,Héberger
+ui.multiplayer.host_tooltip,"Host a game on this port. With a password, only players who type it can join.","Héberger une partie sur ce port. Avec un mot de passe, seuls les joueurs qui le saisissent peuvent rejoindre."
+ui.multiplayer.join,Join,Rejoindre
+ui.multiplayer.leave,Leave,Quitter la partie
+ui.multiplayer.back,Back,Retour
+ui.multiplayer.status.offline,"Not in a game. Host one, or join one by address.","Pas en partie. Hébergez-en une, ou rejoignez-en une par son adresse."
+ui.multiplayer.status.hosting,Hosting on port {port}. Players: {players},Partie hébergée sur le port {port}. Joueurs : {players}
+ui.multiplayer.status.joining,Joining {address}...,Connexion à {address}...
+ui.multiplayer.status.joined,In the game. Players: {players},En partie. Joueurs : {players}
+ui.multiplayer.lan_title,Games on your network,Parties sur votre réseau
+ui.multiplayer.lan_empty,No games found on your network yet.,Aucune partie trouvée sur votre réseau pour l'instant.
+ui.multiplayer.lan_unavailable,Can't look for games here: another copy of the game on this computer is already looking.,Impossible de chercher des parties ici : une autre copie du jeu sur cet ordinateur cherche déjà.
+ui.multiplayer.game,{address}:{port}   {players}/{max} players,{address}:{port}   {players}/{max} joueurs
+ui.multiplayer.game_locked,{address}:{port}   {players}/{max} players   (password),{address}:{port}   {players}/{max} joueurs   (mot de passe)
+ui.multiplayer.game_other_version,{address}:{port}   (another version of the game),{address}:{port}   (autre version du jeu)
+ui.network.error.cant_host,Can't host on that port. Another program may be using it.,Impossible d'héberger sur ce port. Un autre programme l'utilise peut-être.
+ui.network.error.bad_address,Can't connect to that address.,Impossible de se connecter à cette adresse.
+ui.network.error.no_answer,No game answered at that address and port.,Aucune partie n'a répondu à cette adresse et ce port.
+ui.network.error.lost,The game ended or the connection was lost.,La partie est terminée ou la connexion a été perdue.
+ui.network.error.wrong_password,Wrong password.,Mot de passe incorrect.
+ui.network.error.wrong_version,That game runs another version of the game.,Cette partie utilise une autre version du jeu.

@@ -47,10 +47,17 @@ const BUTTON_PADDING := Vector2(12.0, 3.0)
 const HINT_BOB_HEIGHT: float = 2.0
 const HINT_MIN_ALPHA: float = 0.45
 const HINT_SPEED: float = 1.5
-## The little tail under the bubble that points at the speaker, in screen
-## pixels: half its width and its height. The border is drawn this much wider.
-const TAIL_HALF_WIDTH: float = 7.0
-const TAIL_HEIGHT: float = 8.0
+## The bubble's rounded corners, in screen pixels.
+const CORNER_RADIUS: int = 12
+## The curved tail under the bubble that points at the speaker, in screen
+## pixels: how far its base reaches left and right of the tip, and its height.
+## It leans so its base sits right of the tip, like a comic speech bubble.
+const TAIL_BASE_LEFT: float = 3.0
+const TAIL_BASE_RIGHT: float = 16.0
+const TAIL_HEIGHT: float = 14.0
+## Points along each curved side of the tail.
+const TAIL_CURVE_POINTS: int = 6
+## The bubble's border width; the tail's border is drawn this much wider.
 const TAIL_BORDER: float = 2.0
 
 ## How far above the sprite's centre the tail's tip points, in map pixels.
@@ -76,8 +83,6 @@ var _hint_holder: Control
 var _hint: Label
 ## Seconds the "Next page" hint has been animating.
 var _hint_time: float = 0.0
-## Counts _fit_panel() calls, so only the latest one finishes the fit.
-var _fit_count: int = 0
 
 
 func _ready() -> void:
@@ -168,8 +173,9 @@ func _build() -> void:
 	_bubble.name = "Bubble"
 	_bubble.hide()
 	_layer.add_child(_bubble)
-	var style := ItemTooltip.make_style()
-	_add_tail(TAIL_BORDER, style.border_color)
+	var style := _make_bubble_style()
+	var tail := _make_tail_polygon()
+	_add_tail(Geometry2D.offset_polygon(tail, TAIL_BORDER)[0], style.border_color)
 	_panel = PanelContainer.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_theme_stylebox_override(&"panel", style)
@@ -198,7 +204,7 @@ func _build() -> void:
 	_buttons_row.add_theme_constant_override(&"separation", BUTTON_GAP)
 	_buttons_row.hide()
 	rows.add_child(_buttons_row)
-	_add_tail(0.0, style.bg_color)
+	_add_tail(tail, style.bg_color)
 
 
 ## Adds one more (hidden) choice button to the row.
@@ -223,16 +229,39 @@ func _add_button() -> void:
 	_buttons.append(button)
 
 
-## Adds a tail triangle to the bubble, its tip at the bubble's origin, grown
-## by extra on every side.
-func _add_tail(extra: float, color: Color) -> void:
+## Returns the bubble's panel: the tooltip's look with round corners.
+func _make_bubble_style() -> StyleBoxFlat:
+	var style := ItemTooltip.make_style()
+	style.set_border_width_all(int(TAIL_BORDER))
+	style.set_corner_radius_all(CORNER_RADIUS)
+	style.anti_aliasing = true
+	return style
+
+
+## Returns the tail's outline, its tip at the bubble's origin and its base
+## TAIL_HEIGHT above: two sides that curve in toward the tip, like a hook.
+func _make_tail_polygon() -> PackedVector2Array:
+	var base_left := Vector2(-TAIL_BASE_LEFT, -TAIL_HEIGHT)
+	var base_right := Vector2(TAIL_BASE_RIGHT, -TAIL_HEIGHT)
+	# Where each side bends toward, so the tail narrows quickly to its tip.
+	var bend_left := Vector2(-TAIL_BASE_LEFT, -TAIL_HEIGHT * 0.3)
+	var bend_right := Vector2(TAIL_BASE_RIGHT * 0.35, -TAIL_HEIGHT * 0.4)
+	var points := PackedVector2Array()
+	for i: int in TAIL_CURVE_POINTS:
+		var t: float = float(i) / TAIL_CURVE_POINTS
+		points.append(base_left.bezier_interpolate(bend_left, bend_left, Vector2.ZERO, t))
+	for i: int in TAIL_CURVE_POINTS + 1:
+		var t: float = float(i) / TAIL_CURVE_POINTS
+		points.append(Vector2.ZERO.bezier_interpolate(bend_right, bend_right, base_right, t))
+	return points
+
+
+## Adds a tail shape with this outline and colour to the bubble.
+func _add_tail(outline: PackedVector2Array, color: Color) -> void:
 	var tail := Polygon2D.new()
-	tail.polygon = PackedVector2Array([
-		Vector2(-TAIL_HALF_WIDTH - extra, -TAIL_HEIGHT - extra),
-		Vector2(TAIL_HALF_WIDTH + extra, -TAIL_HEIGHT - extra),
-		Vector2(0.0, extra),
-	])
+	tail.polygon = outline
 	tail.color = color
+	tail.antialiased = true
 	_bubble.add_child(tail)
 
 
@@ -253,7 +282,13 @@ func _make_button_style(fill: Color, border: Color) -> StyleBoxFlat:
 ## as it needs, wrapping at MAX_TEXT_WIDTH) and sizes the panel.
 func _show_text() -> void:
 	_label.text = RichText.to_bbcode(LocalizationDB.localize(line_key))
-	_label.custom_minimum_size.x = ceilf(minf(_measure_text_width(), MAX_TEXT_WIDTH))
+	var width := ceilf(minf(_measure_text_width(), MAX_TEXT_WIDTH))
+	_label.custom_minimum_size.x = width
+	# Lay the text out at its final width now: until the panel sorts its
+	# children the label keeps its old width (0 the first time, which wraps
+	# every word onto its own line and makes a giant bubble).
+	_label.size.x = width
+	_label.update_minimum_size()
 	_hint.text = LocalizationDB.localize_format(HINT_FORMAT_KEY, {
 		"key": InteractorComponent.KEY_NAME,
 		"action": LocalizationDB.localize(NEXT_PAGE_KEY if has_more else END_KEY),
@@ -274,32 +309,15 @@ func _measure_text_width() -> float:
 	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
 
 
-## Shrinks the panel to its content and centres it over the tail. A wrapped
-## label only knows its height after the next layout, so the bubble stays
-## invisible until it's fitted again on the next frame.
+## Shrinks the panel to its content and puts it over the tail, its middle
+## over the middle of the tail's base.
 func _fit_panel() -> void:
-	_bubble.modulate.a = 0.0
-	_fit_panel_now()
-	_fit_panel_next_frame()
-
-
-func _fit_panel_next_frame() -> void:
-	_fit_count += 1
-	var count := _fit_count
-	await get_tree().process_frame
-	# Only the latest fit counts (pages can change faster than a frame).
-	if count != _fit_count or not is_open():
-		return
-	_fit_panel_now()
-	_bubble.modulate.a = 1.0
-
-
-func _fit_panel_now() -> void:
 	_panel.reset_size()
 	var panel_size := _panel.get_combined_minimum_size()
 	# The panel's bottom border overlaps the tail's base.
 	var bottom: float = -TAIL_HEIGHT + TAIL_BORDER
-	_panel.position = Vector2(-panel_size.x * 0.5, bottom - panel_size.y).round()
+	var middle: float = (TAIL_BASE_RIGHT - TAIL_BASE_LEFT) * 0.5
+	_panel.position = Vector2(middle - panel_size.x * 0.5, bottom - panel_size.y).round()
 
 
 ## Bobs the "Next page" hint up and down and pulses its brightness.

@@ -7,9 +7,18 @@ extends Node
 ## is up to the entity, which connects interacted to its other components, such
 ## as an OpenableComponent. Characters find interactables through an
 ## InteractorComponent, which looks them up by the GROUP group.
+##
+## In multiplayer the host decides what using something that's part of the
+## shared world does (is_shared: a door, an item on the ground). On the other
+## games is_remote is on: interact() only asks (interact_requested), and the
+## host's answer changes the entity. Things each player uses on their own,
+## like talking to an NPC, aren't shared and always work right away.
 
 ## Emitted when a character uses this.
 signal interacted(actor: GridCharacter)
+## Emitted instead of interacted while is_remote: a character here wants to
+## use it, but another game (the multiplayer host) decides what happens.
+signal interact_requested(actor: GridCharacter)
 ## Emitted when prompt changes, so anything showing it can update.
 signal prompt_changed(new_prompt: StringName)
 
@@ -36,6 +45,15 @@ const GROUP: StringName = &"interactables"
 ## Extra pixels to lift the prompt above where it's normally shown, for
 ## things taller than a door's frame or an item, like a character's head.
 @export var prompt_lift: float = 0.0
+## Whether using it changes the world everyone shares (a door, an item on the
+## ground), so that in multiplayer the host decides. Off for things each
+## player uses on their own.
+@export var is_shared: bool = true
+
+## True while another game (the multiplayer host) decides what using this
+## does: interact() emits interact_requested instead of interacted. Only set
+## on shared interactables.
+var is_remote: bool = false
 
 ## The ground area that counts as "the interactable", in the target's parent
 ## space: characters must have their feet within reach of it. A zero-size rect
@@ -52,8 +70,12 @@ func get_global_area() -> Rect2:
 	return NodeUtils.get_parent_transform(target) * area
 
 
-## Uses this interactable. Does nothing while it isn't enabled.
+## Uses this interactable, or asks to while is_remote. Does nothing while it
+## isn't enabled.
 func interact(actor: GridCharacter) -> void:
 	if not is_enabled:
 		return
-	interacted.emit(actor)
+	if is_remote:
+		interact_requested.emit(actor)
+	else:
+		interacted.emit(actor)

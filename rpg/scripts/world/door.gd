@@ -7,7 +7,8 @@ extends Node2D
 ## root script wires them together and owns the panel's swing: the panel turns
 ## on a hinge at one side of the opening, open_angle_degrees at most. A door
 ## swings outward (outward_swing, set by the world); a Gate overrides
-## _choose_swing() to swing away from whoever opens it.
+## _choose_swing() to swing away from whoever opens it. In multiplayer the
+## host's door decides and set_open() shows its answer on the other games.
 ##
 ## The panel is solid while it's at rest, fully open or fully shut
 ## (get_solids()), and not while it swings. When it comes to rest on someone,
@@ -93,6 +94,22 @@ func place(
 	view.opening_height = opening_height
 	_fixed_solids = _get_fixed_solids()
 	_update_panel()
+
+
+## Opens it swinging to a side (1 or -1), or closes it, as if someone had
+## used it. For the multiplayer host's answer on the other games, where the
+## door doesn't decide itself.
+func set_open(is_now_open: bool, swing: int) -> void:
+	if is_now_open and not openable.is_open:
+		_swing = 1 if swing >= 0 else -1
+		openable.open()
+	elif not is_now_open:
+		openable.close()
+
+
+## Returns the side (1 or -1) the panel swings to while it's open.
+func get_swing() -> int:
+	return _swing
 
 
 ## Returns the panel's hinge and tip on the ground, in the parent's space.

@@ -1,10 +1,10 @@
 class_name GymContext
 extends RefCounted
 ## What the Gym hands to each GymMechanic in setup(): the player, the map, the
-## camera, the day/night clock and the weather, the player's interactor, bag,
-## equipment, stats, combat state and the component that draws their gear,
-## and the player's look. Add fields here when a new mechanic needs something
-## more.
+## camera, the day/night clock and the weather (and the sky replicator that
+## changes them), the player's interactor, bag, equipment, stats, combat
+## state and the component that draws their gear, and the player's look. Add
+## fields here when a new mechanic needs something more.
 
 var player: GridCharacter
 var map: GymMap
@@ -13,6 +13,9 @@ var camera: Camera2D
 var day_night: DayNightCycle
 ## The weather (what it is, forcing one).
 var weather: WeatherCycle
+## Changes the time and the weather: at once, and in multiplayer through the
+## host (SkyReplicator). Mechanics change the sky through this, not directly.
+var sky: SkyReplicator
 ## The player's Interactor component: what the player can use with F.
 var interactor: InteractorComponent
 ## The player's bag and what they're wearing.
@@ -37,6 +40,7 @@ func _init(
 		new_camera: Camera2D,
 		new_day_night: DayNightCycle,
 		new_weather: WeatherCycle,
+		new_sky: SkyReplicator,
 		new_options: CharacterOptions,
 		new_default_appearance: CharacterAppearance,
 ) -> void:
@@ -45,6 +49,7 @@ func _init(
 	camera = new_camera
 	day_night = new_day_night
 	weather = new_weather
+	sky = new_sky
 	interactor = NodeUtils.find_child_of_type(player, InteractorComponent) as InteractorComponent
 	inventory = InventoryComponent.find_on(player)
 	equipment = EquipmentComponent.find_on(player)

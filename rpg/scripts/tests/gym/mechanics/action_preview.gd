@@ -1,5 +1,5 @@
 extends GymMechanic
-## Tries the player's action animations: Space jump, H hit, hold V crouch,
+## Tries the player's action animations: U jump, H hit, hold V crouch,
 ## K die (again to get up), L climb (again to stop). They play in place; the
 ## player can't walk until an action ends. Documentation/Gym.md.
 
@@ -7,7 +7,7 @@ extends GymMechanic
 const HELP_KEY: StringName = &"gym.help.actions"
 ## Key -> the action it plays once.
 const ONE_SHOT_KEYS: Dictionary[Key, StringName] = {
-	KEY_SPACE: CharacterSheet.JUMP,
+	KEY_U: CharacterSheet.JUMP,
 	KEY_H: CharacterSheet.HIT,
 }
 ## Key -> the action it turns on, and off again.

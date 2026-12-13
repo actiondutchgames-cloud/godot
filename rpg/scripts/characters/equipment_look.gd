@@ -155,6 +155,22 @@ func is_armed() -> bool:
 	return _is_out
 
 
+## Takes the weapons out (true) or puts them away (false), as engaging and
+## disengaging do. For a character without a CombatComponent whose combat
+## state comes from elsewhere (another player's, over the network).
+func set_armed(is_now_armed: bool) -> void:
+	if is_now_armed == _is_out:
+		return
+	_is_out = is_now_armed
+	set_process(true)
+
+
+## Returns the look the gear is drawn over (set_look()), or null before it's
+## set. Shared: read it, don't change it.
+func get_appearance() -> CharacterAppearance:
+	return _appearance
+
+
 ## Bakes the frames with the weapons away and in hand, and shows the right
 ## ones (which emits look_changed). Does nothing before set_look(), or
 ## without a sprite (no overlays were made).
@@ -275,5 +291,4 @@ func _on_sprite_frame_changed() -> void:
 
 
 func _on_engaged_changed(is_engaged: bool) -> void:
-	_is_out = is_engaged
-	set_process(true)
+	set_armed(is_engaged)

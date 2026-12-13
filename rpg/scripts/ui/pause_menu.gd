@@ -1,17 +1,22 @@
 class_name PauseMenu
 extends CanvasLayer
-## The pause menu: Esc pauses the game and shows Resume, Settings and Quit.
-## Settings swaps the buttons' box for a SettingsPanel (language), and Back or
-## Esc swaps it back; Esc on the buttons resumes. Quit closes the game.
+## The pause menu: Esc pauses the game and shows Resume, Multiplayer,
+## Settings and Quit. Settings swaps the buttons' box for a SettingsPanel
+## (language), Multiplayer for a MultiplayerPanel (host, join, leave; only
+## shown when the level gives the menu a NetworkSession), and Back or Esc
+## swaps it back; Esc on the buttons resumes. Quit closes the game.
+##
+## Pausing doesn't pause a networked game: the network nodes keep running,
+## and other players keep moving behind the menu.
 ##
 ## Esc opens it only when nothing else used the key (_unhandled_input), so a
 ## screen that closes on Esc (the inventory) closes first. While it's open it
-## takes every key in _input except menu navigation, so the game's own keys
-## (I, C, F, Tab…) do nothing behind it; it must come after the game's
-## nodes in the scene tree to see keys first. Mouse clicks are blocked by its
+## takes every key in _input except menu navigation and typing into a text
+## field, so the game's own keys (I, C, F, Tab…) do nothing behind it; it
+## must come after the game's nodes in the scene tree to see keys first. Mouse clicks are blocked by its
 ## full-screen backdrop.
 ##
-## Both boxes have the same fixed size, set in the scene: windows never resize
+## Each box has a fixed size, set in the scene: windows never resize
 ## (Items.md → "Windows never resize").
 
 ## Keys that still reach the menu's buttons and dropdown while it's open.
@@ -24,13 +29,19 @@ const NAVIGATION_ACTIONS: Array[StringName] = [
 	&"ui_select",
 ]
 
+## The level's network session, for the multiplayer box. Without one the
+## Multiplayer button is hidden.
+@export var network: NetworkSession
+
 ## Whether the tree was paused before the menu opened, to put it back.
 var _was_paused: bool = false
 
 @onready var _root: Control = %Root
 @onready var _buttons: Control = %Buttons
 @onready var _settings: SettingsPanel = %Settings
+@onready var _multiplayer_panel: MultiplayerPanel = %Multiplayer
 @onready var _resume_button: Button = %ResumeButton
+@onready var _multiplayer_button: Button = %MultiplayerButton
 @onready var _settings_button: Button = %SettingsButton
 @onready var _quit_button: Button = %QuitButton
 
@@ -43,6 +54,10 @@ func _ready() -> void:
 	_settings_button.pressed.connect(_show_settings)
 	_quit_button.pressed.connect(_on_quit_button_pressed)
 	_settings.closed.connect(_show_buttons)
+	_multiplayer_button.visible = network != null
+	_multiplayer_panel.session = network
+	_multiplayer_button.pressed.connect(_show_multiplayer)
+	_multiplayer_panel.closed.connect(_show_buttons)
 
 
 func _input(event: InputEvent) -> void:
@@ -54,7 +69,7 @@ func _input(event: InputEvent) -> void:
 	if _is_escape_press(key):
 		_go_back()
 		get_viewport().set_input_as_handled()
-	elif not _is_navigation(key):
+	elif not _is_navigation(key) and not _is_typing():
 		get_viewport().set_input_as_handled()
 
 
@@ -84,10 +99,10 @@ func close() -> void:
 	get_tree().paused = _was_paused
 
 
-## Esc: from the settings back to the buttons, from the buttons back to the
-## game.
+## Esc: from the settings or multiplayer box back to the buttons, from the
+## buttons back to the game.
 func _go_back() -> void:
-	if _settings.visible:
+	if _settings.visible or _multiplayer_panel.visible:
 		_show_buttons()
 	else:
 		close()
@@ -95,6 +110,7 @@ func _go_back() -> void:
 
 func _show_buttons() -> void:
 	_settings.hide()
+	_multiplayer_panel.hide()
 	_buttons.show()
 	_resume_button.grab_focus()
 
@@ -105,9 +121,20 @@ func _show_settings() -> void:
 	_settings.focus_first()
 
 
+func _show_multiplayer() -> void:
+	_buttons.hide()
+	_multiplayer_panel.show()
+	_multiplayer_panel.focus_first()
+
+
 ## Returns true for a fresh Esc press (not a held key repeating).
 func _is_escape_press(event: InputEventKey) -> bool:
 	return event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE
+
+
+## Returns true while a text field has keyboard focus, so keys type into it.
+func _is_typing() -> bool:
+	return get_viewport().gui_get_focus_owner() is LineEdit
 
 
 func _is_navigation(event: InputEventKey) -> bool:
