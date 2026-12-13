@@ -7,8 +7,9 @@ arms move; boots that show more under the shorter arms) also get <id>_grip.png, 
 with the grip pose (two_hand_grip), which Godot bakes while a two-handed weapon is out.
 
 
-Sheet layout (every part PNG): 44 columns x 5 rows of 32x32 frames.
+Sheet layout (every part PNG): 50 columns x 5 rows of 32x32 frames.
   columns: 0-3 idle | 4-11 walk | 12-19 run | 20-27 jump | 28-30 hit | 31-33 crouch | 34-37 climb | 38-43 die
+           | 44-49 roll (added 2026-12-12 at the end, so every older column kept its place)
   (ANIMS below; CharacterSheet.ANIMATIONS in Godot must match)
   rows:    0 S | 1 SE | 2 E | 3 NE | 4 N   (SW, W, NW are mirrored in the engine)
 Grey keys as before: 240 accent, 200 base, 120 shadow, 60 detail; navy outline, belt, buckle, glint fixed.
@@ -30,7 +31,7 @@ W = 32
 DIRS = ["s", "se", "e", "ne", "n"]
 # (name, first column, frame count); must match CharacterSheet.ANIMATIONS in Godot
 ANIMS = [("idle", 0, 4), ("walk", 4, 8), ("run", 12, 8), ("jump", 20, 8), ("hit", 28, 3),
-         ("crouch", 31, 3), ("climb", 34, 4), ("die", 38, 6)]
+         ("crouch", 31, 3), ("climb", 34, 4), ("die", 38, 6), ("roll", 44, 6)]
 COLS = sum(n for _, _, n in ANIMS)
 NAVY = (0x23, 0x23, 0x3d, 255); BELT = (0x6b, 0x42, 0x26, 255); BUCK = (0xea, 0xc4, 0x5c, 255)
 GLINT = (0xff, 0xfb, 0xf0, 255)
@@ -405,6 +406,9 @@ def leg(hip_x, foot_x, lift, width, toe, foot_rows=2):
 #   squint  eyes shut (hit, die), whatever the eye style.
 #   lie     None, or lying flat: the standing pose turned on its side, head behind, and moved
 #           this many px from resting on the ground (negative is up).
+#   turn    (rolling) quarter turns clockwise of the finished frame about ROLL_PIVOT, 0 to 3,
+#           or "flip": upside down about ROLL_PIVOT (rolling toward or away from the viewer).
+#   view    draw this frame in another view's pose (rolling over toward the viewer shows the back).
 # F(): ll / lr lift the left / right foot; al / ar change the left / right arm length (negative =
 #   hand up); spread moves both feet outward (crouch, landing); hands = (left, right) hands
 #   raised above the head: 0 no, 1 holding, 2 reaching (climbing).
@@ -412,14 +416,54 @@ def leg(hip_x, foot_x, lift, width, toe, foot_rows=2):
 #   lean moves head and body forward (negative: back).
 
 
-def F(ll=0, lr=0, bob=0, al=0, ar=0, head=None, legs=0, spread=0, squint=False, hands=(0, 0), lie=None):
+def F(ll=0, lr=0, bob=0, al=0, ar=0, head=None, legs=0, spread=0, squint=False, hands=(0, 0), lie=None,
+      turn=0, view=None):
     return dict(ll=ll, lr=lr, bob=bob, al=al, ar=ar, head=bob if head is None else head, legs=legs,
-                spread=spread, squint=squint, hands=hands, lie=lie)
+                spread=spread, squint=squint, hands=hands, lie=lie, turn=turn, view=view)
 
 
-def S(nf=15, nl=0, ff=13, fl=0, bob=0, arm=0, lean=0, head=None, legs=0, squint=False, lie=None):
+def S(nf=15, nl=0, ff=13, fl=0, bob=0, arm=0, lean=0, head=None, legs=0, squint=False, lie=None, turn=0):
     return dict(nf=nf, nl=nl, ff=ff, fl=fl, bob=bob, arm=arm, lean=lean, head=bob if head is None else head,
-                legs=legs, squint=squint, lie=lie)
+                legs=legs, squint=squint, lie=lie, turn=turn, view=None)
+
+
+# A dodge roll's ball: squatted as low as the legs allow, head tucked, arms in, eyes shut.
+def ROLL_BALL_F(turn=0, view=None):
+    return F(bob=3, head=6, al=1, ar=1, spread=1, squint=True, turn=turn, view=view)
+
+
+def ROLL_BALL_S(turn=0):
+    return S(17, 0, 11, 0, 3, lean=1, head=6, squint=True, turn=turn)
+
+
+# Rolling frames turn about this point (frame pixels; between pixels, so quarter turns stay on
+# the grid): the middle of the tucked ball.
+ROLL_PIVOT = (15.5, 21.5)
+# The row the feet stand on.
+GROUND_ROW = 30
+
+
+def roll_turn(g, turn, pivot=ROLL_PIVOT):
+    """g turned for a rolling frame: turn quarter turns clockwise about pivot, or "flip" (upside
+    down about it). g may be bigger than a frame (held sheets): pivot is in its own pixels."""
+    if not turn:
+        return g
+    size = len(g)
+    cx, cy = pivot
+    out = [['.'] * size for _ in range(size)]
+    for y in range(size):
+        for x in range(size):
+            if g[y][x] == '.':
+                continue
+            nx, ny = x, y
+            if turn == "flip":
+                ny = int(2 * cy - y)
+            else:
+                for _ in range(turn):
+                    nx, ny = int(cx - (ny - cy)), int(cy + (nx - cx))
+            if 0 <= nx < size and 0 <= ny < size:
+                out[ny][nx] = g[y][x]
+    return out
 
 
 FRONT = {
@@ -445,6 +489,11 @@ FRONT = {
     "die": [F(al=-2, ar=-2, squint=True), F(bob=2, al=1, ar=1, head=3, squint=True),
             F(bob=3, al=1, ar=1, head=4, spread=1, squint=True), F(squint=True, lie=-2),
             F(squint=True, lie=0), F(squint=True, lie=0)],
+    # dodge roll, 3/4 views (SE, NE; S and N in ROLL_TOWARD): squat, then tucked into a ball that
+    # tumbles a full turn forward (clockwise; the west views are mirrored, so they turn the
+    # other way), land low, rise
+    "roll": [F(bob=3, head=4, al=1, ar=1, spread=1), *(ROLL_BALL_F(turn=t) for t in (1, 2, 3)),
+             F(bob=4, head=5, spread=1), F(bob=1, head=2)],
 }
 SIDE = {
     "idle": [S(), S(), S(bob=-1, head=0), S(bob=-1)],
@@ -464,7 +513,19 @@ SIDE = {
     "die": [S(lean=-1, arm=-2, squint=True), S(16, 0, 12, 0, 2, head=3, squint=True),
             S(17, 0, 11, 0, 3, lean=1, head=4, squint=True), S(squint=True, lie=-2), S(squint=True, lie=0),
             S(squint=True, lie=0)],
+    "roll": [S(16, 0, 12, 0, 3, lean=1, head=4), *(ROLL_BALL_S(turn=t) for t in (1, 2, 3)),
+             S(17, 0, 11, 0, 4, lean=1, head=5), S(bob=1, head=2)],
 }
+# Rolling straight toward the viewer (S) or away (N): no turning in the picture plane; the
+# middle frame is the other view's ball upside down (head at the bottom: the back shows
+# mid-somersault toward the viewer, the face away from them).
+ROLL_TOWARD = {
+    d: [F(bob=3, head=4, al=1, ar=1, spread=1), ROLL_BALL_F(), ROLL_BALL_F(turn="flip", view=other),
+        ROLL_BALL_F(), F(bob=4, head=5, spread=1), F(bob=1, head=2)]
+    for d, other in (("s", "n"), ("n", "s"))
+}
+# Poses that differ by direction: (animation, view) -> poses, instead of FRONT / SIDE.
+POSES_FOR = {("roll", d): poses for d, poses in ROLL_TOWARD.items()}
 # Views that use another view's poses: climbing always shows the back, facing the ladder.
 VIEW_FOR = {"climb": "n"}
 
@@ -542,8 +603,10 @@ class Frame:
         d = VIEW_FOR.get(anim, d)
         grip = grip and anim != "climb"
         self.grip = grip
-        p = (SIDE if d == "e" else FRONT)[anim][i]
+        p = POSES_FOR.get((anim, d), (SIDE if d == "e" else FRONT)[anim])[i]
+        d = p["view"] or d
         self.d = d
+        self.turn = p["turn"]
         self.bob = p["bob"]
         self.head_bob = p["head"]
         self.lean = p.get("lean", 0)
@@ -564,10 +627,18 @@ class Frame:
         self.hands = raised_hands(p.get("hands", (0, 0)), self.head_bob + HEAD_DROP)
         # legs only show below the torso (keeps trousers/boots off a bare chest)
         self.legs = [[('.' if self.torso[y][x] != '.' else legs[y][x]) for x in range(W)] for y in range(W)]
+        # a turned rolling frame is moved up or down so the ball rests on the ground (row 30)
+        self.turn_drop = 0
+        if self.turn:
+            whole = roll_turn(over(over(over(self.legs, self.torso), self.head), self.hands), self.turn)
+            bottom = max(y for y in range(W) if any(ch != '.' for ch in whole[y]))
+            self.turn_drop = GROUND_ROW - bottom
 
     def finish(self, g):
-        """Applied to every part's finished grid: lays it down for lying frames."""
-        return g if self.lie is None else lie_down(g, self.lie)
+        """Applied to every part's finished grid: lays it down for lying frames, turns it for
+        rolling ones."""
+        g = g if self.lie is None else lie_down(g, self.lie)
+        return shift(roll_turn(g, self.turn), dy=self.turn_drop) if self.turn else g
 
     # body: everything in skin
     def body(self):

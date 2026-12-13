@@ -5,18 +5,19 @@ Writes assets/sprites/characters/gear/ (overwrites, through art_lock). See
 Documentation/CharacterArt.md -> "Equipment on the character".
 
 Sheets per item:
-  char_gear_<item id>.png       worn items (not weapons or shields): 44 columns x 5 rows of 32x32,
+  char_gear_<item id>.png       worn items (not weapons or shields): 50 columns x 5 rows of 32x32,
                                 exactly the part sheet grid (build_parts.py ANIMS, rows S, SE, E,
                                 NE, N). Godot bakes it into the character's frames like a
                                 customization part, so it follows every pose of every animation.
   char_gear_<item id>_grip.png  the same with both hands on a two-handed weapon (build_parts.py
                                 Frame grip), for worn items whose look changes that way (sleeves,
                                 gloves). Baked instead while a two-handed weapon is out.
-  char_gear_<item id>_held.png  weapons and shields: 47 columns x 5 rows of 64x64 (HELD), the
+  char_gear_<item id>_held.png  weapons and shields: 53 columns x 5 rows of 64x64 (HELD), the
                                 character's 32x32 frame in the middle, so long weapons have room.
-                                Columns 0-43: the item in the hand in each of the character's
-                                frames (in both hands for TWO_HANDED items). Columns 44-46: taking
+                                Columns 0-49: the item in the hand in each of the character's
+                                frames (in both hands for TWO_HANDED items). Columns 50-52: taking
                                 it out, over the idle pose; putting it away plays them backwards.
+                                (Before the roll was added on 2026-12-12 these were 0-43 and 44-46.)
                                 Godot draws it over the character, or behind it in the NE and N
                                 rows (EquipmentLook.BEHIND_ROWS).
 
@@ -40,7 +41,7 @@ from pathlib import Path
 from PIL import Image
 import art_lock
 from build_parts import (Frame, COLS, DIRS, W, NAVY, GLINT, EYES, HEAD_DROP, LIE_SHIFT, FRONT_ARMS, blank,
-                         n4, outline_from, shift, frames)
+                         n4, outline_from, shift, frames, roll_turn, ROLL_PIVOT)
 
 PROJECT = Path(__file__).resolve().parents[2]
 ROOT = PROJECT / "assets" / "sprites" / "characters" / "gear"
@@ -216,7 +217,17 @@ def without(g, pixels):
 
 def held_finish(f, g):
     """Frame.finish for a held canvas: lays it down for lying frames, turned about the frame's
-    middle like the body (build_parts.lie_down)."""
+    middle like the body (build_parts.lie_down), and turns it for rolling frames like the body
+    (build_parts.roll_turn, about the same point of the character's frame)."""
+    if f.turn:
+        pivot = (ROLL_PIVOT[0] + PAD, ROLL_PIVOT[1] + PAD)
+        turned = roll_turn(g, f.turn, pivot)
+        size = len(g)
+        out = [['.'] * size for _ in range(size)]
+        for y in range(size):
+            if 0 <= y - f.turn_drop < size:
+                out[y] = turned[y - f.turn_drop][:]
+        return out
     if f.lie is None:
         return g
     size = len(g)

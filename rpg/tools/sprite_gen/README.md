@@ -6,7 +6,7 @@ Python scripts that build the player customization parts (guide: `Documentation/
 
 | Script | What it does |
 |---|---|
-| `build_parts.py` | Draws every part as a 44×5 animation sheet (idle, walk, run, jump, hit, crouch, climb, die) into `assets/sprites/characters/parts/`. Overwrites them. |
+| `build_parts.py` | Draws every part as a 50×5 animation sheet (idle, walk, run, jump, hit, crouch, climb, die, roll) into `assets/sprites/characters/parts/`. Overwrites them. |
 | `build_effects.py` | Draws the ground shadow and dust puff into `assets/sprites/effects/`. Overwrites them. |
 | `build_umbrella.py` | Draws the umbrella characters hold in the rain (pull out, hold, drip) into `assets/sprites/characters/held/` (`char_umbrella_front.png`, `char_umbrella_back.png`). Overwrites them. See `Documentation/CharacterArt.md` → "Held umbrella" |
 | `build_options.py` | Writes `data/characters/character_options.tres` (parts and palettes) |
