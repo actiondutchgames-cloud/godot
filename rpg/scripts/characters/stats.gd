@@ -32,6 +32,11 @@ const UNLOCK_THRESHOLD: int = 100
 ## starts. Documentation/Classes.md.
 const LEVEL_CAP: int = 150
 
+## How much faster auto attacks come per point of Dexterity (worn bonuses
+## included): 0.01 is 1 % faster per point. Owner's rule (2026-12-13):
+## Dexterity speeds up attacks. TODO: placeholder rate (owner to tune).
+## Documentation/Stats.md.
+const DEXTERITY_ATTACK_SPEED: float = 0.01
 ## Level-up points before class bonuses: levelling up to a level at or above a
 ## key gives its value, until the next key. Levels 2–10: 3; 11–30 (after the
 ## first class, chosen at 10): 6; 31 and up (after the second, at 30): 9.
@@ -88,6 +93,13 @@ static func lists_attribute(values: Dictionary[Substat, int], stat: Stat) -> boo
 		if values.has(substat):
 			return true
 	return false
+
+
+## Returns how many times faster than its weapon's attack speed a character
+## with this much Dexterity attacks (1 at 0 Dexterity). Divide a weapon's
+## seconds between attacks by it.
+static func get_attack_speed_multiplier(dexterity: int) -> float:
+	return 1.0 + maxi(dexterity, 0) * DEXTERITY_ATTACK_SPEED
 
 
 ## Returns the points levelling up to level gives, before class bonuses

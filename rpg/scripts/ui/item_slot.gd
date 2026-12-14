@@ -29,15 +29,10 @@ enum Kind {
 ## Sound of picking an item up to drag it (Sounds id).
 const LIFT_SOUND: StringName = &"ui_item_lift"
 ## Placeholder look. TODO: UI art is still TBD (ArtStyle.md).
-const BORDER_WIDTH: float = 2.0
-const COLOR_BACKGROUND := Color("#1c1c30")
-const COLOR_BORDER := Color("#4a4a6e")
-const COLOR_BORDER_HOVER := UiStyle.COLOR_GOLD
+## The slot's square, border and icon scale are shared with skill slots
+## (UiStyle.SLOT_SIZE, UiStyle.draw_slot_frame()).
 const COLOR_LABEL := UiStyle.COLOR_TEXT_DIM
 const LABEL_FONT_SIZE: int = 9
-## Icons are drawn at this whole-number scale so pixels stay square.
-const ICON_SCALE: int = 2
-const SLOT_SIZE := Vector2(48.0, 48.0)
 ## How faint a dimmed slot's icon is (a search that doesn't match it).
 const DIMMED_ALPHA: float = 0.25
 ## A blocked slot (the off hand while a two-handed weapon is worn): darker,
@@ -87,7 +82,7 @@ var _label: String = ""
 
 
 func _init() -> void:
-	custom_minimum_size = SLOT_SIZE
+	custom_minimum_size = UiStyle.SLOT_SIZE
 	mouse_filter = MOUSE_FILTER_STOP
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
@@ -95,16 +90,17 @@ func _init() -> void:
 
 func _draw() -> void:
 	var box := Rect2(Vector2.ZERO, size)
-	draw_rect(box, COLOR_BACKGROUND_BLOCKED if is_blocked else COLOR_BACKGROUND)
-	var border_color := COLOR_BORDER_HOVER if _is_hovered else COLOR_BORDER
+	var border_color := (
+			UiStyle.COLOR_SLOT_BORDER_HOVER if _is_hovered else UiStyle.COLOR_SLOT_BORDER)
 	if is_blocked:
 		border_color = COLOR_BORDER_BLOCKED
-	draw_rect(box.grow(-BORDER_WIDTH * 0.5), border_color, false, BORDER_WIDTH)
+	UiStyle.draw_slot_frame(
+			self, box,
+			COLOR_BACKGROUND_BLOCKED if is_blocked else UiStyle.COLOR_SLOT_BACKGROUND,
+			border_color)
 	if item != null and item.icon != null:
-		var icon_size := item.icon.get_size() * ICON_SCALE
 		var tint := Color(1.0, 1.0, 1.0, DIMMED_ALPHA if is_dimmed else 1.0)
-		var icon_rect := Rect2(((size - icon_size) * 0.5).floor(), icon_size)
-		draw_texture_rect(item.icon, icon_rect, false, tint)
+		UiStyle.draw_slot_icon(self, box, item.icon, tint)
 		return
 	if _label.is_empty():
 		return
@@ -139,14 +135,7 @@ func _gui_input(event: InputEvent) -> void:
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if item == null or item.icon == null:
 		return null
-	var preview := TextureRect.new()
-	preview.texture = item.icon
-	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	preview.size = item.icon.get_size() * ICON_SCALE
-	preview.position = -preview.size * 0.5
-	var holder := Control.new()
-	holder.add_child(preview)
-	set_drag_preview(holder)
+	set_drag_preview(UiStyle.make_drag_preview(item.icon))
 	hover_ended.emit(self)
 	Sounds.play_ui(LIFT_SOUND)
 	return self

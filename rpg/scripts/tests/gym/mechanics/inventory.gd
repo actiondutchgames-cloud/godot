@@ -1,35 +1,39 @@
 extends GymMechanic
-## I or B opens and closes the inventory screen, C or Tab the character
-## screen (owner, 2026-12-11: both keys work). Esc
-## closes both. They can be open together, and items can be dragged from one
-## to the other. The Gym is paused while either is open, so the player stands
-## still. Esc is read in _input(), before the pause menu sees it, so Esc
-## closes the screens first and only opens the pause menu when none are open.
+## The player's windows. I or B opens and closes the inventory screen, C or
+## Tab the character screen (owner, 2026-12-11: both keys work), K the skill
+## book (2026-12-14). Esc closes them all. They can be open together, and
+## items can be dragged from the inventory to the character screen and back;
+## skills from the book to the hotbar (the Hud mechanic). The Gym is paused
+## while any is open, so the player stands still. Esc is read in _input(),
+## before the pause menu sees it, so Esc closes the windows first and only
+## opens the pause menu when none are open.
 ##
-## Both screens show the player's Inventory, Equipment and Stats components.
-## The name and the level line are placeholders. The character screen's
-## picture follows the player's look, gear included (EquipmentLook).
+## The item screens show the player's Inventory, Equipment and Stats
+## components; the skill book their Skills. The name and the level line are
+## placeholders. The character screen's picture follows the player's look,
+## gear included (EquipmentLook).
 
 const InventoryScreenScene: PackedScene = preload("res://scenes/ui/inventory_screen.tscn")
 const CharacterScreenScene: PackedScene = preload("res://scenes/ui/character_screen.tscn")
+const SkillScreenScene: PackedScene = preload("res://scenes/ui/skill_screen.tscn")
 ## Above the Gym's own UI.
 const SCREEN_LAYER: int = 10
 const DIM_COLOR := Color(0.0, 0.0, 0.0, 0.45)
 const INVENTORY_KEYS: Array[Key] = [KEY_I, KEY_B]
 ## Tab also opens the character screen; it's read in _input().
 const CHARACTER_KEYS: Array[Key] = [KEY_C]
+const SKILL_KEY: Key = KEY_K
 
 ## Localization key of the line under the name: {level}.
 const LEVEL_LINE_KEY: StringName = &"ui.character.level_line"
 
-## TODO: placeholder name (a localization key) until naming exists.
-@export var character_name_key: StringName = &"gym.character_name"
 ## TODO: placeholder until levels and classes reach the player.
 @export var level: int = 1
 
 var _dim: ColorRect
 var _inventory_screen: InventoryScreen
 var _character_screen: CharacterScreen
+var _skill_screen: SkillScreen
 
 
 ## Tab is read here, before the screens see it, because Godot's UI would
@@ -53,6 +57,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif key in CHARACTER_KEYS:
 		toggle_character()
+		get_viewport().set_input_as_handled()
+	elif key == SKILL_KEY:
+		toggle_skills()
 		get_viewport().set_input_as_handled()
 
 
@@ -87,6 +94,9 @@ func setup(new_context: GymContext) -> void:
 	_inventory_screen = InventoryScreenScene.instantiate() as InventoryScreen
 	_inventory_screen.visible = false
 	layer.add_child(_inventory_screen)
+	_skill_screen = SkillScreenScene.instantiate() as SkillScreen
+	_skill_screen.visible = false
+	layer.add_child(_skill_screen)
 	if context.equipment_look != null:
 		context.equipment_look.look_changed.connect(_on_look_changed)
 
@@ -110,23 +120,34 @@ func toggle_character() -> void:
 		_character_screen.hide()
 	else:
 		_show_character_lines()
-		_character_screen.set_portrait(_get_portrait())
+		_character_screen.set_portrait(CharacterSheet.get_portrait(context.player.sprite))
 		_character_screen.show_for(context.inventory, context.equipment, context.stats)
 	_update_pause()
 
 
-## Hides both screens and unpauses the Gym.
+## Opens the skill book if it's closed, closes it if it's open. Does
+## nothing if the player has no SkillsComponent.
+func toggle_skills() -> void:
+	if _skill_screen.visible:
+		_skill_screen.hide()
+	elif context.skills != null:
+		_skill_screen.show_for(context.skills)
+	_update_pause()
+
+
+## Hides every window and unpauses the Gym.
 func close_all() -> void:
 	_inventory_screen.hide()
 	_character_screen.hide()
+	_skill_screen.hide()
 	_update_pause()
 
 
 func _is_any_open() -> bool:
-	return _inventory_screen.visible or _character_screen.visible
+	return _inventory_screen.visible or _character_screen.visible or _skill_screen.visible
 
 
-## Dims and pauses the Gym while a screen is open.
+## Dims and pauses the Gym while a window is open.
 func _update_pause() -> void:
 	var is_open := _is_any_open()
 	_dim.visible = is_open
@@ -135,20 +156,11 @@ func _update_pause() -> void:
 
 ## Shows the name and level line in the player's language.
 func _show_character_lines() -> void:
-	_character_screen.set_character_name(LocalizationDB.localize(character_name_key))
+	_character_screen.set_character_name(LocalizationDB.localize(context.character_name_key))
 	_character_screen.set_level_line(
 			LocalizationDB.localize_format(LEVEL_LINE_KEY, {"level": level}))
 
 
-## Returns the player's current south-facing idle frame.
-func _get_portrait() -> Texture2D:
-	var frames := context.player.sprite.sprite_frames
-	var animation := CharacterSheet.animation_name(CharacterSheet.IDLE, &"s")
-	if frames == null or not frames.has_animation(animation):
-		return null
-	return frames.get_frame_texture(animation, 0)
-
-
 func _on_look_changed() -> void:
 	if _character_screen.visible:
-		_character_screen.set_portrait(_get_portrait())
+		_character_screen.set_portrait(CharacterSheet.get_portrait(context.player.sprite))

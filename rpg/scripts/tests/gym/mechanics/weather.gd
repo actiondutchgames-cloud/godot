@@ -1,9 +1,11 @@
 extends GymMechanic
-## Debug control for the weather: J steps through letting it change by itself,
+## Debug control for the weather, a cheat menu button (owner, 2026-12-14: no
+## debug keys) that steps through letting it change by itself,
 ## then holding each weather in turn (clear, rain, fog: the order of the
 ## weather settings). A held weather fades in as usual. A line under the clock
 ## shows the weather and whether it's held. Weather time runs at the day/night
-## clock's speed (the TimeOfDay mechanic's N), so x60 shows it changing too.
+## clock's speed (the TimeOfDay mechanic's speed button), so x60 shows it
+## changing too.
 ##
 ## Changes go through the Sky replicator (context.sky), so in multiplayer
 ## they're the host's to make, and the label shows the host's weather.
@@ -11,6 +13,9 @@ extends GymMechanic
 ## Under the TimeOfDay clock, on the UI layer.
 const LABEL_LAYER: int = 2
 const LABEL_MARGIN := Vector2(12.0, 30.0)
+## The cheat menu section and button (localization keys).
+const SECTION_KEY: StringName = &"gym.cheat.section.weather"
+const CHEAT_KEY: StringName = &"gym.cheat.next_weather"
 const AUTO_KEY: StringName = &"gym.weather.auto"
 const HELD_KEY: StringName = &"gym.weather.held"
 
@@ -37,8 +42,8 @@ func setup(new_context: GymContext) -> void:
 	_update_label()
 
 
-func get_help() -> String:
-	return LocalizationDB.localize(&"gym.help.weather")
+func add_cheats(menu: CheatMenu) -> void:
+	menu.add_button(SECTION_KEY, CHEAT_KEY, _next_weather)
 
 
 func _process(_delta: float) -> void:
@@ -48,9 +53,7 @@ func _process(_delta: float) -> void:
 		_update_label()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _get_pressed_key(event) != KEY_J:
-		return
+func _next_weather() -> void:
 	var weather := context.weather
 	if weather.settings == null:
 		return

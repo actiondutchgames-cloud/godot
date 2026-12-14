@@ -85,6 +85,26 @@ const CATEGORY_NAMES: Dictionary[Category, StringName] = {
 ## off hand with it (EquipmentComponent; the off-hand slot is greyed out on
 ## the character screen). Owner, 2026-12-12.
 @export var is_two_handed: bool = false
+## Main-hand weapons: how far the wielder's auto attack reaches, in pixels
+## from where they stand to the edge of the target (AutoAttackComponent).
+## TODO: placeholder per weapon type (owner to tune). Documentation/Combat.md.
+@export var attack_range: float = 0.0
+## Main-hand weapons: seconds between auto attacks before Dexterity speeds
+## them up (Stats.get_attack_speed_multiplier()). 0: not a weapon that
+## attacks, and the wielder fights unarmed. TODO: placeholder per weapon type.
+@export var attack_speed: float = 0.0
+## Main-hand weapons: the sound of an auto attack (a Sounds id).
+@export var swing_sound: StringName = &"sfx_weapon_swing"
+## Main-hand weapons: the effect an auto attack shows on its target, one of
+## AttackView.EFFECTS (&"slash" for blades and clubs, &"stab" for points).
+## Empty: none.
+@export var attack_effect: StringName = &""
+## Weapons that shoot or throw: what flies to the target, one of
+## AttackView.PROJECTILES (&"arrow", &"dagger", &"bolt"). The hit lands when it
+## arrives. Empty: a melee weapon, the hit lands at once.
+@export var projectile: StringName = &""
+## Pixels per second the projectile flies. TODO: placeholder per weapon.
+@export var projectile_speed: float = 0.0
 ## Armor pieces: the armor rating it adds while worn.
 @export var armor: int = 0
 ## Containers only: how many bag slots it adds while it's in a container slot.
@@ -129,6 +149,16 @@ func is_equippable() -> bool:
 ## Returns true if the item is a weapon that takes both hands.
 func takes_both_hands() -> bool:
 	return equip_type == EquipType.MAIN_HAND and is_two_handed
+
+
+## Returns true if the item is a weapon its wielder auto attacks with: one
+## for a hand with an attack speed (an off-hand one when dual wielding,
+## AutoAttackComponent).
+func can_attack() -> bool:
+	return (
+			(equip_type == EquipType.MAIN_HAND or equip_type == EquipType.OFF_HAND)
+			and attack_speed > 0.0
+	)
 
 
 ## Returns true if the item is something a quest asks for.

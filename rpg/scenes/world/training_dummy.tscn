@@ -2,10 +2,30 @@
 
 [ext_resource type="Script" path="res://scripts/world/training_dummy.gd" id="1_dummy"]
 [ext_resource type="Texture2D" path="res://assets/sprites/world/prop_training_dummy.png" id="2_art"]
+[ext_resource type="Script" path="res://scripts/components/combat/target_marker.gd" id="3_marker"]
+[ext_resource type="Script" path="res://scripts/components/combat/health_component.gd" id="4_health"]
+[ext_resource type="Script" path="res://scripts/components/combat/targetable_component.gd" id="5_targetable"]
 
 [node name="TrainingDummy" type="Node2D"]
 script = ExtResource("1_dummy")
 
+[node name="Marker" type="Node2D" parent="."]
+position = Vector2(0, 14)
+script = ExtResource("3_marker")
+bar_offset = Vector2(0, -50)
+
 [node name="Sprite" type="Sprite2D" parent="."]
 texture = ExtResource("2_art")
 centered = false
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("4_health")
+max_health = 50
+
+[node name="Targetable" type="Node" parent="." node_paths=PackedStringArray("body", "health", "marker")]
+script = ExtResource("5_targetable")
+body = NodePath("..")
+health = NodePath("../Health")
+marker = NodePath("../Marker")
+radius = 5.0
+click_area = Rect2(-10, -32, 20, 46)

@@ -123,6 +123,13 @@ func get_puppet(peer_id: int) -> GridCharacter:
 	return _puppets.get(peer_id, null)
 
 
+## Returns the peer id of the player whose puppet this is, or 0 if it isn't
+## one.
+func get_peer_id(puppet: GridCharacter) -> int:
+	var peer_id: Variant = _puppets.find_key(puppet)
+	return peer_id if peer_id is int else 0
+
+
 ## Gives a character the netfox nodes that step it on netfox's ticks from
 ## peer_id's input (see the class description), names it for peer_id and
 ## stops it stepping itself. Must happen for the same player in every game.

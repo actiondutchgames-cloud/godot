@@ -1,6 +1,7 @@
 extends GymMechanic
-## G toggles a grid overlay: cell lines and the player's current cell, for
-## checking spawning, pathfinding and AoE positions.
+## A grid overlay, turned on and off in the cheat menu (View → Grid
+## overlay): cell lines and the player's current cell, for checking spawning,
+## pathfinding and AoE positions.
 ##
 ## Lines are drawn on the floor, under every wall. The player's cell is an
 ## outline at the height of its ground, drawn over everything so it never
@@ -14,18 +15,16 @@ const LINES_Z_INDEX: int = GymMap.FLOOR_Z_INDEX + 1
 ## Over everything in the map.
 const PLAYER_CELL_Z_INDEX: int = 10
 
+## The cheat menu section and button (localization keys).
+const SECTION_KEY: StringName = &"gym.cheat.section.view"
+const CHEAT_KEY: StringName = &"gym.cheat.grid_overlay"
+
 @export var is_shown_at_start: bool = true
 
 # A Node can't draw, so the overlay draws on two Node2D children: one for the
 # floor lines, one for the player's cell.
 var _lines: Node2D
 var _player_cell: Node2D
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if _get_pressed_key(event) == KEY_G:
-		_lines.visible = not _lines.visible
-		_player_cell.visible = _lines.visible
 
 
 func setup(new_context: GymContext) -> void:
@@ -41,8 +40,13 @@ func setup(new_context: GymContext) -> void:
 	_on_player_cell_changed(context.player.cell, context.player.cell)
 
 
-func get_help() -> String:
-	return LocalizationDB.localize(&"gym.help.grid_overlay")
+func add_cheats(menu: CheatMenu) -> void:
+	menu.add_toggle(SECTION_KEY, CHEAT_KEY, _lines.visible, _set_shown)
+
+
+func _set_shown(is_shown: bool) -> void:
+	_lines.visible = is_shown
+	_player_cell.visible = is_shown
 
 
 func _make_canvas(canvas_name: String) -> Node2D:

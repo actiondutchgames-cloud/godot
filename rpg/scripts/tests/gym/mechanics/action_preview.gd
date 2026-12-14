@@ -1,48 +1,46 @@
 extends GymMechanic
-## Tries the player's action animations: U jump, H hit, hold V crouch,
-## K die (again to get up), L climb (again to stop). They play in place; the
-## player can't walk until an action ends. Documentation/Gym.md.
+## Tries the player's action animations from the cheat menu (owner,
+## 2026-12-14: no debug keys): jump and hit play once; crouch lasts while
+## its button is held; die and climb stay on until pressed again (get up,
+## stop). They play in place; the player can't walk until an action ends.
+## Documentation/Gym.md.
 
-## Help line (localization key).
-const HELP_KEY: StringName = &"gym.help.actions"
-## Key -> the action it plays once.
-const ONE_SHOT_KEYS: Dictionary[Key, StringName] = {
-	KEY_U: CharacterSheet.JUMP,
-	KEY_H: CharacterSheet.HIT,
+## The cheat menu section (localization key).
+const SECTION_KEY: StringName = &"gym.cheat.section.animations"
+## Button text key -> the action it plays once.
+const ONE_SHOT_CHEATS: Dictionary[StringName, StringName] = {
+	&"gym.cheat.jump": CharacterSheet.JUMP,
+	&"gym.cheat.hit": CharacterSheet.HIT,
 }
-## Key -> the action it turns on, and off again.
-const TOGGLE_KEYS: Dictionary[Key, StringName] = {
-	KEY_K: CharacterSheet.DIE,
-	KEY_L: CharacterSheet.CLIMB,
+## Button text key -> the action it turns on, and off again.
+const TOGGLE_CHEATS: Dictionary[StringName, StringName] = {
+	&"gym.cheat.die": CharacterSheet.DIE,
+	&"gym.cheat.climb": CharacterSheet.CLIMB,
 }
-## Held to crouch.
-const CROUCH_KEY: Key = KEY_V
+const CROUCH_CHEAT_KEY: StringName = &"gym.cheat.crouch"
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	var player: GridCharacter = context.player if context != null else null
-	if player == null:
-		return
-	var key_event := event as InputEventKey
-	if key_event != null and key_event.physical_keycode == CROUCH_KEY and not key_event.echo:
-		if key_event.pressed:
-			player.play_action(CharacterSheet.CROUCH, true)
-		elif player.action == CharacterSheet.CROUCH:
-			player.stop_action()
-		get_viewport().set_input_as_handled()
-		return
-	var key := _get_pressed_key(event)
-	if ONE_SHOT_KEYS.has(key):
-		player.play_action(ONE_SHOT_KEYS[key])
-	elif TOGGLE_KEYS.has(key):
-		if player.action == TOGGLE_KEYS[key]:
-			player.stop_action()
-		else:
-			player.play_action(TOGGLE_KEYS[key], true)
+func add_cheats(menu: CheatMenu) -> void:
+	for key: StringName in ONE_SHOT_CHEATS:
+		menu.add_button(SECTION_KEY, key, _play.bind(ONE_SHOT_CHEATS[key]))
+	menu.add_hold_button(
+			SECTION_KEY, CROUCH_CHEAT_KEY, _play.bind(CharacterSheet.CROUCH, true), _stop_crouch)
+	for key: StringName in TOGGLE_CHEATS:
+		menu.add_button(SECTION_KEY, key, _toggle.bind(TOGGLE_CHEATS[key]))
+
+
+func _play(action: StringName, is_held: bool = false) -> void:
+	context.player.play_action(action, is_held)
+
+
+## Plays a lasting action, or stops it if it's playing.
+func _toggle(action: StringName) -> void:
+	if context.player.action == action:
+		context.player.stop_action()
 	else:
-		return
-	get_viewport().set_input_as_handled()
+		context.player.play_action(action, true)
 
 
-func get_help() -> String:
-	return LocalizationDB.localize(HELP_KEY)
+func _stop_crouch() -> void:
+	if context.player.action == CharacterSheet.CROUCH:
+		context.player.stop_action()

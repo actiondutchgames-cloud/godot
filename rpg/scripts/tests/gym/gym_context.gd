@@ -3,8 +3,9 @@ extends RefCounted
 ## What the Gym hands to each GymMechanic in setup(): the player, the map, the
 ## camera, the day/night clock and the weather (and the sky replicator that
 ## changes them), the player's interactor, bag, equipment, stats, combat
-## state and the component that draws their gear, and the player's look. Add
-## fields here when a new mechanic needs something more.
+## state, target lock, learned skills and hotbar, the component that draws
+## their gear, the player's look and their placeholder name. Add fields here
+## when a new mechanic needs something more.
 
 var player: GridCharacter
 var map: GymMap
@@ -25,6 +26,11 @@ var equipment: EquipmentComponent
 var stats: StatsComponent
 ## Whether the player is engaged in combat.
 var combat: CombatComponent
+## The player's target lock and auto attacks.
+var auto_attack: AutoAttackComponent
+## The player's learned skills (the skill book) and their hotbar.
+var skills: SkillsComponent
+var hotbar: HotbarComponent
 ## Draws the player's look with their gear, and their weapons in combat.
 var equipment_look: EquipmentLook
 var options: CharacterOptions
@@ -32,6 +38,9 @@ var options: CharacterOptions
 var appearance: CharacterAppearance
 ## The starting look. Shared resource: read it, never change it.
 var default_appearance: CharacterAppearance
+## The player's name (a localization key), shown on the character screen and
+## the player frame. TODO: placeholder until naming exists.
+var character_name_key: StringName = &"gym.character_name"
 
 
 func _init(
@@ -55,6 +64,9 @@ func _init(
 	equipment = EquipmentComponent.find_on(player)
 	stats = NodeUtils.find_child_of_type(player, StatsComponent) as StatsComponent
 	combat = NodeUtils.find_child_of_type(player, CombatComponent) as CombatComponent
+	auto_attack = NodeUtils.find_child_of_type(player, AutoAttackComponent) as AutoAttackComponent
+	skills = SkillsComponent.find_on(player)
+	hotbar = HotbarComponent.find_on(player)
 	equipment_look = NodeUtils.find_child_of_type(player, EquipmentLook) as EquipmentLook
 	options = new_options
 	default_appearance = new_default_appearance

@@ -55,7 +55,7 @@ const DEFAULT_PORT: int = 24565
 const MAX_CLIENTS: int = 7
 ## Bump when what's sent over the network changes, so old and new builds
 ## refuse each other instead of misreading each other's messages.
-const PROTOCOL_VERSION: int = 3
+const PROTOCOL_VERSION: int = 5
 ## Seconds a joining player has to pass the password check.
 const AUTH_TIMEOUT: float = 5.0
 ## Seconds before giving up on reaching a host.

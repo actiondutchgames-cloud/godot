@@ -85,6 +85,12 @@ func get_damage() -> int:
 	return equipment.get_damage() if equipment != null else 0
 
 
+## Returns how many times faster than its weapon the character auto attacks,
+## from its Dexterity with equipment (Stats.get_attack_speed_multiplier()).
+func get_attack_speed_multiplier() -> float:
+	return Stats.get_attack_speed_multiplier(get_total_substat(Stats.Substat.DEXTERITY))
+
+
 ## Returns true if the character can see an attribute's substats.
 func is_unlocked(stat: Stats.Stat) -> bool:
 	return unlocked_attributes.get(stat, false)

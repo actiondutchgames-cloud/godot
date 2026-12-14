@@ -2,19 +2,29 @@ class_name CharacterSheet
 extends RefCounted
 ## Layout of animated character sprite sheets.
 ##
-## Part PNGs hold the 5 drawn directions (rows 0-4). Baked sheets add the 3
-## west-facing directions (rows 5-7) by mirroring their east-facing twins.
+## Part, gear and held-weapon PNGs hold all 8 directions, one row each in
+## DIRECTIONS order (get_row()). The generator draws the west rows as flipped
+## copies of the east ones, except that the weapon stays in the right hand
+## (owner, 2026-12-14: weapons changed hands when the engine mirrored them).
 ## Every row has the same columns, one block per animation (ANIMATIONS). The generator
 ## (tools/sprite_gen/build_parts.py, ANIMS) writes the same layout.
+##
+## Sheets drawn over a character that look the same mirrored (the rain
+## umbrella) still hold only DRAWN_ROWS and flip them for the west
+## (get_drawn_row(), is_mirrored()).
 ## See Documentation/ArtStyle.md for the drawing rules.
 
 const FRAME_SIZE: int = 32
-const COLUMNS: int = 50
-## Rows in a part PNG.
+## Head and shoulders in a frame (x, y, width, height in pixels), for the
+## small portrait on the player frame (PlayerFrame). Square, and tall enough
+## for the wizard hat, the tallest headgear so far.
+const HEAD_REGION := Rect2(4.0, 0.0, 24.0, 24.0)
+const COLUMNS: int = 62
+## Rows in a mirrored overlay sheet (the umbrella): S, SE, E, NE, N.
 const DRAWN_ROWS: int = 5
-## Row order of a baked sheet. The first DRAWN_ROWS are drawn, the rest mirrored.
+## Row order of every character sheet (part, gear, held, baked).
 const DIRECTIONS: Array[StringName] = [&"s", &"se", &"e", &"ne", &"n", &"nw", &"w", &"sw"]
-## Mirrored row -> the drawn row it is flipped from.
+## In a mirrored overlay sheet: west row -> the drawn row it is flipped from.
 const MIRROR_OF: Dictionary[int, int] = {5: 3, 6: 2, 7: 1}
 ## Grid step for each direction (y grows downward, so south is +y).
 const DIRECTION_VECTORS: Dictionary[StringName, Vector2i] = {
@@ -40,6 +50,15 @@ const DIE: StringName = &"die"
 ## The dodge roll (DodgeComponent): a squat, a tumble, a landing. Added at the
 ## end of the sheet (columns 44-49), so the older columns kept their places.
 const ROLL: StringName = &"roll"
+## One swing or thrust of an auto attack (AttackView). A gesture: it plays over
+## walking without stopping it (GridCharacter.play_gesture()). Columns 50-53.
+const ATTACK: StringName = &"attack"
+## The combat-ready stance: a half crouch shown instead of IDLE while the
+## weapons are out (GridCharacter.is_combat_ready). Columns 54-57.
+const READY: StringName = &"ready"
+## The off hand's attack when dual wielding: ATTACK with the other arm. A
+## gesture like ATTACK. Columns 58-61.
+const ATTACK_OFF: StringName = &"attack_off"
 ## Animation -> [first column, frame count, frames per second, loops].
 ## One walk cycle (8 frames at 16 fps) and one run cycle (8 at 24 fps) each
 ## cover two tiles at GridCharacter's default speeds; change them together.
@@ -54,6 +73,9 @@ const ANIMATIONS: Dictionary[StringName, Array] = {
 	CLIMB: [34, 4, 6.0, true],
 	DIE: [38, 6, 8.0, false],
 	ROLL: [44, 6, 20.0, false],
+	ATTACK: [50, 4, 16.0, false],
+	READY: [54, 4, 4.0, true],
+	ATTACK_OFF: [58, 4, 16.0, false],
 }
 ## Animation -> the frames on which a foot lands (for dust and, later, footstep
 ## sounds). The same in every direction. A jump lands on frame 6.
@@ -85,12 +107,28 @@ static func animation_name(animation: StringName, direction: StringName) -> Stri
 	return StringName("%s_%s" % [animation, direction])
 
 
-## Returns the row of a part sheet (0 to DRAWN_ROWS - 1) that shows a
-## direction. West-facing directions use their east-facing twin's row, drawn
-## flipped (is_mirrored()). For sheets drawn over a character, like a held
-## umbrella or a weapon being taken out.
+## Returns a character's south-facing idle frame (its look with what it
+## wears), as a picture of them: the character screen shows it whole, the
+## player frame its head (HEAD_REGION). Returns null before the sprite has
+## been baked.
+static func get_portrait(sprite: AnimatedSprite2D) -> Texture2D:
+	var frames := sprite.sprite_frames if sprite != null else null
+	var animation := animation_name(IDLE, &"s")
+	if frames == null or not frames.has_animation(animation):
+		return null
+	return frames.get_frame_texture(animation, 0)
+
+
+## Returns the row of a character sheet that shows a direction.
+static func get_row(direction: StringName) -> int:
+	return maxi(DIRECTIONS.find(direction), 0)
+
+
+## Returns the row of a mirrored overlay sheet (0 to DRAWN_ROWS - 1) that
+## shows a direction. West-facing directions use their east-facing twin's row,
+## drawn flipped (is_mirrored()). For the held umbrella.
 static func get_drawn_row(direction: StringName) -> int:
-	var row: int = maxi(DIRECTIONS.find(direction), 0)
+	var row := get_row(direction)
 	return MIRROR_OF.get(row, row)
 
 

@@ -24,6 +24,9 @@ extends CharacterComponent
 ## Once set_look() is called this component owns the sprite's frames: change
 ## the look through it, not CharacterSpriteBaker.apply_to().
 ##
+## While the weapons are in hand the character stands in the combat-ready
+## stance (GridCharacter.is_combat_ready), with or without a weapon.
+##
 ## Held items are drawn by Sprite2Ds added to the character's sprite, so they
 ## follow its height, hops and size (ElevationView). Their frames are
 ## HELD_SIZE, bigger than the character's, so long weapons aren't cut off. In
@@ -71,17 +74,17 @@ const DRAW_COLUMNS: int = 3
 ## Size of a held_texture frame, with the character's frame in its middle.
 ## Must match build_gear.py (HELD).
 const HELD_SIZE: int = 64
-## Drawn rows (CharacterSheet.get_drawn_row()) where held items are behind
-## the character: the back views (NE, N), where the hands and what they hold
+## Rows (CharacterSheet.get_row()) where held items are behind the
+## character: the back views (NE, N, NW), where the hands and what they hold
 ## are on the far side of the body.
-const BEHIND_ROWS: Array[int] = [3, 4]
+const BEHIND_ROWS: Array[int] = [3, 4, 5]
 ## The parts' sheets with both hands on a two-handed weapon
 ## (CharacterSpriteBaker variant, e.g. char_body_grip.png).
 const GRIP_VARIANT: StringName = &"grip"
 
 ## Baked animation name ("walk_ne") -> where its frames are in a part sheet:
-## (first column, drawn row, 1 if mirrored). Built once.
-static var _frame_places: Dictionary[StringName, Vector3i] = {}
+## (first column, row). Built once.
+static var _frame_places: Dictionary[StringName, Vector2i] = {}
 
 ## What the character wears. Without it only the look is shown.
 @export var equipment: EquipmentComponent
@@ -106,12 +109,11 @@ var _overlays: Dictionary[EquipmentComponent.Slot, Sprite2D] = {}
 
 static func _static_init() -> void:
 	for direction: StringName in CharacterSheet.DIRECTIONS:
-		var row := CharacterSheet.get_drawn_row(direction)
-		var mirrored := int(CharacterSheet.is_mirrored(direction))
+		var row := CharacterSheet.get_row(direction)
 		for animation: StringName in CharacterSheet.ANIMATIONS:
 			var first: int = CharacterSheet.ANIMATIONS[animation][0]
 			var animation_name := CharacterSheet.animation_name(animation, direction)
-			_frame_places[animation_name] = Vector3i(first, row, mirrored)
+			_frame_places[animation_name] = Vector2i(first, row)
 
 
 func _ready() -> void:
@@ -237,6 +239,7 @@ func _show_progress() -> void:
 	if _away_frames == null:
 		return
 	var is_in_hand: bool = _progress >= DRAW_COLUMNS
+	character.is_combat_ready = is_in_hand
 	var frames := _out_frames if is_in_hand else _away_frames
 	if character.sprite.sprite_frames != frames:
 		CharacterSpriteBaker.show_frames(character.sprite, frames, character.facing)
@@ -248,24 +251,22 @@ func _show_progress() -> void:
 		_set_overlays_shown(false)
 		return
 	var column: int = CharacterSheet.COLUMNS + mini(int(_progress), DRAW_COLUMNS - 1)
-	_place_overlays(column, CharacterSheet.get_drawn_row(character.facing),
-			CharacterSheet.is_mirrored(character.facing))
+	_place_overlays(column, CharacterSheet.get_row(character.facing))
 
 
 ## Shows the held items in the frame matching the character's current one.
 func _show_held() -> void:
 	var sprite := character.sprite
-	var place: Vector3i = _frame_places.get(sprite.animation, Vector3i(-1, 0, 0))
+	var place: Vector2i = _frame_places.get(sprite.animation, Vector2i(-1, 0))
 	if place.x < 0:
 		_set_overlays_shown(false)
 		return
-	_place_overlays(place.x + sprite.frame, place.y, place.z == 1)
+	_place_overlays(place.x + sprite.frame, place.y)
 
 
 ## Shows every overlay with an item at one frame of its held_texture.
-func _place_overlays(column: int, row: int, is_flipped: bool) -> void:
+func _place_overlays(column: int, row: int) -> void:
 	for sprite: Sprite2D in _overlays.values():
-		sprite.flip_h = is_flipped
 		sprite.frame_coords = Vector2i(column, row)
 		sprite.show_behind_parent = row in BEHIND_ROWS
 		sprite.offset = character.sprite.offset
@@ -288,7 +289,7 @@ func _make_overlay(sprite_name: String) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.name = sprite_name
 	sprite.hframes = CharacterSheet.COLUMNS + DRAW_COLUMNS
-	sprite.vframes = CharacterSheet.DRAWN_ROWS
+	sprite.vframes = CharacterSheet.DIRECTIONS.size()
 	sprite.visible = false
 	character.sprite.add_child(sprite)
 	return sprite

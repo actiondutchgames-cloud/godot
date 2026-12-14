@@ -17,3 +17,6 @@ substat_bonuses = Dictionary[int, int]({0: 2})
 held_texture = ExtResource("3_held")
 draw_sound = &"sfx_weapon_draw_sword"
 stow_sound = &"sfx_weapon_sheathe_sword"
+attack_range = 60.0
+attack_speed = 3.0
+attack_effect = &"slash"

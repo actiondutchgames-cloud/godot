@@ -16,3 +16,6 @@ is_two_handed = true
 substat_bonuses = Dictionary[int, int]({0: 2})
 held_texture = ExtResource("3_held")
 draw_sound = &"sfx_weapon_draw_blunt"
+attack_range = 54.0
+attack_speed = 3.0
+attack_effect = &"slash"

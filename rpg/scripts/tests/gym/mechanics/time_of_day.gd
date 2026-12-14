@@ -1,8 +1,9 @@
 extends GymMechanic
-## Debug controls for the day/night cycle: N changes how fast time runs (x1,
-## x10, x60, stopped), and holding , or . scrubs time backward or forward
-## (Shift: faster). A clock in the top-right corner shows whether it's day or
-## night, how far through it is and the speed.
+## Debug controls for the day/night cycle, in the cheat menu (owner,
+## 2026-12-14: no debug keys): one button changes how fast time runs (x1,
+## x10, x60, stopped), and holding the backward or forward button scrubs
+## time. A clock in the top-right corner shows whether it's day or night,
+## how far through it is and the speed.
 ##
 ## Changes go through the Sky replicator (context.sky), so in multiplayer
 ## they're the host's to make: on a client they show at once and are sent to
@@ -10,8 +11,11 @@ extends GymMechanic
 
 ## The speeds N steps through. 0 stops the clock.
 const SPEEDS: Array[float] = [1.0, 10.0, 60.0, 0.0]
-## Scrubbing with Shift held is this many times faster.
-const FAST_SCRUB_FACTOR: float = 4.0
+## The cheat menu section and buttons (localization keys).
+const SECTION_KEY: StringName = &"gym.cheat.section.time"
+const SPEED_CHEAT_KEY: StringName = &"gym.cheat.time_speed"
+const BACKWARD_CHEAT_KEY: StringName = &"gym.cheat.time_backward"
+const FORWARD_CHEAT_KEY: StringName = &"gym.cheat.time_forward"
 ## The clock sits on the UI layer (the Gym's UI), above the screen grade.
 const CLOCK_LAYER: int = 2
 ## Gap between the clock and the top-right corner of the screen, in pixels.
@@ -20,10 +24,11 @@ const DAY_KEY: StringName = &"gym.time_of_day.day"
 const NIGHT_KEY: StringName = &"gym.time_of_day.night"
 const STOPPED_KEY: StringName = &"gym.time_of_day.stopped"
 
-## Seconds of the cycle that pass per real second while , or . is held.
+## Seconds of the cycle that pass per real second while a scrub button is
+## held.
 @export var scrub_speed: float = 60.0
 
-## -1 while , is held, 1 while . is held, 0 otherwise.
+## -1 while the backward button is held, 1 while forward is, 0 otherwise.
 var _scrub_direction: int = 0
 var _clock: Label
 ## What the clock shows (phase, whole seconds, speed index), so its text is only
@@ -49,31 +54,24 @@ func setup(new_context: GymContext) -> void:
 	set_process(false)
 
 
-func get_help() -> String:
-	return LocalizationDB.localize(&"gym.help.time_of_day")
+func add_cheats(menu: CheatMenu) -> void:
+	menu.add_button(SECTION_KEY, SPEED_CHEAT_KEY, _next_speed)
+	menu.add_hold_button(SECTION_KEY, BACKWARD_CHEAT_KEY, _scrub.bind(-1), _scrub.bind(0))
+	menu.add_hold_button(SECTION_KEY, FORWARD_CHEAT_KEY, _scrub.bind(1), _scrub.bind(0))
 
 
 func _process(delta: float) -> void:
-	var rate: float = scrub_speed
-	if Input.is_physical_key_pressed(KEY_SHIFT):
-		rate *= FAST_SCRUB_FACTOR
-	context.sky.request_time(context.day_night.time + _scrub_direction * rate * delta)
+	context.sky.request_time(context.day_night.time + _scrub_direction * scrub_speed * delta)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _get_pressed_key(event) == KEY_N:
-		context.sky.request_speed(SPEEDS[(_get_speed_index() + 1) % SPEEDS.size()])
-		return
-	var key := event as InputEventKey
-	if context == null or key == null:
-		return
-	if key.physical_keycode == KEY_COMMA or key.physical_keycode == KEY_PERIOD:
-		# Pressed or released: read both keys, so holding both scrubs neither way.
-		_scrub_direction = (
-				int(Input.is_physical_key_pressed(KEY_PERIOD))
-				- int(Input.is_physical_key_pressed(KEY_COMMA))
-		)
-		set_process(_scrub_direction != 0)
+func _next_speed() -> void:
+	context.sky.request_speed(SPEEDS[(_get_speed_index() + 1) % SPEEDS.size()])
+
+
+## Scrubs time while direction isn't 0 (-1 backward, 1 forward).
+func _scrub(direction: int) -> void:
+	_scrub_direction = direction
+	set_process(direction != 0)
 
 
 func _notification(what: int) -> void:

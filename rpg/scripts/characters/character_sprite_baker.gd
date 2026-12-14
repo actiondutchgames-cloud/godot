@@ -61,7 +61,7 @@ static func bake_image(appearance: CharacterAppearance, options: CharacterOption
 
 
 ## The full sheet: CharacterSheet.COLUMNS frames wide, one row per direction
-## in CharacterSheet.DIRECTIONS order (west-facing rows are mirrored copies).
+## in CharacterSheet.DIRECTIONS order, as the parts hold them.
 ## extra_parts are stacked with the look's parts (see the class description).
 static func bake_sheet_image(
 		appearance: CharacterAppearance,
@@ -70,20 +70,8 @@ static func bake_sheet_image(
 		variant: StringName = &"",
 ) -> Image:
 	var width: int = CharacterSheet.COLUMNS * SIZE
-	var drawn: Image = _bake_region(appearance, options,
-			Rect2i(0, 0, width, CharacterSheet.DRAWN_ROWS * SIZE),
-			extra_parts, variant)
 	var height: int = CharacterSheet.DIRECTIONS.size() * SIZE
-	var sheet: Image = Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
-	sheet.blit_rect(drawn, Rect2i(Vector2i.ZERO, drawn.get_size()), Vector2i.ZERO)
-	for row: int in CharacterSheet.MIRROR_OF:
-		var source_row: int = CharacterSheet.MIRROR_OF[row]
-		for column: int in CharacterSheet.COLUMNS:
-			var source := Rect2i(column * SIZE, source_row * SIZE, SIZE, SIZE)
-			var frame: Image = drawn.get_region(source)
-			frame.flip_x()
-			sheet.blit_rect(frame, Rect2i(0, 0, SIZE, SIZE), Vector2i(column * SIZE, row * SIZE))
-	return sheet
+	return _bake_region(appearance, options, Rect2i(0, 0, width, height), extra_parts, variant)
 
 
 ## Rebakes an AnimatedSprite2D's frames for an appearance, keeping the

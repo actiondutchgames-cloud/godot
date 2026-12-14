@@ -31,6 +31,23 @@ static func keep_inside(top_left: Vector2, box_size: Vector2, bounds: Rect2) -> 
 	return top_left.clamp(bounds.position, high).round()
 
 
+## Returns the top-left corner for a box of box_size placed gap pixels to the
+## right of rect, or to its left if there's no room, top-aligned with it and
+## kept inside bounds. For tooltips beside a slot.
+static func place_beside(rect: Rect2, box_size: Vector2, bounds: Rect2, gap: float) -> Vector2:
+	var x := rect.end.x + gap
+	if x + box_size.x > bounds.end.x:
+		x = rect.position.x - gap - box_size.x
+	return keep_inside(Vector2(x, rect.position.y), box_size, bounds)
+
+
+## Returns the top-left corner for a box of box_size centred gap pixels above
+## point, kept inside bounds. For tooltips over a slot or a thing in the world.
+static func place_above(point: Vector2, box_size: Vector2, bounds: Rect2, gap: float) -> Vector2:
+	var top_left := point - Vector2(box_size.x * 0.5, box_size.y + gap)
+	return keep_inside(top_left, box_size, bounds)
+
+
 ## Returns how far a point is from a rect: 0 inside it.
 static func distance_to_rect(point: Vector2, rect: Rect2) -> float:
 	return point.distance_to(point.clamp(rect.position, rect.end))

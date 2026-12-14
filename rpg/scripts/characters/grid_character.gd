@@ -32,6 +32,12 @@ extends Node2D
 ## from that state every frame, so replaying steps never touches it.
 ## Documentation/Netcode.md.
 ##
+## While facing_target is set (a locked combat target, AutoAttackComponent), the
+## character faces it whichever way it moves, like circling an enemy.
+##
+## Gestures (an attack's swing) play over the gait without stopping movement:
+## see play_gesture(). Like the sprite, they aren't networked state.
+##
 ## An optional DodgeComponent (dodge) adds a dodge roll that takes over from
 ## walking while it lasts.
 ##
@@ -82,6 +88,14 @@ const _EDGE_GAP: float = 0.01
 var move_direction: Vector2 = Vector2.ZERO
 ## Run instead of walk.
 var is_running: bool = false
+## Standing shows the combat-ready stance (CharacterSheet.READY) instead of
+## idling: set while the weapons are in hand (EquipmentLook). Only changes
+## what's drawn.
+var is_combat_ready: bool = false
+## Something to face instead of the way the character moves (a locked
+## target), or null. Not networked state: every game sets it from the host's
+## word (CombatReplicator), so replayed steps face the same way.
+var facing_target: Node2D = null
 ## True: the character runs step() itself every frame from move_direction and
 ## is_running (and dodge's request). False: something else runs it, like
 ## netfox's ticks in a networked game (RollbackMovementComponent); the sprite
@@ -115,6 +129,8 @@ var facing: StringName = &"s"
 var animation: StringName = CharacterSheet.IDLE
 ## The action playing (see play_action()), or empty when there is none.
 var action: StringName = &""
+## The gesture playing (see play_gesture()), or empty when there is none.
+var gesture: StringName = &""
 ## The movement animation the last step() chose (IDLE, WALK, RUN, or a dodge
 ## roll's) and its speed (1 is normal). Shown unless an action plays. Part of
 ## the networked state, unlike action and animation.
@@ -145,7 +161,15 @@ func _process(delta: float) -> void:
 		var is_free: bool = action.is_empty()
 		var wants_dodge: bool = dodge != null and dodge.take_request() and is_free
 		step(delta, move_direction if is_free else Vector2.ZERO, is_running, wants_dodge)
-	if action.is_empty():
+	if not action.is_empty():
+		return
+	if not gesture.is_empty() and gait in LOCOMOTION:
+		_show_gesture()
+	elif is_combat_ready and gait == CharacterSheet.IDLE:
+		gesture = &""
+		_play(CharacterSheet.READY, 1.0)
+	else:
+		gesture = &""
 		_play(gait, gait_scale)
 
 
@@ -161,11 +185,11 @@ func step(delta: float, direction: Vector2, running: bool, wants_dodge: bool = f
 	if dodge != null and dodge.step(delta, direction, wants_dodge):
 		return
 	var input: Vector2 = direction.limit_length(1.0)
+	_update_facing(input)
 	if input == Vector2.ZERO:
 		velocity = Vector2.ZERO
 		_set_gait(CharacterSheet.IDLE, idle_speed_scale)
 		return
-	facing = CharacterSheet.nearest_direction(input)
 	var start: Vector2 = position
 	_move_by(input * (run_speed if running else walk_speed) * delta)
 	velocity = (position - start) / delta
@@ -201,6 +225,26 @@ func play_action(action_name: StringName, hold: bool = false) -> void:
 		return
 	sprite.speed_scale = 1.0
 	sprite.stop()   # so playing the same action again starts it over
+	sprite.play(animation_name)
+	_is_stepping = false
+	gesture = &""
+
+
+## Plays a gesture (CharacterSheet.ATTACK) once, facing the way the character
+## faces. Unlike an action it doesn't hold the character: it shows instead of
+## standing or walking while the character keeps moving and turning, then the
+## gait comes back. Skipped during an action or a dodge roll; an action or a
+## roll that starts ends it. Playing it again starts it over.
+func play_gesture(gesture_name: StringName) -> void:
+	if not action.is_empty() or not gait in LOCOMOTION:
+		return
+	var animation_name: StringName = CharacterSheet.animation_name(gesture_name, facing)
+	if not _has_animation(animation_name):
+		return
+	gesture = gesture_name
+	animation = gesture_name
+	sprite.speed_scale = 1.0
+	sprite.stop()   # so a second swing starts over
 	sprite.play(animation_name)
 	_is_stepping = false
 
@@ -375,8 +419,11 @@ func _update_ground() -> void:
 
 
 func _on_sprite_animation_finished() -> void:
-	if not action.is_empty() and not _is_action_held:
-		stop_action()
+	if not action.is_empty():
+		if not _is_action_held:
+			stop_action()
+		return
+	gesture = &""
 
 
 ## Returns true if the sprite has baked frames with this animation. Before the
@@ -387,6 +434,30 @@ func _has_animation(animation_name: StringName) -> bool:
 			sprite != null and sprite.sprite_frames != null
 			and sprite.sprite_frames.has_animation(animation_name)
 	)
+
+
+## Faces facing_target if there's one (and it isn't right on top of the
+## character), else the way input steers, else keeps the facing.
+func _update_facing(input: Vector2) -> void:
+	if is_instance_valid(facing_target):
+		var toward: Vector2 = facing_target.global_position - global_position
+		if not toward.is_zero_approx():
+			facing = CharacterSheet.nearest_direction(toward)
+			return
+	if input != Vector2.ZERO:
+		facing = CharacterSheet.nearest_direction(input)
+
+
+## Keeps the gesture playing in the current facing: turning mid-swing goes on
+## from the same frame in the new direction.
+func _show_gesture() -> void:
+	var animation_name: StringName = CharacterSheet.animation_name(gesture, facing)
+	if sprite.animation == animation_name or not _has_animation(animation_name):
+		return
+	var frame: int = sprite.frame
+	var progress: float = sprite.frame_progress
+	sprite.play(animation_name)
+	sprite.set_frame_and_progress(frame, progress)
 
 
 ## Sets the gait step() chose.

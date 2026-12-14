@@ -1,13 +1,17 @@
 extends GymMechanic
 ## Shows the player through walls: a small circle with soft edges around the
 ## player, where walls that are in front of the player and higher than the
-## ground they stand on turn see-through. X turns it on and off. It stays off
-## while the player is in a building or its doorway.
+## ground they stand on turn see-through. Turned on and off in the cheat menu
+## (View → See-through circle). It stays off while the player is in a
+## building or its doorway.
 ##
 ## Works through GymMap.set_wall_materials(): wall shapes get this mechanic's
 ## shader, with one material per block height so the shader knows how high
 ## each wall is ("wall_level").
 
+## The cheat menu section and button (localization keys).
+const SECTION_KEY: StringName = &"gym.cheat.section.view"
+const CHEAT_KEY: StringName = &"gym.cheat.see_through"
 const SHADER_CODE: String = """
 shader_type canvas_item;
 
@@ -82,11 +86,6 @@ func _process(_delta: float) -> void:
 		material.set_shader_parameter(&"is_enabled", parameters[3])
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _get_pressed_key(event) == KEY_X:
-		_is_enabled = not _is_enabled
-
-
 func setup(new_context: GymContext) -> void:
 	super(new_context)
 	_is_enabled = is_on_at_start
@@ -95,8 +94,12 @@ func setup(new_context: GymContext) -> void:
 	context.map.set_wall_materials(_get_material)
 
 
-func get_help() -> String:
-	return LocalizationDB.localize(&"gym.help.see_through")
+func add_cheats(menu: CheatMenu) -> void:
+	menu.add_toggle(SECTION_KEY, CHEAT_KEY, _is_enabled, _set_enabled)
+
+
+func _set_enabled(is_enabled: bool) -> void:
+	_is_enabled = is_enabled
 
 
 func _get_material(level: int) -> Material:

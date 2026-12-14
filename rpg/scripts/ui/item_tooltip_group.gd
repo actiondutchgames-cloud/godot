@@ -50,15 +50,9 @@ func show_items(item: ItemData, equipped: ItemData = null, footer: String = "") 
 ## Places the group to the right of rect, or to its left if there's no room,
 ## top-aligned with it and kept inside bounds. All in the parent's space.
 func place_beside(rect: Rect2, bounds: Rect2) -> void:
-	var group_size := get_combined_minimum_size()
-	var x := rect.end.x + GAP
-	if x + group_size.x > bounds.end.x:
-		x = rect.position.x - GAP - group_size.x
-	position = ShapeUtils.keep_inside(Vector2(x, rect.position.y), group_size, bounds)
+	position = ShapeUtils.place_beside(rect, get_combined_minimum_size(), bounds, GAP)
 
 
 ## Places the group centred above point, kept inside bounds.
 func place_above(point: Vector2, bounds: Rect2) -> void:
-	var group_size := get_combined_minimum_size()
-	var top_left := point - Vector2(group_size.x * 0.5, group_size.y + GAP)
-	position = ShapeUtils.keep_inside(top_left, group_size, bounds)
+	position = ShapeUtils.place_above(point, get_combined_minimum_size(), bounds, GAP)

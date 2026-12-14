@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_skill"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/skill_kick.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"kick"
+name_key = &"skill.kick.name"
+description_key = &"skill.kick.description"
+icon = ExtResource("2_icon")
+use_sound = &"sfx_skill_kick"

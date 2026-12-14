@@ -20,7 +20,7 @@ const DEFAULT_LANGUAGE: StringName = &"en"
 ## list them. Adding one: a column in every table, then a code here.
 const LANGUAGES: Array[StringName] = [&"en", &"fr"]
 ## The tables in data/localization/, by file name without ".csv".
-const TABLES: Array[String] = ["ui", "items", "gym"]
+const TABLES: Array[String] = ["ui", "items", "skills", "gym"]
 ## Where Godot's importer puts a table's translation for one language.
 const TRANSLATION_PATH: String = "res://data/localization/%s.%s.translation"
 ## Each language's own name for itself ("Français"), shown in the settings.

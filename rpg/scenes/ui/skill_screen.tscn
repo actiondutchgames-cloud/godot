@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/skill_screen.gd" id="1_screen"]
+[ext_resource type="Script" path="res://scripts/ui/localized_label.gd" id="2_localized_label"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_window"]
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+bg_color = Color(0.168627, 0.168627, 0.270588, 0.97)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.352941, 0.352941, 0.501961, 1)
+shadow_color = Color(0.137255, 0.137255, 0.239216, 1)
+shadow_size = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inset"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.109804, 0.109804, 0.188235, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.290196, 0.290196, 0.431373, 1)
+
+[node name="SkillScreen" type="Control"]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_screen")
+open_sound = &"ui_skillbook_open"
+close_sound = &"ui_skillbook_close"
+
+[node name="Window" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_window")
+
+[node name="Layout" type="VBoxContainer" parent="Window"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Window/Layout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+script = ExtResource("2_localized_label")
+key = &"ui.skills.title"
+
+[node name="Page" type="PanelContainer" parent="Window/Layout"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_inset")
+
+[node name="Grid" type="GridContainer" parent="Window/Layout/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="BottomBar" type="HBoxContainer" parent="Window/Layout"]
+layout_mode = 2
+
+[node name="Previous" type="Button" parent="Window/Layout/BottomBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+focus_mode = 0
+text = "<"
+
+[node name="PageLabel" type="Label" parent="Window/Layout/BottomBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+clip_text = true
+
+[node name="Next" type="Button" parent="Window/Layout/BottomBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+focus_mode = 0
+text = ">"
+
+[node name="Tooltips" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

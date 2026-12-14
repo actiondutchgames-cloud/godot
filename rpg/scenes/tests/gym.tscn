@@ -84,6 +84,16 @@
 [ext_resource type="Script" path="res://scripts/characters/movement_sounds.gd" id="84_movement_sounds"]
 [ext_resource type="Script" path="res://scripts/components/quests/quest_sounds_component.gd" id="85_quest_sounds"]
 [ext_resource type="Script" path="res://scripts/audio/ambience_player.gd" id="86_ambience"]
+[ext_resource type="Script" path="res://scripts/components/combat/auto_attack_component.gd" id="87_auto_attack"]
+[ext_resource type="Script" path="res://scripts/network/combat_replicator.gd" id="88_combat_replicator"]
+[ext_resource type="Script" path="res://scripts/components/combat/attack_view.gd" id="89_attack_view"]
+[ext_resource type="Script" path="res://scripts/components/combat/attack_hud.gd" id="90_attack_hud"]
+[ext_resource type="Script" path="res://scripts/ui/combat_vignette.gd" id="91_combat_vignette"]
+[ext_resource type="Script" path="res://scripts/components/progression/skills_component.gd" id="100_skills"]
+[ext_resource type="Script" path="res://scripts/components/combat/hotbar_component.gd" id="101_hotbar"]
+[ext_resource type="Resource" path="res://data/skills/kick.tres" id="102_kick"]
+[ext_resource type="Script" path="res://scripts/tests/gym/mechanics/hud.gd" id="103_hud_mechanic"]
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="104_skill_data"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
 
@@ -153,6 +163,16 @@ equipment = NodePath("../Equipment")
 unique_name_in_owner = true
 script = ExtResource("51_quest_log")
 
+[node name="Skills" type="Node" parent="Map/Player"]
+unique_name_in_owner = true
+script = ExtResource("100_skills")
+starting_skills = Array[ExtResource("104_skill_data")]([ExtResource("102_kick")])
+
+[node name="Hotbar" type="Node" parent="Map/Player" node_paths=PackedStringArray("skills")]
+unique_name_in_owner = true
+script = ExtResource("101_hotbar")
+skills = NodePath("../Skills")
+
 [node name="Combat" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
 unique_name_in_owner = true
 script = ExtResource("53_combat")
@@ -161,6 +181,22 @@ character = NodePath("..")
 [node name="Dodge" type="Node" parent="Map/Player" node_paths=PackedStringArray("character")]
 script = ExtResource("83_dodge")
 character = NodePath("..")
+
+[node name="AutoAttack" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "equipment", "stats")]
+unique_name_in_owner = true
+script = ExtResource("87_auto_attack")
+character = NodePath("..")
+equipment = NodePath("../Equipment")
+stats = NodePath("../Stats")
+
+[node name="AttackView" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "auto_attack")]
+script = ExtResource("89_attack_view")
+character = NodePath("..")
+auto_attack = NodePath("../AutoAttack")
+
+[node name="AttackHud" type="Node2D" parent="Map/Player" node_paths=PackedStringArray("auto_attack")]
+script = ExtResource("90_attack_hud")
+auto_attack = NodePath("../AutoAttack")
 
 [node name="Look" type="Node" parent="Map/Player" node_paths=PackedStringArray("character", "equipment", "combat")]
 unique_name_in_owner = true
@@ -355,6 +391,14 @@ players = NodePath("../Replicator")
 world_root = NodePath("../../Map")
 local_player = NodePath("../../Map/Player")
 
+[node name="Combat" type="Node" parent="Network" node_paths=PackedStringArray("session", "players", "world_root", "local_attack", "local_stats")]
+script = ExtResource("88_combat_replicator")
+session = NodePath("..")
+players = NodePath("../Replicator")
+world_root = NodePath("../../Map")
+local_attack = NodePath("../../Map/Player/AutoAttack")
+local_stats = NodePath("../../Map/Player/Stats")
+
 [node name="Mechanics" type="Node" parent="."]
 unique_name_in_owner = true
 
@@ -382,6 +426,9 @@ script = ExtResource("15_interior_view")
 [node name="Inventory" type="Node" parent="Mechanics"]
 script = ExtResource("18_inventory_mechanic")
 
+[node name="Hud" type="Node" parent="Mechanics"]
+script = ExtResource("103_hud_mechanic")
+
 [node name="StatTraining" type="Node" parent="Mechanics"]
 script = ExtResource("33_stat_training")
 
@@ -397,6 +444,16 @@ script = ExtResource("56_combat_mechanic")
 [node name="UI" type="CanvasLayer" parent="."]
 layer = 2
 
+[node name="CombatVignette" type="ColorRect" parent="UI" node_paths=PackedStringArray("combat")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("91_combat_vignette")
+combat = NodePath("../../Map/Player/Combat")
+
 [node name="SafeArea" type="Control" parent="UI"]
 layout_mode = 3
 anchors_preset = 0
@@ -404,9 +461,9 @@ script = ExtResource("35_safe_area")
 
 [node name="Panel" type="VBoxContainer" parent="UI/SafeArea"]
 offset_left = 12.0
-offset_top = 8.0
+offset_top = 84.0
 offset_right = 812.0
-offset_bottom = 120.0
+offset_bottom = 196.0
 
 [node name="Status" type="Label" parent="UI/SafeArea/Panel"]
 unique_name_in_owner = true

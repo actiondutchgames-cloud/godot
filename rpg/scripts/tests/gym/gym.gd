@@ -25,8 +25,13 @@ extends Node2D
 ## (MovementSounds) ask the map what the ground is made of.
 ##
 ## Movement is read directly (MoveInput), with Space for a dodge roll (the
-## player's DodgeComponent). The help panel is a HelpLabel: the
-## toggle_help input action (`) hides or shows it.
+## player's DodgeComponent). The help panel is a HelpLabel.
+##
+## Cheat menu (owner, 2026-12-14): in the editor and debug builds the ` key
+## (toggle_cheat_menu) slides out the CheatMenu, with each mechanic's debug
+## actions as buttons (GymMechanic.add_cheats()) and a Help panel toggle;
+## the Gym has no debug keys. In a release build there is no cheat menu and
+## ` hides or shows the help panel as before.
 ##
 ## All text comes from LocalizationDB. The help panel and status line are
 ## rebuilt when the language changes (the pause menu's settings).
@@ -37,8 +42,18 @@ const CORE_HELP: Array[StringName] = [
 	&"gym.help.dodge",
 	&"gym.help.ramps",
 	&"gym.help.pause",
-	&"gym.help.toggle_help",
 ]
+## The last core help line: the cheat menu where it exists, else the help
+## toggle (localization keys).
+const CHEATS_HELP_KEY: StringName = &"gym.help.cheats"
+const TOGGLE_HELP_KEY: StringName = &"gym.help.toggle_help"
+## The cheat menu's scene, made only where cheats are allowed (CheatMenu).
+const CHEAT_MENU_PATH: String = "res://scenes/ui/cheat_menu.tscn"
+## Above the windows and their dim (layer 10), so it works with them open.
+const CHEAT_LAYER: int = 20
+## The cheat menu section of the Gym's own cheats (localization key).
+const GYM_CHEATS_KEY: StringName = &"gym.cheat.section.gym"
+const HELP_CHEAT_KEY: StringName = &"gym.cheat.help_panel"
 ## The status line with {fps}, {position}, {cell}, {level}, {elevation},
 ## {facing} and {animation} (localization key).
 const STATUS_KEY: StringName = &"gym.status"
@@ -53,6 +68,8 @@ var _active_mechanics: Array[GymMechanic] = []
 var _status_format: String = ""
 ## Whether the dodge key was down last frame (a roll starts on the press).
 var _was_dodge_held: bool = false
+## Null in a release build.
+var _cheat_menu: CheatMenu = null
 
 @onready var _map: GymMap = %Map
 @onready var _player: GridCharacter = %Player
@@ -87,6 +104,7 @@ func _ready() -> void:
 			_player, _map, _camera, _day_night, _weather, _sky, options, default_appearance)
 	context.rebake_player()
 	_set_up_mechanics(context)
+	_set_up_cheat_menu()
 	_update_text()
 	_camera.position = _player.position
 
@@ -201,6 +219,31 @@ func _set_up_mechanics(context: GymContext) -> void:
 		_active_mechanics.append(mechanic)
 
 
+## In the editor and debug builds: makes the cheat menu, on its own layer,
+## and lets each mechanic add its cheats. The menu takes the ` key from the
+## help panel, which gets a toggle in the menu instead.
+func _set_up_cheat_menu() -> void:
+	if not CheatMenu.is_allowed():
+		return
+	var layer := CanvasLayer.new()
+	layer.name = "CheatLayer"
+	layer.layer = CHEAT_LAYER
+	add_child(layer)
+	var area := SafeArea.new()
+	area.name = "SafeArea"
+	layer.add_child(area)
+	_cheat_menu = (load(CHEAT_MENU_PATH) as PackedScene).instantiate() as CheatMenu
+	area.add_child(_cheat_menu)
+	_help.reads_toggle_key = false
+	_cheat_menu.add_toggle(GYM_CHEATS_KEY, HELP_CHEAT_KEY, _help.visible, _on_help_toggled)
+	for mechanic: GymMechanic in _active_mechanics:
+		mechanic.add_cheats(_cheat_menu)
+
+
+func _on_help_toggled(is_on: bool) -> void:
+	_help.visible = is_on
+
+
 ## Shows the help panel (the core controls, then one line per mechanic) and
 ## looks up the status line, in the player's language.
 func _update_text() -> void:
@@ -208,6 +251,8 @@ func _update_text() -> void:
 	var help_lines: Array[String] = []
 	for key: StringName in CORE_HELP:
 		help_lines.append(LocalizationDB.localize(key))
+	help_lines.append(LocalizationDB.localize(
+			CHEATS_HELP_KEY if _cheat_menu != null else TOGGLE_HELP_KEY))
 	for mechanic: GymMechanic in _active_mechanics:
 		var help := mechanic.get_help()
 		if not help.is_empty():

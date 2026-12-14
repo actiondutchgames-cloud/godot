@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/cheat_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/ui/localized_label.gd" id="2_localized_label"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_drawer"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+bg_color = Color(0.168627, 0.168627, 0.270588, 0.97)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.352941, 0.352941, 0.501961, 1)
+shadow_color = Color(0.137255, 0.137255, 0.239216, 1)
+shadow_size = 2
+
+[node name="CheatMenu" type="Control"]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_menu")
+
+[node name="Drawer" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(260, 600)
+layout_mode = 0
+offset_left = 1280.0
+offset_top = 56.0
+offset_right = 1540.0
+offset_bottom = 656.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_drawer")
+
+[node name="Box" type="VBoxContainer" parent="Drawer"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Drawer/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.917647, 0.768627, 0.360784, 1)
+theme_override_font_sizes/font_size = 18
+script = ExtResource("2_localized_label")
+key = &"ui.cheats.title"
+
+[node name="Hint" type="Label" parent="Drawer/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.541176, 0.541176, 0.658824, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+script = ExtResource("2_localized_label")
+key = &"ui.cheats.hint"
+
+[node name="Scroll" type="ScrollContainer" parent="Drawer/Box"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Drawer/Box/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10

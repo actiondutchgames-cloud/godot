@@ -4,21 +4,46 @@ gym.help.dodge,Space / pad B: dodge roll (hits miss at its start),Espace / manet
 gym.help.ramps,Stairs lead up onto raised ground; walk off a grass-edged ledge to drop down,Les escaliers mènent en hauteur ; quittez un rebord herbeux pour descendre
 gym.help.pause,"Esc: pause menu (resume, multiplayer, settings, quit)","Échap : menu pause (reprendre, multijoueur, paramètres, quitter)"
 gym.help.toggle_help,`: hide / show this help,` : masquer / afficher cette aide
-gym.help.grid_overlay,G: grid overlay,G : grille
-gym.help.see_through,X: see-through circle,X : cercle transparent
-gym.help.look,R: random look   T: reset look,R : apparence aléatoire   T : apparence d'origine
-gym.help.actions,"U: jump   H: hit   hold V: crouch   K: die / get up   L: climb / stop","U : sauter   H : coup reçu   V maintenu : s'accroupir   K : mourir / se relever   L : grimper / arrêter"
+gym.help.cheats,`: cheat menu (debug builds),` : menu de triche (versions de débogage)
+gym.cheat.section.gym,Gym,Gym
+gym.cheat.help_panel,Help panel,Panneau d'aide
+gym.cheat.section.animations,Animations,Animations
+gym.cheat.jump,Play jump animation,Jouer l'animation de saut
+gym.cheat.hit,Play hit animation,Jouer l'animation de coup reçu
+gym.cheat.crouch,Crouch (hold),S'accroupir (maintenir)
+gym.cheat.die,Play die animation / get up,Jouer l'animation de mort / se relever
+gym.cheat.climb,Play climb animation / stop,Jouer l'animation d'escalade / arrêter
+gym.cheat.section.look,Look,Apparence
+gym.cheat.random_look,Random look,Apparence aléatoire
+gym.cheat.reset_look,Reset look,Apparence d'origine
+gym.cheat.section.view,View,Affichage
+gym.cheat.grid_overlay,Grid overlay,Grille
+gym.cheat.see_through,See-through circle,Cercle transparent
+gym.cheat.section.stats,Stats (level up),Statistiques (monter de niveau)
+gym.cheat.level_physical,Level up: Physical,Niveau : Physique
+gym.cheat.level_mental,Level up: Mental,Niveau : Mental
+gym.cheat.level_physical_ten,10 levels: Physical,10 niveaux : Physique
+gym.cheat.level_mental_ten,10 levels: Mental,10 niveaux : Mental
+gym.cheat.level_strength,Level up: Strength,Niveau : Force
+gym.cheat.level_constitution,Level up: Constitution,Niveau : Constitution
+gym.cheat.level_dexterity,Level up: Dexterity,Niveau : Dextérité
+gym.cheat.level_intelligence,Level up: Intelligence,Niveau : Intelligence
+gym.cheat.level_will,Level up: Will,Niveau : Volonté
+gym.cheat.level_faith,Level up: Faith,Niveau : Foi
+gym.cheat.section.time,Time of day,Heure du jour
+gym.cheat.time_speed,"Time speed (x1, x10, x60, stopped)","Vitesse du temps (x1, x10, x60, arrêté)"
+gym.cheat.time_backward,Hold: time backward,Maintenir : reculer le temps
+gym.cheat.time_forward,Hold: time forward,Maintenir : avancer le temps
+gym.cheat.section.weather,Weather,Météo
+gym.cheat.next_weather,"Next weather (by itself, clear, rain, fog)","Météo suivante (d'elle-même, dégagé, pluie, brouillard)"
 gym.help.interaction,"F: interact (open and close doors and gates, pick up items, talk to people)","F : interagir (ouvrir et fermer portes et portails, ramasser des objets, parler aux gens)"
-gym.help.inventory,"I/B: inventory, C/Tab: character (drag items, right-click to equip)","I/B : inventaire, C/Tab : personnage (glisser les objets, clic droit pour équiper)"
-gym.help.stat_training,P / M: level up into Physical / Mental (Shift: x{levels}). 1-6: into one substat once unlocked at {threshold} (debug),P / M : monter de niveau en Physique / Mental (Maj : x{levels}). 1-6 : dans une sous-statistique une fois débloquée à {threshold} (debug)
-gym.help.combat,"Walk up to the training dummy (north) to take out your weapon and shield, back away to put them away","Approchez-vous du mannequin d'entraînement (au nord) pour sortir votre arme et votre bouclier, éloignez-vous pour les ranger"
+gym.help.inventory,"I/B: inventory, C/Tab: character (drag items, right-click to equip), K: skills","I/B : inventaire, C/Tab : personnage (glisser les objets, clic droit pour équiper), K : compétences"
+gym.help.combat,"Training dummy (north): walk up to take out your weapons; right-click it to lock on and auto attack, right-click elsewhere to stop","Mannequin d'entraînement (au nord) : approchez-vous pour sortir vos armes ; clic droit dessus pour le cibler et attaquer automatiquement, clic droit ailleurs pour arrêter"
 gym.status,FPS {fps}   position {position}   cell {cell}   level {level} ({elevation})   facing {facing}   {animation},FPS {fps}   position {position}   case {cell}   niveau {level} ({elevation})   direction {facing}   {animation}
 gym.character_name,Adventurer,Aventurier
-gym.help.time_of_day,"N: time speed (x1, x10, x60, stopped)   hold , / .: scrub time (Shift: faster)","N : vitesse du temps (x1, x10, x60, arrêté)   , / . maintenu : faire défiler le temps (Maj : plus vite)"
 gym.time_of_day.day,Day {time} / {length}   {speed},Jour {time} / {length}   {speed}
 gym.time_of_day.night,Night {time} / {length}   {speed},Nuit {time} / {length}   {speed}
 gym.time_of_day.stopped,stopped,arrêté
-gym.help.weather,"J: weather (changes by itself, then held: clear, rain, fog)","J : météo (change d'elle-même, puis fixée : dégagé, pluie, brouillard)"
 gym.weather.auto,Weather: {weather} (changes by itself),Météo : {weather} (change d'elle-même)
 gym.weather.held,Weather: {weather} (held),Météo : {weather} (fixée)
 gym.npc.old_man.line_1,"Ah, a visitor. Don't mind me, I'm just here to prove this works.","Ah, un visiteur. Ne faites pas attention à moi, je suis juste là pour prouver que ça marche."
@@ -35,3 +60,4 @@ quest.lost_book.description,Find the old book lost across the river.,Retrouver l
 gym.npc.quest_giver.turn_in_1,My [item]old book[/item]! You found it!,Mon [item]vieux livre[/item] ! Vous l'avez retrouvé !
 gym.npc.quest_giver.turn_in_2,"[quest]The Lost Book[/quest] is done. Here, take this gold for your trouble.","[quest]Le Livre perdu[/quest] est terminé. Tenez, voici de l'or pour votre peine."
 gym.npc.quest_giver.done,Thanks again for finding my book.,Merci encore d'avoir retrouvé mon livre.
+gym.help.hud,"Hotbar (bottom): drag a skill from the skill book (K) onto it; click it or press 1-9, 0, -, = to use","Barre d'action (en bas) : glissez-y une compétence du livre (K) ; cliquez ou appuyez sur 1-9, 0, -, = pour l'utiliser"

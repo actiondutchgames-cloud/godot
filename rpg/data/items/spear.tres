@@ -15,3 +15,6 @@ damage = 5
 substat_bonuses = Dictionary[int, int]({0: 1})
 held_texture = ExtResource("3_held")
 draw_sound = &"sfx_weapon_draw_spear"
+attack_range = 66.0
+attack_speed = 2.4
+attack_effect = &"stab"

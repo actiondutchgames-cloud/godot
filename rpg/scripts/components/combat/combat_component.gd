@@ -10,6 +10,10 @@ extends CharacterComponent
 ## world props is their sort point a fixed height above the feet, so it's the
 ## distance between where they stand.
 ##
+## The level can also hold it engaged whatever the distance (hold()): in the
+## Gym, while the player is locked onto a target and auto attacking
+## (AutoAttackComponent), so the weapons stay out.
+##
 ## Targets are added by the level (add_target()); in the Gym, the training
 ## dummy. EquipmentLook takes the weapons out while engaged.
 ## Documentation/Combat.md.
@@ -25,6 +29,8 @@ signal engaged_changed(is_engaged: bool)
 @export var disengage_distance: float = 80.0
 
 var _is_engaged: bool = false
+## Engaged whatever the distance (hold()).
+var _is_held: bool = false
 var _targets: Array[Node2D] = []
 
 
@@ -34,6 +40,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _is_held:
+		return
 	# TODO: checks every target each frame. Fine for a few; with many enemies
 	# in a level, only look at those near the character (a spatial lookup).
 	var nearest: float = INF
@@ -48,6 +56,16 @@ func _process(_delta: float) -> void:
 ## Returns true while the character is engaged in combat.
 func is_engaged() -> bool:
 	return _is_engaged
+
+
+## Keeps the character engaged whatever the distance to its targets (true),
+## or lets the distances decide again (false).
+func hold(is_held: bool) -> void:
+	_is_held = is_held
+	if is_held:
+		_set_engaged(true)
+	elif _targets.is_empty():
+		_set_engaged(false)
 
 
 ## Adds something the character engages by walking up to it. Removed again
@@ -68,7 +86,8 @@ func remove_target(target: Node2D) -> void:
 	_targets.erase(target)
 	if _targets.is_empty():
 		set_process(false)
-		_set_engaged(false)
+		if not _is_held:
+			_set_engaged(false)
 
 
 func _set_engaged(is_now_engaged: bool) -> void:

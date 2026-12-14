@@ -9,6 +9,9 @@
 [ext_resource type="Script" path="res://scripts/components/network/remote_character_component.gd" id="7_remote"]
 [ext_resource type="Script" path="res://scripts/components/movement/dodge_component.gd" id="8_dodge"]
 [ext_resource type="Script" path="res://scripts/characters/movement_sounds.gd" id="9_movement_sounds"]
+[ext_resource type="Script" path="res://scripts/components/stats/stats_component.gd" id="10_stats"]
+[ext_resource type="Script" path="res://scripts/components/combat/auto_attack_component.gd" id="11_auto_attack"]
+[ext_resource type="Script" path="res://scripts/components/combat/attack_view.gd" id="12_attack_view"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_empty"]
 
@@ -36,6 +39,21 @@ elevation_view = NodePath("../Elevation")
 
 [node name="Equipment" type="Node" parent="."]
 script = ExtResource("5_equipment")
+
+[node name="Stats" type="Node" parent="." node_paths=PackedStringArray("equipment")]
+script = ExtResource("10_stats")
+equipment = NodePath("../Equipment")
+
+[node name="AutoAttack" type="Node" parent="." node_paths=PackedStringArray("character", "equipment", "stats")]
+script = ExtResource("11_auto_attack")
+character = NodePath("..")
+equipment = NodePath("../Equipment")
+stats = NodePath("../Stats")
+
+[node name="AttackView" type="Node" parent="." node_paths=PackedStringArray("character", "auto_attack")]
+script = ExtResource("12_attack_view")
+character = NodePath("..")
+auto_attack = NodePath("../AutoAttack")
 
 [node name="Look" type="Node" parent="." node_paths=PackedStringArray("character", "equipment")]
 script = ExtResource("6_look")
