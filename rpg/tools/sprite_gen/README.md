@@ -17,6 +17,7 @@ Python scripts that build the player customization parts (guide: `Documentation/
 | `build_gear.py` | Draws equipment on the character into `assets/sprites/characters/gear/`: a part-sheet-sized sheet per wearable item and a 3-column draw sheet per weapon and shield. Uses `build_parts.py`'s pieces. Overwrites them. See `Documentation/CharacterArt.md` → "Equipment on the character" |
 | `build_training_dummy.py` | Draws `assets/sprites/world/prop_training_dummy.png`. Overwrites it. See `Documentation/WorldArt.md` → "Training dummy" |
 | `build_item_icons.py` | Draws the placeholder 16×16 item icons into `assets/sprites/items/` (outline and shading added automatically). Overwrites them. See `Documentation/Items.md` |
+| `build_skill_icons.py` | Draws the placeholder 16×16 skill icons into `assets/sprites/skills/` (`skill_<id>.png`), with the item icons' outline and shading. Overwrites them. See `Documentation/Skills.md` |
 
 Run from the project folder:
 

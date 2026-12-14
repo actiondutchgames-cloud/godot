@@ -775,7 +775,9 @@ def hex_rgba(value):
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
 
 
-def build(name, overrides, text):
+def build(name, overrides, text, out_dir=OUT_DIR, prefix="item_"):
+    """Draws one icon from its pixel map and saves it as out_dir/<prefix><name>.png.
+    Skill icons use the same drawing (build_skill_icons.py)."""
     rows = [row for row in text.strip("\n").split("\n")]
     assert len(rows) == SIZE, f"{name}: {len(rows)} rows"
     for row in rows:
@@ -799,8 +801,7 @@ def build(name, overrides, text):
             is_right_edge = at(x + 1, y) != letter
             colour = shadow if (is_right_edge and shadow) else base
             image.putpixel((x, y), hex_rgba(colour))
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    art_lock.save(image, OUT_DIR / f"item_{name}.png")
+    art_lock.save(image, Path(out_dir) / f"{prefix}{name}.png")
 
 
 def main():

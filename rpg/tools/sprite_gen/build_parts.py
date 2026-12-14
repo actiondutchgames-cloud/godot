@@ -7,11 +7,16 @@ arms move; boots that show more under the shorter arms) also get <id>_grip.png, 
 with the grip pose (two_hand_grip), which Godot bakes while a two-handed weapon is out.
 
 
-Sheet layout (every part PNG): 50 columns x 5 rows of 32x32 frames.
+Sheet layout (every part PNG): 62 columns x 8 rows of 32x32 frames.
   columns: 0-3 idle | 4-11 walk | 12-19 run | 20-27 jump | 28-30 hit | 31-33 crouch | 34-37 climb | 38-43 die
-           | 44-49 roll (added 2026-12-12 at the end, so every older column kept its place)
+           | 44-49 roll (added 2026-12-12) | 50-53 attack (added 2026-12-13) | 54-57 ready (the combat
+           stance, added 2026-12-14) | 58-61 attack_off (the off hand's swing when dual wielding,
+           added 2026-12-14); all at the end, so every older column kept its place
   (ANIMS below; CharacterSheet.ANIMATIONS in Godot must match)
-  rows:    0 S | 1 SE | 2 E | 3 NE | 4 N   (SW, W, NW are mirrored in the engine)
+  rows:    0 S | 1 SE | 2 E | 3 NE | 4 N | 5 NW | 6 W | 7 SW   (CharacterSheet.DIRECTIONS order)
+           The west rows are their east twins (MIRROR_BASE) drawn flipped, but in SW and NW with
+           the weapon arm swapped first, so the weapon stays in the right hand (added 2026-12-14;
+           before, Godot mirrored the east rows and the weapon changed hands).
 Grey keys as before: 240 accent, 200 base, 120 shadow, 60 detail; navy outline, belt, buckle, glint fixed.
 
 Each frame is built from labelled pieces (head, torso, near arm, legs), then every part
@@ -28,10 +33,17 @@ import art_lock
 PROJECT = Path(__file__).resolve().parents[2]
 ROOT = str(PROJECT / "assets" / "sprites" / "characters" / "parts")
 W = 32
-DIRS = ["s", "se", "e", "ne", "n"]
+DIRS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
+# West views: drawn as their east twin, then flipped. In SW and NW the hands swap roles first
+# (HAND_SWAPPED), so after the flip the right hand still holds the weapon. W stays a plain mirror:
+# in profile the weapon points forward either way.
+MIRROR_BASE = {"nw": "ne", "w": "e", "sw": "se"}
+HAND_SWAPPED = ("nw", "sw")
 # (name, first column, frame count); must match CharacterSheet.ANIMATIONS in Godot
 ANIMS = [("idle", 0, 4), ("walk", 4, 8), ("run", 12, 8), ("jump", 20, 8), ("hit", 28, 3),
-         ("crouch", 31, 3), ("climb", 34, 4), ("die", 38, 6), ("roll", 44, 6)]
+         ("crouch", 31, 3), ("climb", 34, 4), ("die", 38, 6), ("roll", 44, 6), ("attack", 50, 4),
+         ("ready", 54, 4),
+         ("attack_off", 58, 4)]
 COLS = sum(n for _, _, n in ANIMS)
 NAVY = (0x23, 0x23, 0x3d, 255); BELT = (0x6b, 0x42, 0x26, 255); BUCK = (0xea, 0xc4, 0x5c, 255)
 GLINT = (0xff, 0xfb, 0xf0, 255)
@@ -338,14 +350,25 @@ def set_arm_length(g, cols, outline, d, raised=False):
     return g
 
 
-def two_hand_grip(g, d):
+def two_hand_grip(g, d, swapped=False):
     """Both hands on one weapon in front of the body (EquipmentLook: two-handed weapons out). In
     the front views the right arm (left on screen) keeps its pose and the left forearm crosses
     the hips under the belt, its hand next to the right one; the row under the forearm becomes
     an arm line. In the back views both forearms reach forward out of sight. In the side view the
-    near forearm is raised forward and the far hand shows just past it."""
+    near forearm is raised forward and the far hand shows just past it. swapped: the hands' roles
+    swapped (HAND_SWAPPED): in the front views the arm on the left of the screen crosses to the
+    one on the right."""
     g = [r[:] for r in g]
-    if d in ("s", "se"):
+    if d in ("s", "se") and swapped:
+        (cols, outline) = FRONT_ARMS[d][0]
+        elbow = min(cols)
+        hand = min(FRONT_ARMS[d][1][0]) - 1
+        for x in range(elbow, hand + 1):
+            g[24][x] = 'x' if x > hand - 2 else 'f'
+            g[25][x] = 'o' if x > hand - 2 or x < 11 else 'L'
+        g[24][outline] = g[25][outline] = 'o'
+        g[26][outline] = '.'
+    elif d in ("s", "se"):
         (cols, outline) = FRONT_ARMS[d][1]
         elbow = max(cols)
         for x in range(11, elbow + 1):
@@ -409,6 +432,9 @@ def leg(hip_x, foot_x, lift, width, toe, foot_rows=2):
 #   turn    (rolling) quarter turns clockwise of the finished frame about ROLL_PIVOT, 0 to 3,
 #           or "flip": upside down about ROLL_PIVOT (rolling toward or away from the viewer).
 #   view    draw this frame in another view's pose (rolling over toward the viewer shows the back).
+#   weapon  (attacking) how the main-hand weapon points in this frame: "held" (raised, as at
+#           rest), "out" (straight out) or "down"; build_gear.py adapts it to each weapon.
+#   off     the same for an off-hand weapon (dual wielding, the attack_off frames).
 # F(): ll / lr lift the left / right foot; al / ar change the left / right arm length (negative =
 #   hand up); spread moves both feet outward (crouch, landing); hands = (left, right) hands
 #   raised above the head: 0 no, 1 holding, 2 reaching (climbing).
@@ -417,14 +443,40 @@ def leg(hip_x, foot_x, lift, width, toe, foot_rows=2):
 
 
 def F(ll=0, lr=0, bob=0, al=0, ar=0, head=None, legs=0, spread=0, squint=False, hands=(0, 0), lie=None,
-      turn=0, view=None):
+      turn=0, view=None, weapon="held", off="held"):
     return dict(ll=ll, lr=lr, bob=bob, al=al, ar=ar, head=bob if head is None else head, legs=legs,
-                spread=spread, squint=squint, hands=hands, lie=lie, turn=turn, view=view)
+                spread=spread, squint=squint, hands=hands, lie=lie, turn=turn, view=view, weapon=weapon,
+                off=off)
 
 
-def S(nf=15, nl=0, ff=13, fl=0, bob=0, arm=0, lean=0, head=None, legs=0, squint=False, lie=None, turn=0):
+def S(nf=15, nl=0, ff=13, fl=0, bob=0, arm=0, lean=0, head=None, legs=0, squint=False, lie=None, turn=0,
+      weapon="held", off="held"):
     return dict(nf=nf, nl=nl, ff=ff, fl=fl, bob=bob, arm=arm, lean=lean, head=bob if head is None else head,
-                legs=legs, squint=squint, lie=lie, turn=turn, view=None)
+                legs=legs, squint=squint, lie=lie, turn=turn, view=None, weapon=weapon,
+                off=off)
+
+
+# An auto attack (added 2026-12-13): wind up with the weapon hand raised, strike with a small dip
+# forward, follow through, recover. main: the field of the weapon arm's length ("al" when the
+# right hand is on the left of the screen, S and SE; "ar" in NE and N).
+def ATTACK_F(main, hand="weapon"):
+    return [F(bob=-1, head=0, **{main: -2, hand: "held"}), F(bob=1, **{main: 1, hand: "out"}),
+            F(bob=1, head=2, **{main: 1, hand: "down"}), F()]
+
+
+# The off hand's attack when dual wielding (added 2026-12-14): the same swing with the other arm
+# (off: its arm field), moving the off-hand weapon (the pose's off field). In the side view that
+# arm is behind the body, so only the body moves.
+def ATTACK_OFF_F(off):
+    return ATTACK_F(off, "off")
+
+
+# Combat ready (added 2026-12-14, owner: a "combat ready" half crouch while in combat): knees
+# bent, feet apart, the weapon hand up a little, breathing low. Shown instead of idle while the
+# weapons are out. main: as for ATTACK_F.
+def READY_F(main):
+    return [F(bob=2, spread=1, **{main: -1}), F(bob=2, spread=1, **{main: -1}),
+            F(bob=1, head=2, spread=1, **{main: -1}), F(bob=1, spread=1, **{main: -1})]
 
 
 # A dodge roll's ball: squatted as low as the legs allow, head tucked, arms in, eyes shut.
@@ -494,6 +546,9 @@ FRONT = {
     # other way), land low, rise
     "roll": [F(bob=3, head=4, al=1, ar=1, spread=1), *(ROLL_BALL_F(turn=t) for t in (1, 2, 3)),
              F(bob=4, head=5, spread=1), F(bob=1, head=2)],
+    "attack": ATTACK_F("al"),
+    "ready": READY_F("al"),
+    "attack_off": ATTACK_OFF_F("ar"),
 }
 SIDE = {
     "idle": [S(), S(), S(bob=-1, head=0), S(bob=-1)],
@@ -515,6 +570,16 @@ SIDE = {
             S(squint=True, lie=0)],
     "roll": [S(16, 0, 12, 0, 3, lean=1, head=4), *(ROLL_BALL_S(turn=t) for t in (1, 2, 3)),
              S(17, 0, 11, 0, 4, lean=1, head=5), S(bob=1, head=2)],
+    # elbow drawn back and leaning away, then a step into the strike with the arm thrust forward
+    "attack": [S(14, 0, 13, 0, 0, arm=-2, lean=-1, weapon="held"),
+               S(18, 0, 11, 0, 0, arm=2, lean=1, weapon="out"),
+               S(18, 0, 11, 0, 1, arm=1, lean=1, head=2, weapon="down"), S(weapon="held")],
+    # the off arm is behind the body: a lean back, then a step into the strike
+    "attack_off": [S(14, 0, 13, 0, 0, lean=-1, off="held"), S(18, 0, 11, 0, 0, lean=1, off="out"),
+                   S(18, 0, 11, 0, 1, lean=1, head=2, off="down"), S()],
+    # half crouch, leaning in, the weapon arm forward
+    "ready": [S(17, 0, 11, 0, 2, arm=1, lean=1), S(17, 0, 11, 0, 2, arm=1, lean=1),
+              S(17, 0, 11, 0, 1, arm=1, lean=1, head=2), S(17, 0, 11, 0, 1, arm=1, lean=1)],
 }
 # Rolling straight toward the viewer (S) or away (N): no turning in the picture plane; the
 # middle frame is the other view's ball upside down (head at the bottom: the back shows
@@ -526,6 +591,12 @@ ROLL_TOWARD = {
 }
 # Poses that differ by direction: (animation, view) -> poses, instead of FRONT / SIDE.
 POSES_FOR = {("roll", d): poses for d, poses in ROLL_TOWARD.items()}
+# The weapon hand is on the right of the screen in the back views, and in SW and NW the other
+# arm before the flip (HAND_SWAPPED).
+for d, main in (("ne", "ar"), ("n", "ar"), ("sw", "ar"), ("nw", "al")):
+    POSES_FOR[("attack", d)] = ATTACK_F(main)
+    POSES_FOR[("ready", d)] = READY_F(main)
+    POSES_FOR[("attack_off", d)] = ATTACK_OFF_F("al" if main == "ar" else "ar")
 # Views that use another view's poses: climbing always shows the back, facing the ladder.
 VIEW_FOR = {"climb": "n"}
 
@@ -599,11 +670,19 @@ def skirt(d):
 
 class Frame:
     def __init__(self, d, anim, i, grip=False):
-        """grip: both hands on a two-handed weapon (two_hand_grip), except while climbing."""
-        d = VIEW_FOR.get(anim, d)
+        """grip: both hands on a two-handed weapon (two_hand_grip), except while climbing.
+        A west view (MIRROR_BASE) is drawn as its east twin (d) and flipped by finish();
+        view is the direction asked for."""
+        self.view = d
+        self.mirrored = d in MIRROR_BASE
+        self.hands_swapped = d in HAND_SWAPPED
+        p = POSES_FOR.get((anim, d))
+        d = VIEW_FOR.get(anim, MIRROR_BASE.get(d, d))
         grip = grip and anim != "climb"
         self.grip = grip
-        p = POSES_FOR.get((anim, d), (SIDE if d == "e" else FRONT)[anim])[i]
+        if p is None:
+            p = POSES_FOR.get((anim, d), (SIDE if d == "e" else FRONT)[anim])
+        p = p[i]
         d = p["view"] or d
         self.d = d
         self.turn = p["turn"]
@@ -612,10 +691,13 @@ class Frame:
         self.lean = p.get("lean", 0)
         self.squint = p["squint"]
         self.lie = p["lie"]
+        self.anim = anim
+        self.weapon_pose = p["weapon"]
+        self.off_pose = p["off"]
         legs = legs_for(d, p)
         torso = TORSO[d]
         if grip:
-            torso = two_hand_grip(torso, d)
+            torso = two_hand_grip(torso, d, self.hands_swapped)
         elif d == "e":
             torso = over(torso, side_arm(p["arm"]))
         else:
@@ -636,9 +718,14 @@ class Frame:
 
     def finish(self, g):
         """Applied to every part's finished grid: lays it down for lying frames, turns it for
-        rolling ones."""
+        rolling ones, and flips it for the west views."""
         g = g if self.lie is None else lie_down(g, self.lie)
-        return shift(roll_turn(g, self.turn), dy=self.turn_drop) if self.turn else g
+        g = shift(roll_turn(g, self.turn), dy=self.turn_drop) if self.turn else g
+        return self.flip(g)
+
+    def flip(self, g):
+        """g mirrored left to right in the west views (any grid size, the frame centred)."""
+        return [row[::-1] for row in g] if self.mirrored else g
 
     # body: everything in skin
     def body(self):

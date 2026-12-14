@@ -1,4 +1,4 @@
-"""Builds every placeholder sound in the game: footsteps, doors, weapons, UI, weather ambience.
+"""Builds every placeholder sound in the game: footsteps, doors, weapons, skills, UI, weather ambience.
 
 Run from anywhere:  python tools/sound_gen/build_sounds.py [part_of_a_name ...]
 With names, only the sounds whose file name contains one of them are rebuilt
@@ -253,6 +253,40 @@ def stow(r, i):
     return out
 
 
+# --- Attacks --------------------------------------------------------------------------------
+
+def weapon_swing(r, i):
+    """An auto attack: a short, sharp whoosh of a weapon cutting the air."""
+    air = whoosh(0.22, r, 500 + 200 * i, 5000 - 500 * i, 0.4)
+    out = s.silence(0.3)
+    s.place(out, air, 0.0)
+    return out
+
+
+def hit_straw(r, i):
+    """A weapon striking a straw training dummy: a dull thump and a dry straw rustle."""
+    thump = s.sine(s.exp_sweep(150 - 15 * i, 70, 0.12)) * s.decay(0.12, 0.03)
+    body = s.knock([120, 260, 470], 0.18, 0.03, r, click=0.4)
+    straw = s.one_shot_filter(s.white(0.16, r), "band", 1500, 6000) * s.decay(0.16, 0.04)
+    return s.mix(thump * 0.8, body * 0.6, straw * 0.5)
+
+
+# --- Skills ------------------------------------------------------------------------------------
+
+def skill_kick(r, i):
+    """Kick: a quick leg whoosh, a cloth snap and a solid boot thud at the end."""
+    air = whoosh(0.2, r, 500 + 100 * i, 3500, 0.55)
+    snap = s.one_shot_filter(s.white(0.05, r), "band", 600, 2500) * s.decay(0.05, 0.01)
+    thud = s.sine(s.exp_sweep(170 - 15 * i, 60, 0.14)) * s.decay(0.14, 0.03)
+    body = s.knock([150, 330], 0.14, 0.025, r, click=0.7)
+    out = s.silence(0.4)
+    s.place(out, air, 0.0, 0.8)
+    s.place(out, snap, 0.1, 0.4)
+    s.place(out, thud, 0.17, 0.9)
+    s.place(out, body, 0.17, 0.6)
+    return out
+
+
 # --- Doors and gates ---------------------------------------------------------------------------
 # A door: a deep hinge creak and a heavy wooden thud when it shuts. A gate: a metal latch
 # clink and the lighter rattle of a fence panel, so the two never sound alike.
@@ -423,6 +457,72 @@ def ui_character_open(r, i):
 
 def ui_character_close(r, i):
     return ui_book(r, False)
+
+
+def ui_skillbook(r, opening):
+    """The skill book: a heavy tome. Opening: a leather creak, a soft thump of the cover
+    landing and a low magical shimmer. Closing: pages falling shut, a deep clap, a fading chime."""
+    creak = s.one_shot_filter(s.white(0.18, r), "band", 200, 900) * s.swell(0.18, 0.6) * 0.5
+    thump = s.knock([110, 240], 0.2, 0.03, r, click=0.5)
+    out = s.silence(0.75)
+    if opening:
+        s.place(out, creak, 0.0)
+        s.place(out, thump, 0.14, 0.8)
+        for k, m in enumerate((64, 71, 76)):
+            s.place(out, s.note(m, 0.5, "bell"), 0.16 + k * 0.06, 0.18)
+        return out
+    pages = s.one_shot_filter(s.white(0.14, r), "band", 900, 6000) * s.swell(0.14, 0.6) * 0.5
+    s.place(out, pages, 0.0)
+    s.place(out, s.knock([90, 200], 0.22, 0.03, r, click=1.0), 0.12)
+    for k, m in enumerate((76, 71, 64)):
+        s.place(out, s.note(m, 0.45, "bell"), 0.14 + k * 0.06, 0.12)
+    return out
+
+
+def ui_skillbook_open(r, i):
+    return ui_skillbook(r, True)
+
+
+def ui_skillbook_close(r, i):
+    return ui_skillbook(r, False)
+
+
+def ui_page_turn(r, i):
+    """One page turned: a quick papery swish that brightens as the page flips over."""
+    swish = s.lowpass_sweep(s.white(0.16, r), 1200, 7000)
+    swish = s.one_shot_filter(swish, "high", 700) * s.swell(0.16, 0.55, 1.5)
+    flick = s.one_shot_filter(s.white(0.02, r), "high", 3000) * s.decay(0.02, 0.004) * 0.4
+    return s.mix(swish, s.place(s.silence(0.16), flick, 0.12))
+
+
+def ui_skill_place(r, i):
+    """A skill set on the hotbar: a soft slot click with a little rising chime."""
+    tap = s.knock([400, 900], 0.1, 0.015, r, click=0.6)
+    out = s.silence(0.3)
+    s.place(out, tap, 0.0, 0.7)
+    s.place(out, s.note(79, 0.25, "bell"), 0.02, 0.25)
+    s.place(out, s.note(84, 0.25, "bell"), 0.07, 0.2)
+    return out
+
+
+def ui_cheat_menu(r, opening):
+    """The cheat menu sliding out from the side (or back in): a short airy slide and a tick
+    as it stops. A slightly electronic, 'debug' colour so it never sounds like a game menu."""
+    slide = whoosh(0.16, r, 800, 5000, 0.6 if opening else 0.3)
+    blip = s.square(s.exp_sweep(900 if opening else 1300, 1300 if opening else 900, 0.05), duty=0.3)
+    blip = blip * s.decay(0.05, 0.012) * 0.25
+    out = s.silence(0.24)
+    s.place(out, slide * 0.7, 0.0)
+    s.place(out, blip, 0.14 if opening else 0.0)
+    return out
+
+
+def ui_cheat_open(r, i):
+    return ui_cheat_menu(r, True)
+
+
+def ui_cheat_close(r, i):
+    return ui_cheat_menu(r, False)
 
 
 def ui_item_lift(r, i):
@@ -622,6 +722,9 @@ SOUNDS = [
     ("sfx", "sfx_weapon_draw_magic", 1, draw_magic, False),
     ("sfx", "sfx_weapon_draw_shield", 1, draw_shield, False),
     ("sfx", "sfx_weapon_stow", 2, stow, False),
+    ("sfx", "sfx_weapon_swing", 3, weapon_swing, False),
+    ("sfx", "sfx_hit_straw", 3, hit_straw, False),
+    ("sfx", "sfx_skill_kick", 2, skill_kick, False),
     ("sfx", "sfx_door_open", 2, door_open, False),
     ("sfx", "sfx_door_close", 2, door_close, False),
     ("sfx", "sfx_gate_open", 2, gate_open, False),
@@ -637,6 +740,12 @@ SOUNDS = [
     ("ui", "ui_inventory_close", 1, ui_inventory_close, False),
     ("ui", "ui_character_open", 1, ui_character_open, False),
     ("ui", "ui_character_close", 1, ui_character_close, False),
+    ("ui", "ui_skillbook_open", 1, ui_skillbook_open, False),
+    ("ui", "ui_skillbook_close", 1, ui_skillbook_close, False),
+    ("ui", "ui_page_turn", 2, ui_page_turn, False),
+    ("ui", "ui_skill_place", 1, ui_skill_place, False),
+    ("ui", "ui_cheat_open", 1, ui_cheat_open, False),
+    ("ui", "ui_cheat_close", 1, ui_cheat_close, False),
     ("ui", "ui_item_lift", 1, ui_item_lift, False),
     ("ui", "ui_item_place", 1, ui_item_place, False),
     ("ui", "ui_equip", 2, ui_equip, False),

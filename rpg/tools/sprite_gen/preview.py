@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 PARTS = HERE.parents[1] / "assets" / "sprites" / "characters" / "parts"
 EFFECTS = HERE.parents[1] / "assets" / "sprites" / "effects"
 # Must match CharacterSheet.ANIMATIONS (fps) and STEP_FRAMES in Godot.
-FPS = {"idle": 4, "walk": 16, "run": 24, "jump": 12, "hit": 10, "crouch": 12, "climb": 6, "die": 8, "roll": 20}
+FPS = {"idle": 4, "walk": 16, "run": 24, "jump": 12, "hit": 10, "crouch": 12, "climb": 6, "die": 8, "roll": 20, "attack": 16, "ready": 4}
 STEP_FRAMES = [0, 4]
 OUT = HERE / "previews"
 DRAW_ORDER = {"body": 0, "trousers": 10, "none": 10, "skirt": 25, "footwear": 20, "tops": 30, "eyes": 40, "hair": 50}
@@ -64,14 +64,8 @@ def bake(hair="short", hc="brown", eyes="plain", skin="light", top="tunic", tc="
 
 
 def full8(sheet):
-    """5 drawn rows -> 8 rows (s, se, e, ne, n, nw, w, sw), mirroring like the Godot baker."""
-    out = Image.new("RGBA", (sheet.width, W * 8), (0, 0, 0, 0))
-    out.paste(sheet, (0, 0))
-    for r, src in ((5, 3), (6, 2), (7, 1)):
-        for c in range(sheet.width // 32):
-            fr = sheet.crop((c * 32, src * 32, c * 32 + 32, src * 32 + 32)).transpose(Image.FLIP_LEFT_RIGHT)
-            out.paste(fr, (c * 32, r * 32))
-    return out
+    """The 8 rows (s, se, e, ne, n, nw, w, sw). Part sheets hold all 8 since 2026-12-14."""
+    return sheet
 
 
 def animate(sheets, bg, scale=3, tick_ms=20, length_ms=1000):

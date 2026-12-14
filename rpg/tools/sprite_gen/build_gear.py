@@ -5,21 +5,25 @@ Writes assets/sprites/characters/gear/ (overwrites, through art_lock). See
 Documentation/CharacterArt.md -> "Equipment on the character".
 
 Sheets per item:
-  char_gear_<item id>.png       worn items (not weapons or shields): 50 columns x 5 rows of 32x32,
-                                exactly the part sheet grid (build_parts.py ANIMS, rows S, SE, E,
-                                NE, N). Godot bakes it into the character's frames like a
+  char_gear_<item id>.png       worn items (not weapons or shields): 62 columns x 8 rows of 32x32,
+                                exactly the part sheet grid (build_parts.py ANIMS and DIRS). Godot bakes it into the character's frames like a
                                 customization part, so it follows every pose of every animation.
   char_gear_<item id>_grip.png  the same with both hands on a two-handed weapon (build_parts.py
                                 Frame grip), for worn items whose look changes that way (sleeves,
                                 gloves). Baked instead while a two-handed weapon is out.
-  char_gear_<item id>_held.png  weapons and shields: 53 columns x 5 rows of 64x64 (HELD), the
+  char_gear_<item id>_held.png  weapons and shields: 65 columns x 8 rows of 64x64 (HELD), the
                                 character's 32x32 frame in the middle, so long weapons have room.
-                                Columns 0-49: the item in the hand in each of the character's
-                                frames (in both hands for TWO_HANDED items). Columns 50-52: taking
-                                it out, over the idle pose; putting it away plays them backwards.
-                                (Before the roll was added on 2026-12-12 these were 0-43 and 44-46.)
-                                Godot draws it over the character, or behind it in the NE and N
-                                rows (EquipmentLook.BEHIND_ROWS).
+                                Columns 0-61: the item in the hand in each of the character's
+                                frames (in both hands for TWO_HANDED items; swung or thrust in the
+                                attack frames, ATTACK_STYLES, OFF_ATTACK_STYLES). Columns 62-64:
+                                taking it out, over
+                                the idle pose; putting it away plays them backwards. (Before the
+                                roll was added on 2026-12-12 these were 0-43 and 44-46; before the
+                                attack on 2026-12-13, 0-49 and 50-52; before the ready stance on
+                                2026-12-14, 0-53 and 54-56; before the off-hand attack the same day,
+                                0-57 and 58-60.)
+                                Godot draws it over the character, or behind it in the NE, N and
+                                NW rows (EquipmentLook.BEHIND_ROWS).
 
 Every frame is cut from the same labelled pieces build_parts.py uses (Frame), so a cap sits on
 the head however it bobs, a sword stays in the hand however the arm swings, and lying frames are
@@ -32,9 +36,9 @@ line_weapon(), which finds the hand in each frame and lays the pattern along the
 weapon points from it; two-handed ones are also in TWO_HANDED_POSES (how they're held).
 
 Held weapons: the main hand is the character's right hand (left on screen in the S and SE
-views, the near hand in E, right on screen in NE and N); the shield is on the left arm. West
-views are mirrored in the engine, so there the hands swap, like everything lopsided
-(CharacterArt.md -> Directions).
+views, the near hand in E, right on screen in NE and N); the shield is on the left arm. The west
+rows are flipped copies of the east ones, but in SW and NW drawn with the hands swapped first
+(main_side(), off_side()), so the weapon stays in the right hand (CharacterArt.md -> Directions).
 """
 import math
 from pathlib import Path
@@ -140,9 +144,25 @@ def hand_pixels(f, side):
     return out
 
 
-# Which hand (side of the screen) holds the main hand and off hand item in each drawn view.
+# Which hand (side of the screen) holds the main hand and off hand item in each drawn view
+# (Frame.d). Ask main_side() and off_side(), which swap them in the SW and NW frames.
 MAIN_SIDE = {"s": 'l', "se": 'l', "e": 'any', "ne": 'r', "n": 'r'}
 OFF_SIDE = {"s": 'r', "se": 'r', "e": None, "ne": 'l', "n": 'l'}
+OTHER_SIDE = {'l': 'r', 'r': 'l'}
+
+
+def main_side(f):
+    """The side of the screen of the hand holding the main-hand item in a frame, before the west
+    views' flip: in SW and NW the other hand (build_parts.HAND_SWAPPED), so after the flip it's
+    still the character's right hand."""
+    side = MAIN_SIDE[f.d]
+    return OTHER_SIDE.get(side, side) if f.hands_swapped else side
+
+
+def off_side(f):
+    """The same for the off hand (the shield)."""
+    side = OFF_SIDE[f.d]
+    return OTHER_SIDE.get(side, side) if f.hands_swapped else side
 # Views where the shield shows its back (the strap side) and the hand is in front of it.
 BACK_VIEWS = ("n", "ne")
 
@@ -153,9 +173,11 @@ def grip(f, side):
     character's side (raised over the head while climbing)."""
     pixels = hand_pixels(f, side)
     if not pixels:
-        if f.grip and f.d in BACK_VIEWS and side == MAIN_SIDE[f.d]:
+        if f.grip and f.d in BACK_VIEWS and side == main_side(f):
             # both hands on a two-handed weapon in front of the body, out of sight: the weapon
             # is held where the right forearm goes forward (and drawn behind the body)
+            if side == 'l':
+                return min(FRONT_ARMS[f.d][0][0]), 23 + f.bob, -1
             return max(FRONT_ARMS[f.d][1][0]), 23 + f.bob, 1
         return None
     if side == 'l':
@@ -217,8 +239,9 @@ def without(g, pixels):
 
 def held_finish(f, g):
     """Frame.finish for a held canvas: lays it down for lying frames, turned about the frame's
-    middle like the body (build_parts.lie_down), and turns it for rolling frames like the body
-    (build_parts.roll_turn, about the same point of the character's frame)."""
+    middle like the body (build_parts.lie_down), turns it for rolling frames like the body
+    (build_parts.roll_turn, about the same point of the character's frame), and flips it for the
+    west views (Frame.flip)."""
     if f.turn:
         pivot = (ROLL_PIVOT[0] + PAD, ROLL_PIVOT[1] + PAD)
         turned = roll_turn(g, f.turn, pivot)
@@ -227,9 +250,9 @@ def held_finish(f, g):
         for y in range(size):
             if 0 <= y - f.turn_drop < size:
                 out[y] = turned[y - f.turn_drop][:]
-        return out
+        return f.flip(out)
     if f.lie is None:
-        return g
+        return f.flip(g)
     size = len(g)
     turned = [[g[x][size - 1 - y] for x in range(size)] for y in range(size)]
     dx, dy = LIE_SHIFT[0], LIE_SHIFT[1] + f.lie
@@ -238,7 +261,7 @@ def held_finish(f, g):
         for x in range(size):
             if 0 <= y - dy < size and 0 <= x - dx < size:
                 out[y][x] = turned[y - dy][x - dx]
-    return out
+    return f.flip(out)
 
 
 # ------------------------------------------------------------------ worn armour
@@ -375,7 +398,7 @@ SIDE_BLADE = {"held": (0.894, -0.447), "out": (1.0, 0.0), "down": (0.707, 0.707)
 
 def blade(f, pose, length, metal, tip, glint=False):
     """A sword or dagger in the main hand: pommel, guard across the blade, blade, tip."""
-    hand = grip(f, MAIN_SIDE[f.d])
+    hand = grip(f, main_side(f))
     if hand is None:
         return canvas()
     gx, gy, out = hand
@@ -394,7 +417,7 @@ def blade(f, pose, length, metal, tip, glint=False):
     if f.d != "e":
         # Pommel under the fist, on the inner side.
         put(g, gx - out, gy + 1, 'G')
-    hand_px = hand_pixels(f, MAIN_SIDE[f.d])
+    hand_px = hand_pixels(f, main_side(f))
     return outline(without(g, hand_px), keep_clear=hand_px)
 
 
@@ -449,7 +472,7 @@ def shield(f, pose, glint=False, front=SHIELD_FRONT, back=SHIELD_BACK, side=("W"
             put(g, front + 2, top + 1, 'w')
         silhouette = {(x, y) for y in range(W) for x in range(W) if lab[y][x] != '.'}
         return outline(g, keep_clear=silhouette)
-    hand = grip(f, OFF_SIDE[f.d])
+    hand = grip(f, off_side(f))
     if hand is None:
         return canvas()
     gx, gy, _ = hand
@@ -465,7 +488,7 @@ def shield(f, pose, glint=False, front=SHIELD_FRONT, back=SHIELD_BACK, side=("W"
     if glint:
         put(g, gx, top + 3, 'w')
     if f.d in BACK_VIEWS:
-        hand_px = hand_pixels(f, OFF_SIDE[f.d])
+        hand_px = hand_pixels(f, off_side(f))
         return outline(without(g, hand_px), keep_clear=hand_px)
     return outline(g)
 
@@ -816,7 +839,7 @@ SIDE_BLADE = {"held": (0.894, -0.447), "out": (1.0, 0.0), "down": (0.707, 0.707)
 
 def blade(f, pose, length, metal, tip, glint=False):
     """A sword or dagger in the main hand: pommel, guard across the blade, blade, tip."""
-    hand = grip(f, MAIN_SIDE[f.d])
+    hand = grip(f, main_side(f))
     if hand is None:
         return canvas()
     gx, gy, out = hand
@@ -835,7 +858,7 @@ def blade(f, pose, length, metal, tip, glint=False):
     if f.d != "e":
         # Pommel under the fist, on the inner side.
         put(g, gx - out, gy + 1, 'G')
-    hand_px = hand_pixels(f, MAIN_SIDE[f.d])
+    hand_px = hand_pixels(f, main_side(f))
     return outline(without(g, hand_px), keep_clear=hand_px)
 
 
@@ -890,7 +913,7 @@ def shield(f, pose, glint=False, front=SHIELD_FRONT, back=SHIELD_BACK, side=("W"
             put(g, front + 2, top + 1, 'w')
         silhouette = {(x, y) for y in range(W) for x in range(W) if lab[y][x] != '.'}
         return outline(g, keep_clear=silhouette)
-    hand = grip(f, OFF_SIDE[f.d])
+    hand = grip(f, off_side(f))
     if hand is None:
         return canvas()
     gx, gy, _ = hand
@@ -906,7 +929,7 @@ def shield(f, pose, glint=False, front=SHIELD_FRONT, back=SHIELD_BACK, side=("W"
     if glint:
         put(g, gx, top + 3, 'w')
     if f.d in BACK_VIEWS:
-        hand_px = hand_pixels(f, OFF_SIDE[f.d])
+        hand_px = hand_pixels(f, off_side(f))
         return outline(without(g, hand_px), keep_clear=hand_px)
     return outline(g)
 
@@ -1272,8 +1295,8 @@ def line_weapon(f, pose, spec, side, glint=False, poses=SWUNG):
     the tip down to the butt, all the same width and centred on the shaft; a row starting with
     '-' (a cross-guard) is laid across the weapon instead of along it. The grip row sits in the
     fist. Columns right of the centre face away from the body (an axe blade, a bow's back).
-    side: MAIN_SIDE or OFF_SIDE."""
-    hand_side = side[f.d]
+    side: main_side or off_side."""
+    hand_side = side(f)
     if hand_side is None:
         return canvas()
     hand = grip(f, hand_side)
@@ -1341,8 +1364,8 @@ WEAPONS = {
 UPRIGHT_WEAPONS = ("spear", "greatspear", "staff", "polearm")
 
 
-def weapon(name, side=MAIN_SIDE):
-    """The drawing function of a weapon in WEAPONS, in the main hand or (side=OFF_SIDE) the off
+def weapon(name, side=main_side):
+    """The drawing function of a weapon in WEAPONS, in the main hand or (side=off_side) the off
     hand."""
     poses = TWO_HANDED_POSES.get(name, UPRIGHT if name in UPRIGHT_WEAPONS else SWUNG)
 
@@ -1353,9 +1376,9 @@ def weapon(name, side=MAIN_SIDE):
 
 def throwing_daggers(f, pose="held", glint=False):
     """Two small knives fanned out in the hand."""
-    first = line_weapon(f, pose, WEAPONS["throwing_dagger"], MAIN_SIDE, glint)
+    first = line_weapon(f, pose, WEAPONS["throwing_dagger"], main_side, glint)
     fanned = {"held": "out", "out": "down", "down": "down"}[pose]
-    second = line_weapon(f, fanned, WEAPONS["throwing_dagger"], MAIN_SIDE)
+    second = line_weapon(f, fanned, WEAPONS["throwing_dagger"], main_side)
     return [[a if a not in '.o' else (b if b != '.' else a) for a, b in zip(ra, rb)]
             for ra, rb in zip(first, second)]
 
@@ -1370,13 +1393,27 @@ BOW_SIDE = [(-8, -1), (-7, 0), (-6, 1), (-5, 1), (-4, 2), (-3, 2), (-2, 2), (-1,
             (1, 2), (2, 1), (3, 1), (4, 0)]
 
 
+def draw_line(g, start, end, ch, lab=None):
+    """Puts ch on the pixels from start to end (frame coordinates), skipping pixels where the
+    character's labels lab show (so a string passes behind the head)."""
+    (x0, y0), (x1, y1) = start, end
+    steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+    for i in range(steps + 1):
+        x, y = x0 + rnd((x1 - x0) * i / steps), y0 + rnd((y1 - y0) * i / steps)
+        if lab is not None and 0 <= x < W and 0 <= y < W and lab[y][x] != '.':
+            continue
+        if get(g, x, y) == '.':
+            put(g, x, y, ch)
+
+
 def bow(f, pose="held", glint=False):
     """A wooden bow. Held: upright in the hand, its tips curving (the string shows in the side
-    view, where the bow is seen from the side). Taking it out: a straight bar pointing down,
-    then out."""
-    if pose != "held":
-        return line_weapon(f, pose, WEAPONS["bow_line"], MAIN_SIDE, glint)
-    hand_side = MAIN_SIDE[f.d]
+    view, where the bow is seen from the side). "aim": drawn, the string pulled back to a nocked
+    arrow (BOW_POSES); "loose": just shot, the string straight again. Taking it out: a straight
+    bar pointing down, then out."""
+    if pose not in ("held", "aim", "loose"):
+        return line_weapon(f, pose, WEAPONS["bow_line"], main_side, glint)
+    hand_side = main_side(f)
     hand = grip(f, hand_side)
     if hand is None:
         return canvas()
@@ -1390,16 +1427,34 @@ def bow(f, pose="held", glint=False):
             put(g, gx + dx, gy + dy, 'W')
         ends = (gy + shape[0][0], gy + shape[-1][0])
         put(g, gx + shape[0][1], ends[0], 'Z'); put(g, gx + shape[-1][1], ends[1], 'Z')
-        for y in range(ends[0] + 1, ends[1]):
-            if 0 <= y < W and lab[y][string_x] == '.' and get(g, string_x, y) == '.':
-                put(g, string_x, y, 'Z')
+        if pose == "aim":
+            # pulled back past the hand to the cheek, an arrow along it pointing forward
+            nock = (gx - 5, gy - 2)
+            for x in range(nock[0] + 1, gx + 5):
+                put(g, x, nock[1], 'W')
+            put(g, gx + 5, nock[1], 'H')
+            draw_line(g, (gx + shape[0][1], ends[0] + 1), nock, 'Z', lab)
+            draw_line(g, nock, (gx + shape[-1][1], ends[1] - 1), 'Z', lab)
+        else:
+            for y in range(ends[0] + 1, ends[1]):
+                if 0 <= y < W and lab[y][string_x] == '.' and get(g, string_x, y) == '.':
+                    put(g, string_x, y, 'Z')
     else:
         for dy, dx in BOW_FRONT:
             put(g, gx + out * dx, gy + dy, 'W')
         string_x = gx + out * BOW_FRONT[0][1]
-        for y in range(gy + BOW_FRONT[0][0], gy + BOW_FRONT[-1][0] + 1):
-            if get(g, string_x, y) == '.':
-                put(g, string_x, y, 'Z')
+        top, bottom = gy + BOW_FRONT[0][0], gy + BOW_FRONT[-1][0]
+        if pose == "aim":
+            # seen from the front the pull is toward the viewer: the string bends in a pixel,
+            # and the arrow's head shows at the grip
+            nock = (string_x - out, gy - 1)
+            draw_line(g, (string_x, top), nock, 'Z')
+            draw_line(g, nock, (string_x, bottom), 'Z')
+            put(g, gx, gy - 1, 'H')
+        else:
+            for y in range(top, bottom + 1):
+                if get(g, string_x, y) == '.':
+                    put(g, string_x, y, 'Z')
     if glint:
         put(g, gx + (2 if f.d == "e" else 0), gy - 4, 'w')
     hand_px = hand_pixels(f, hand_side)
@@ -1485,8 +1540,8 @@ WORN = {
     # Off hand (2026-12-12). The off-hand dagger and wand are the main-hand ones in the other hand.
     "shield": steel_shield,
     "spellbook": spellbook,
-    "offhand_dagger": weapon("dagger", OFF_SIDE),
-    "offhand_wand": weapon("wand", OFF_SIDE),
+    "offhand_dagger": weapon("dagger", off_side),
+    "offhand_wand": weapon("wand", off_side),
 }
 # Weapons: their draw_texture columns, in order (taking it out). Main hand: pointing down from the
 # hip, straight out, then up into the held pose with a glint. Shield: edge-on, turning, then full
@@ -1502,6 +1557,41 @@ DRAW_POSES.update({item: DRAW_POSES["iron_sword"] for item in (
     "mace", "greatmace", "staff", "wand", "polearm", "bow", "throwing_daggers", "offhand_dagger",
     "offhand_wand")})
 DRAW_POSES.update({item: DRAW_POSES["wooden_shield"] for item in ("shield", "spellbook")})
+
+
+# Weapons that attack (main hand): how each kind follows the attack frames (build_parts.py ATTACK_F,
+# a frame's weapon_pose). Slashing weapons sweep from raised to out to down; stabbing ones thrust
+# straight out and hold it ("down" becomes "out"); the bow stays drawn while the body moves.
+# Must match each item's attack_effect in data/items/ (slash or stab). Off-hand items always hold.
+ATTACK_POSE_MAPS = {"slash": {}, "stab": {"down": "out"}}
+ATTACK_STYLES = {
+    **{item: "slash" for item in ("iron_sword", "shortsword", "longsword", "greatsword", "club",
+                                  "greatclub", "mace", "greatmace", "staff")},
+    **{item: "stab" for item in ("rusty_dagger", "dagger", "spear", "greatspear", "polearm",
+                                 "throwing_daggers", "wand")},
+}
+# The bow (added 2026-12-14, owner: "the bow ready animation should be drawing the bow and the
+# fire should be shooting it"): drawn with an arrow nocked in the combat stance, loosed in the
+# attack's strike and follow through, drawn again as it recovers. (animation, weapon pose) ->
+# bow pose; everything else is "held".
+BOW_POSES = {("ready", "held"): "aim", ("attack", "held"): "aim", ("attack", "out"): "loose",
+             ("attack", "down"): "loose"}
+# Off-hand weapons (dual wielding): how they follow the off hand's attack frames (build_parts.py
+# ATTACK_OFF_F, a frame's off_pose). Must match each item's attack_effect in data/items/.
+OFF_ATTACK_STYLES = {"offhand_dagger": "stab", "offhand_wand": "stab"}
+
+
+def held_pose(item, f):
+    """The pose an item is drawn in for a character frame: "held", except a main-hand weapon in
+    an attack frame (ATTACK_STYLES) or an off-hand one in the off hand's (OFF_ATTACK_STYLES)."""
+    if item == "bow":
+        return BOW_POSES.get((f.anim, f.weapon_pose), "held")
+    if item in OFF_ATTACK_STYLES:
+        return ATTACK_POSE_MAPS[OFF_ATTACK_STYLES[item]].get(f.off_pose, f.off_pose)
+    style = ATTACK_STYLES.get(item)
+    if style is None:
+        return "held"
+    return ATTACK_POSE_MAPS[style].get(f.weapon_pose, f.weapon_pose)
 
 
 def paint(image, grid, column, row):
@@ -1528,11 +1618,11 @@ def build(root=ROOT):
     held = {k: sheet(COLS + DRAW_COLUMNS, HELD) for k in DRAW_POSES}
     for item, poses in DRAW_POSES.items():
         for r, col, fr in (gripping if item in TWO_HANDED else plain):
-            paint(held[item], held_finish(fr, WORN[item](fr)), col, r)
+            paint(held[item], held_finish(fr, WORN[item](fr, held_pose(item, fr))), col, r)
         for r, d in enumerate(DIRS):
             idle = Frame(d, "idle", 0)
             for col, (pose, glint) in enumerate(poses):
-                paint(held[item], WORN[item](idle, pose, glint), COLS + col, r)
+                paint(held[item], held_finish(idle, WORN[item](idle, pose, glint)), COLS + col, r)
     for item, image in sheets.items():
         art_lock.save(image, root / f"char_gear_{item}.png")
         if grips[item].tobytes() != image.tobytes():
