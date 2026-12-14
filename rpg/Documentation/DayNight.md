@@ -73,7 +73,7 @@ What doesn't cast one (yet): ramps and stairs (the block they lead to does), fen
 
 ## Gym controls
 
-`TimeOfDay` mechanic: **N** steps the speed x1 → x10 → x60 → stopped; hold **,** / **.** to scrub time back or forward (`scrub_speed`, 60 s of cycle per second; Shift ×4). A clock in the top-right corner shows "Day 3:12 / 10:00   x10" (Gym.md).
+`TimeOfDay` mechanic, in the cheat menu → Time of day (debug builds, Gym.md → "Cheat menu"; were the N , . keys until 2026-12-14): **Time speed** steps x1 → x10 → x60 → stopped; hold **Hold: time backward** / **Hold: time forward** to scrub time (`scrub_speed`, 60 s of cycle per second). A clock in the top-right corner shows "Day 3:12 / 10:00   x10" (Gym.md).
 
 ## Working choices to confirm (TBD)
 

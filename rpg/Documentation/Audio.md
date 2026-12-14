@@ -9,6 +9,7 @@ Sound effects, interface sounds and ambience: where the files are, how they're n
 - **No MIDI, no music yet.** Sounds are WAV files. The placeholders are synthesised (sfxr-style: oscillators, noise, envelopes, pitch sweeps, filters) by `tools/sound_gen/build_sounds.py` (owner agreed, 2026-12-13).
 - **Named so they can be replaced** (owner, 2026-12-13: "make sure the naming is clear for each sound so that we can replace them later").
 - **Never sent over the network.** Each game plays sounds from what it already knows: a character's animation, a door opening, the weather (Netcode.md → "Effects and sounds: send events, not visuals"). Another player's footsteps, dodge rolls and weapons come from their replicated movement and pose; doors, gates, items taken and umbrellas from the host's answers that already reach every game. What was already so before this game saw it is shown silently: the world a joining player is sent (open doors: `Door.set_open(..., is_silent)`) and another player's first pose (weapons already out: `EquipmentLook.set_armed(..., is_instant)`).
+- **Every new menu or feature gets its own sound** (owner, 2026-12-14: "Everytime we add a new menu or feature, ensure there is a matching sfx or audio with it"). A new window gets open and close sounds, a new action or skill its own sound, a new button or control at least `ui_click`. Make the placeholder with the generator in the same change, list it in `SoundManifest.md` and under "What plays when", and add it to `Sounds.SOUNDS`. Reusing another feature's sound is not enough.
 - **Interface sounds are local** to the player who caused them (opening screens, moving items, quest jingles).
 
 ## Files and names
@@ -66,6 +67,8 @@ A static service like `LocalizationDB` (no autoload): `Sounds.play_at(id, global
 | Item picked up / bag full | `sfx_item_pickup` / `sfx_item_bag_full` | `ItemPickup` |
 | A quest item lying on the ground | `sfx_quest_item_shimmer_loop` (soft hum and twinkle, heard close by) | `ItemPickup`, for `ItemData.is_quest_item()` |
 | Weapons come out / go away (engaging) | each held item's `ItemData.draw_sound` / `stow_sound` | `EquipmentLook.set_armed()` |
+| An auto attack | the weapon's `ItemData.swing_sound` (`sfx_weapon_swing` for every weapon now, and unarmed) | `AttackView`, on `AutoAttackComponent.attack_shown`: in the game that decides when it attacks, in the others from the host's attack event |
+| A hit on the training dummy | `sfx_hit_straw` | `TrainingDummy`, from its health's `damaged` signal (every game) |
 | Door opens / closes | `sfx_door_open` (latch, deep creak) / `sfx_door_close` (creak, heavy thud) | `Door` (`open_sound`, `close_sound`) |
 | Gate opens / closes | `sfx_gate_open` (metal latch, light rattle) / `sfx_gate_close` (knock, latch clack) | `Door`, set in `gate.tscn` |
 | Umbrella out / away | `sfx_umbrella_open` / `sfx_umbrella_close` | `HeldUmbrella` |
@@ -75,6 +78,10 @@ A static service like `LocalizationDB` (no autoload): `Sounds.play_at(id, global
 | Character screen opens / closes | `ui_character_open` / `ui_character_close` (page flip, book shut) | same |
 | Item picked up to drag / placed | `ui_item_lift` / `ui_item_place` | `ItemSlot` / `ItemScreen` |
 | Gear put on / taken off (drag or right-click) | `ui_equip` / `ui_unequip` | `ItemScreen` |
+| Skill book opens / closes, page turned | `ui_skillbook_open` / `ui_skillbook_close` (heavy tome: creak, thump, low chime), `ui_page_turn` | `SkillScreen` (`GameWindow`, `open_sound` / `close_sound` in its scene) |
+| Skill placed on the hotbar | `ui_skill_place` | `Hotbar` |
+| A skill used (hotbar click or key) | the skill's `SkillData.use_sound`, at the player: Kick `sfx_skill_kick` | the Gym's `Hud` mechanic, on `HotbarComponent.used` |
+| Cheat menu slides out / in (debug builds) | `ui_cheat_open` / `ui_cheat_close` (airy slide and a debug-sounding blip); its buttons and switches `ui_click` | `CheatMenu` |
 | Any button | `ui_click` | `LocalizedButton` (pause menu, dialogue choices) |
 | Pause menu opens / closes | `ui_menu_open` / `ui_menu_close` | `PauseMenu` |
 
@@ -101,52 +108,7 @@ Rain above `quiet_rain` (0.2) silences breezes, birds and crickets. Indoors the 
 
 ## Every sound
 
-All from `tools/sound_gen/build_sounds.py`, 44.1 kHz 16-bit mono.
-
-| Id | Files | What it is |
-|---|---|---|
-| `sfx_footstep_grass` | 4 | Soft crunchy rustle |
-| `sfx_footstep_dirt` | 4 | Dull thud with grit |
-| `sfx_footstep_stone` | 4 | Hard tap with a little ring |
-| `sfx_footstep_wood` | 4 | Hollow knock |
-| `sfx_land` | 2 | Heavy low thud |
-| `sfx_jump_off` | 2 | Quick whoosh and cloth flap |
-| `sfx_dodge_roll` | 3 | Fast whoosh, cloth tumbling, soft bump |
-| `sfx_item_pickup` | 1 | Bright rising two-note pluck with sparkle |
-| `sfx_item_bag_full` | 1 | Two dull low bonks |
-| `sfx_quest_item_shimmer_loop` | 1 | 4 s loop: soft hum and twinkles |
-| `sfx_weapon_draw_sword` | 2 | Rising steel scrape into a ringing shing |
-| `sfx_weapon_sheathe_sword` | 2 | Falling scrape and hilt click |
-| `sfx_weapon_draw_dagger` | 2 | Short, high shing |
-| `sfx_weapon_draw_bow` | 1 | Wood creak and string twang |
-| `sfx_weapon_draw_blunt` | 2 | Strap slap, swing, wooden thump |
-| `sfx_weapon_draw_spear` | 1 | Long whoosh and wooden rattle |
-| `sfx_weapon_draw_magic` | 1 | Rising shimmer of bell tones |
-| `sfx_weapon_draw_shield` | 1 | Strap creak and hollow clunk |
-| `sfx_weapon_stow` | 2 | Leather rustle and light thump |
-| `sfx_door_open` | 2 | Latch click and deep hinge creak |
-| `sfx_door_close` | 2 | Short creak and heavy wooden thud |
-| `sfx_gate_open` | 2 | Metal latch clink, light creak, panel rattle |
-| `sfx_gate_close` | 2 | Swing, wooden knock, latch clack |
-| `sfx_umbrella_open` | 2 | Fabric swish and canopy fwump |
-| `sfx_umbrella_close` | 2 | Fabric folding and a snap |
-| `sfx_npc_voice` | 5 | 3–6 babbled syllables |
-| `ui_click` | 1 | Tiny soft tick |
-| `ui_menu_open` / `ui_menu_close` | 1 each | Two soft notes, rising / falling |
-| `ui_inventory_open` / `_close` | 1 each | Leather rustle and buckle |
-| `ui_character_open` / `_close` | 1 each | Page flip / book closing |
-| `ui_item_lift` / `ui_item_place` | 1 each | Light pluck / soft tap |
-| `ui_equip` | 2 | Rustle and buckle clink |
-| `ui_unequip` | 1 | Buckle click and rustle |
-| `ui_quest_accept` | 1 | Three rising bell notes |
-| `ui_quest_complete` | 1 | 2 s jingle: a run up to a held chord with sparkle |
-| `amb_rain_loop` | 1 | 16 s loop: rain hiss and drops |
-| `amb_rain_muffled_loop` | 1 | 16 s loop: dull roar and roof patter |
-| `amb_beach_loop` | 1 | 24 s loop: rushing air that swells and falls, like surf (not used yet) |
-| `amb_breeze` | 3 | 4–7 s light breezes passing |
-| `amb_wind_gust` | 3 | 3–4.6 s gusts |
-| `amb_birds` | 5 | Tweets, a two-note whistle, a trill, falling notes, a warble |
-| `amb_crickets` | 3 | 2–3.6 s: a cricket or two chirping |
+The full list is in `SoundManifest.md`. Add every new sound there.
 
 ## Open questions
 

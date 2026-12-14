@@ -91,7 +91,7 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 
 0. If the character has a `dodge` and a roll is asked for and ready, or one is under way, the roll moves the character instead (see `DodgeComponent`) and the rest is skipped.
 1. Each step, if the steering is zero, the character stands idle.
-2. Otherwise `facing` turns to the nearest direction, even if the character is then blocked.
+2. Otherwise `facing` turns to the nearest direction, even if the character is then blocked. While `facing_target` is set (a locked combat target, Combat.md), it faces that instead, moving or standing, so the character walks sideways or backwards around it.
 3. The character moves `direction × speed × delta`, one axis at a time (x, then y). On each axis, if its collision box would newly overlap a cell where `can_enter(feet cell, that cell)` is false, it stops at that cell's edge. Moving the axes separately is what lets it **slide along walls** when moving diagonally into them. Only cells the box is entering are checked, not ones it already overlaps, so a character standing across a ledge or the end of a ramp (which was allowed when it stepped there) is never pushed back. Then the box stops at the first solid from `get_solids` on its path (the whole path is checked, so a fast step can't skip a thin rail). If something moved into it so it already overlaps a solid, it can only move out on the side it's on, never through.
 4. Long moves (a slow frame) are split into pieces of at most half a tile, so nothing can skip through a wall.
 5. `cell` is updated, and `cell_changed` is emitted if it changed. `elevation` and `level` are updated from `elevation_at`, and `level_changed` is emitted if the level changed.
@@ -109,6 +109,8 @@ The grid's y axis points **down**, so south is +y. `CharacterSheet.DIRECTION_VEC
 ### Actions
 
 `play_action(action_name, hold = false)` plays `CharacterSheet.JUMP`, `HIT`, `CROUCH`, `CLIMB` or `DIE` in place, facing the way the character faces. While an action plays, `action` holds its name, and the character doesn't move: whoever steps it passes no steering (the character itself while `steps_itself`, `PlayerNetInput` in a networked game). `step()` doesn't look at `action`, so the host never holds a player still because of an action it only heard about. Without `hold` the action ends when its animation does (a jump, a hit); with `hold` it stays until `stop_action()` (crouching while a key is held, climbing, lying dead). Either way `action_finished(action_name)` is emitted, and walking and idling take over. Starting another action replaces the current one. The animations are cosmetic: a jump doesn't leave the ground in the game yet, and nothing deals hits yet.
+
+`play_gesture(gesture_name)` plays a *gesture* (`CharacterSheet.ATTACK`, the auto attack's swing; `AttackView`, Combat.md) instead: it shows in place of standing or walking but doesn't stop the character, which keeps moving and turning (a turn mid-swing carries on from the same frame in the new direction). `gesture` holds its name until its animation ends. While `is_combat_ready` is set (the weapons in hand, `EquipmentLook`), standing shows `CharacterSheet.READY`, the combat stance, instead of idle; like the gesture it only changes what's drawn. It's skipped during an action or a dodge roll, and either one starting ends it. Like the sprite it isn't networked state: each game plays it from the attack event.
 
 ### Networked (netfox)
 
@@ -178,12 +180,12 @@ Two small components that make characters sit on the ground. The art and its rul
   - Arrows or WASD move (two keys for a diagonal); a gamepad's left stick moves at any angle and speed.
   - Hold Shift to run.
   - R gives a random look; T resets it.
-  - ` (backtick / tilde) hides or shows the help line (`HelpLabel`, input action `toggle_help`).
-- **Input:** keys and the stick are read directly (`Input.is_physical_key_pressed`, `Input.get_joy_axis`), because `project.godot` has no movement input actions yet and shouldn't be edited without asking. The one input action so far is `toggle_help` (owner, 2026-12-12).
+  - ` (backtick / tilde) hides or shows the help line (`HelpLabel`, input action `toggle_cheat_menu`; in the Gym it opens the cheat menu in debug builds).
+- **Input:** keys and the stick are read directly (`Input.is_physical_key_pressed`, `Input.get_joy_axis`), because `project.godot` has no movement input actions yet and shouldn't be edited without asking. The one input action so far is `toggle_cheat_menu` (owner, 2026-12-12 as `toggle_help`, renamed 2026-12-14).
 
 ## Open questions (TBD)
 
-- **Input actions** for the rest of the controls in Project Settings (`toggle_help` is the first; rebindable keys, a gamepad run button, maybe click-to-move). This needs the owner's OK to edit `project.godot`.
+- **Input actions** for the rest of the controls in Project Settings (`toggle_cheat_menu` is the first; rebindable keys, a gamepad run button, maybe click-to-move). This needs the owner's OK to edit `project.godot`.
 - **Collision:** keep the grid-based blocking, or move to `CharacterBody2D` and physics shapes (for example once levels use `TileMapLayer` collision, or for non-square obstacles)?
 - **Characters blocking each other:** can characters walk through each other, push, or block?
 - **Ledges:** automatic hop when walking off (current), or a jump button? Can NPCs and enemies drop off ledges too?

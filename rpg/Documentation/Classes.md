@@ -233,10 +233,10 @@ A large quest or a secret discovery can **grant a class**, which may have nothin
 
 ### Skills
 
-Skills get their own doc once combat starts. What classes need from it:
+Skills have their own doc, Skills.md (built 2026-12-14: `SkillData`, `SkillsComponent`, the skill book and the hotbar). What classes need from it:
 
-- **`SkillData`** (`scripts/resources/skill_data.gd`, `data/skills/`): `id`, `display_name`, `tags`, and what it does (**TBD** with combat).
-- **`SkillsComponent`**: the set of learned skills, `learn(skill, source)`, signal `learned`. It doesn't care where a skill came from; the source is kept for the UI ("Learned from: Swordsman").
+- **`SkillData`** (`scripts/resources/skill_data.gd`, `data/skills/`): `id`, `name_key` and `description_key` (localized), `icon`, `tags`, and what it does (**TBD** with combat).
+- **`SkillsComponent`** (built): the set of learned skills, `learn(skill, source_key)`, signal `learned`. It doesn't care where a skill came from; the source is kept as a localization key for the UI ("Learned from: Swordsman"; for now only "Starting skill").
 - **Skill sources**, each its own small data rule calling `learn`:
   - Class: `ClassData.skills`, on taking the class. They're **kept for good**, even after the class is replaced (owner, 2026-12-10).
   - Weapon use: e.g. a `WeaponMasteryData` listing "after N `WEAPON_USED` kills with `sword`, learn Cleave". Uses the activity counts (lifetime, not just the window: **TBD**).

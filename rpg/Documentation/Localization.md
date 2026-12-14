@@ -54,8 +54,9 @@ Tested 2026-12-11 in Godot 4.7: the inventory and character windows keep the sam
 
 ## Adding things
 
-- **New text:** add a row to the right table (`ui.csv` for UI, `items.csv` for item text, `gym.csv` for the Gym), fill every language column, and use the key in code or in a `LocalizedLabel`.
+- **New text:** add a row to the right table (`ui.csv` for UI, `items.csv` for item text, `skills.csv` for skill names, descriptions and sources, `gym.csv` for the Gym), fill every language column, and use the key in code or in a `LocalizedLabel`.
 - **New item:** its `.tres` sets `name_key = &"item.<id>.name"` and `description_key = &"item.<id>.description"`, with both rows in `items.csv`.
+- **New skill:** its `.tres` sets `name_key = &"skill.<id>.name"` and `description_key = &"skill.<id>.description"`, with both rows in `skills.csv` (Skills.md).
 - **New table:** add the CSV in `data/localization/` and its name to `LocalizationDB.TABLES`.
 - **New language:** add a column to every table (header = locale code, e.g. `de`), fill `language.name` with the language's own name, and add the code to `LocalizationDB.LANGUAGES`. It then shows in the settings dropdown.
 

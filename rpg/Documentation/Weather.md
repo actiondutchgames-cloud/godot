@@ -46,7 +46,7 @@ Weather sits on top of the day/night grade: each field multiplies or adds to wha
 Owner's asks (2026-12-12): "When it's raining, trees, grass and water animations should be faster as well", and "dont have the whole tree sway unless its in the rainy wind". Each weather has a `wind_speed` (1 normal; rain 2, *working choice*) and `gusts` (0 calm; rain 1), blended during fades like the look. The `Wind` node (`scripts/world/wind.gd`, under `DayNight` next to `Weather`) follows it:
 - **Trees** read `Wind.speed` and `Wind.gusts` every frame. In calm weather only their leaves rustle now and then; with gusts the leaves stop and the whole crown sways without stopping, as wide as `gusts` allows. Speed runs it all faster, so in rain they move quicker and more often (WorldArt.md → "Trees").
 - **Animated tiles** (swaying grass and water ripples) of the tile sets in its `tile_sets` (`ground_tileset.tres`) play at their own speed times the wind's, changed in memory while the game runs, never saved. A new speed redraws the map's tile layers and makes the animations skip a frame, so during a fade it changes in steps of 0.25 (`TILE_SPEED_STEP`): four steps going from clear to rain.
-- The wind doesn't follow the debug clock speed (N): x60 changes the weather faster, not the wind.
+- The wind doesn't follow the debug clock speed (cheat menu → Time speed): x60 changes the weather faster, not the wind.
 
 ## Raindrops on water
 
@@ -61,7 +61,7 @@ Add a `WeatherData` to `weathers` in `data/world/weather.tres` with an `id`, a `
 
 ## Gym
 
-`Weather` mechanic: **J** steps through: changes by itself → hold clear → hold rain → hold fog → by itself again. A line under the clock shows the weather and whether it's held. Weather runs at the day/night clock's speed (N).
+`Weather` mechanic, cheat menu → Weather → **Next weather** (debug builds, Gym.md → "Cheat menu"; was the J key until 2026-12-14) steps through: changes by itself → hold clear → hold rain → hold fog → by itself again. A line under the clock shows the weather and whether it's held. Weather runs at the day/night clock's speed (the Time speed button).
 
 ## Working choices to confirm (TBD)
 

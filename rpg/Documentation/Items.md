@@ -16,7 +16,7 @@ How items work in Weros: the item data, picking items up, the bag, what a charac
 | `StatsComponent` | `scripts/components/stats/stats_component.gd` | A character's stats: base substats plus worn equipment's bonuses, and which attributes are unlocked |
 | `Rarity` | `scripts/utils/rarity.gd` | The rarity scale (Common to Mythic) and its colours, shared with classes |
 | `Stats` | `scripts/characters/stats.gd` | The stat lists (`Stats.Stat`: PHYSICAL, MENTAL; `Stats.Substat`: the six substats) and their names. See Stats.md |
-| `ItemScreen` | `scripts/ui/item_screen.gd` | Base for the two screens below: slots, tooltips, moving items |
+| `ItemScreen` | `scripts/ui/item_screen.gd` | Base for the two screens below: slots, tooltips, moving items. Extends `GameWindow` (open/close sounds, dragging the window, language changes; shared with the skill book, Skills.md) |
 | `InventoryScreen` | `scenes/ui/inventory_screen.tscn`, `scripts/ui/inventory_screen.gd` | The bag, on I |
 | `CharacterScreen` | `scenes/ui/character_screen.tscn`, `scripts/ui/character_screen.gd` | Name, equipment and stats, on C |
 | `ItemSlot` | `scripts/ui/item_slot.gd` | One slot on a screen (bag, equipment or container) |
@@ -35,7 +35,13 @@ How items work in Weros: the item data, picking items up, the bag, what a charac
 | `category` | `ItemData.Category` | What an item that can't be worn is: `CONSUMABLE`, `QUEST_ITEM`, `JUNK`, `MATERIAL` or `CONTAINER`. Ignored for equippable items |
 | `bag_slots` | int | Containers only: how many bag slots it adds while it's in a container slot (see "Containers") |
 | `is_two_handed` | bool | Main-hand weapons: it takes both hands (owner, 2026-12-12). While one is worn the off hand can't hold anything and its slot is greyed out; see "Two-handed weapons". Its kind reads "Two Handed Weapon" |
-| `damage` | int | Weapons: the damage it deals (owner, 2026-12-11). The tooltip shows "4 Damage"; the character screen shows the main-hand weapon's. 0 for everything else. What damage does in combat is TBD |
+| `damage` | int | Weapons: the damage it deals (owner, 2026-12-11). The tooltip shows "4 Damage"; the character screen shows the main-hand weapon's. 0 for everything else. Each auto attack deals it (Combat.md) |
+| `attack_range` | float | Main-hand weapons: how far its auto attack reaches, in pixels, from the wielder's feet to the target's edge (owner, 2026-12-13: every weapon has an attack range). Placeholders per weapon type in Combat.md |
+| `attack_speed` | float | Main-hand weapons: seconds between auto attacks before Dexterity speeds them up. 0: it doesn't attack (`can_attack()`), and the wielder fights unarmed. Off-hand weapons (the off-hand dagger and wand) have one too: with a main-hand weapon they're dual wielded (Combat.md) |
+| `swing_sound` | StringName | Main-hand weapons: the sound of an auto attack (`sfx_weapon_swing` by default) |
+| `projectile` | StringName | Weapons that shoot or throw: what flies to the target, `&"arrow"` (bow), `&"dagger"` (throwing daggers), `&"bolt"` (wands). The hit lands when it arrives. Empty: melee. `AttackView.PROJECTILES` |
+| `projectile_speed` | float | Pixels per second it flies (TODO: placeholder; bow 320, throwing daggers 260, wands 220) |
+| `attack_effect` | StringName | Main-hand weapons: the effect an auto attack shows on its target, `&"slash"` (swords, clubs, maces, staff) or `&"stab"` (daggers, spears, polearm, wand, throwing daggers, bow). Empty: none. `AttackView.EFFECTS` |
 | `armor` | int | Armor pieces and shields: their armor rating (owner, 2026-12-11). The character screen adds up everything worn. 0 for everything else. What armor does in combat is TBD |
 | `rarity` | `Rarity.Tier` | `COMMON` (default), `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY` or `MYTHIC`. Colours the name; see "Rarity" |
 | `worn_texture` | Texture2D | Worn items (not weapons or shields): how it looks on the character, a sheet in the part sheet grid (`assets/sprites/characters/gear/char_gear_<id>.png`). Empty: it doesn't show. CharacterArt.md → "Equipment on the character" |
@@ -137,7 +143,7 @@ The owner's list of helmets, armour, weapons and off-hand items. Each has its da
 | `offhand_wand` | Off-hand wand | Off hand | 1 Damage | +1 Intelligence |
 
 - **The off-hand dagger and wand** are their own items (`equip_type = OFF_HAND`) that reuse the main-hand dagger and wand art: the same icon files (`item_dagger.png`, `item_wand.png`), and the same drawing in the other hand (`build_gear.py`). Their damage is listed, but the character screen's Damage is still the main hand's alone (what an off-hand weapon adds is TBD).
-- **Throwing daggers** are a one-handed weapon held like a knife for now; throwing (and ammunition, range) is TBD with attacks (Combat.md).
+- **Throwing daggers** are a one-handed weapon held like a knife for now; they auto attack from 128 px, but nothing is thrown yet (no projectile or ammunition, Combat.md).
 - **The bow** is a two-handed main-hand weapon; arrows are TBD.
 - 17 of them lie in the Gym (Gym.md).
 

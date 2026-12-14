@@ -30,17 +30,11 @@ Every NPC and item is its own scene, with all of its data in a matching `.tres` 
 
 ## Working with Claude
 
-`CLAUDE.md` holds the project rules Claude follows. Repeatable workflows are skills in `.claude/skills/`:
-
-| Command | What it does |
-|---|---|
-| `/create-npc <name>` | Creates `scenes/npcs/<name>.tscn` and `data/npcs/<name>.tres` |
-| `/create-item <name>` | Creates `scenes/items/<name>.tscn` and `data/items/<name>.tres` |
-| `/create-quest <name>` | Creates `data/quests/<name>.tres` |
-
-To add a skill, create `.claude/skills/<skill-name>/SKILL.md`.
+`CLAUDE.md` holds the project rules Claude follows and an index of the docs, so each session reads only what it needs. Local subagents for narrow jobs live in `.claude/agents/` (gitignored): `gym-tester`, `asset-builder`, `doc-finder`, `committer`. Repeatable workflows are skills in the owner's Claude account (`/weros-feature`, `/weros-content`, `/weros-commit`, `/codereview`).
 
 ## Documentation
+
+- [Security](Documentation/Security.md) — commit/push only on request, no pulls without approval, nothing malicious onto this computer
 
 - [Architecture](Documentation/Architecture.md) — folder layout, data pattern, scene structure, autoloads
 - [Code Style](Documentation/CodeStyle.md) — GDScript conventions
@@ -48,3 +42,5 @@ To add a skill, create `.claude/skills/<skill-name>/SKILL.md`.
 - [Character Art](Documentation/CharacterArt.md) — character sprites, 8 directions, walk/run animation, customization parts, sprite generator
 - [Character Controller](Documentation/CharacterController.md) — tile-to-tile 8-direction movement
 - [World](Documentation/World.md) — the tile grid and open world-building questions
+
+The full list, with when to read each doc, is in `CLAUDE.md`.

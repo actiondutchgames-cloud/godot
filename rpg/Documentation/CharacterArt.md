@@ -9,10 +9,10 @@ Anything marked **TBD** is open; ask the owner before deciding it.
 | Thing | Value |
 |---|---|
 | Frame size | 32×32 px |
-| Directions | 8: S, SE, E, NE, N drawn; NW, W, SW mirrored in code |
-| Animations | Loops: idle 4 frames at 4 fps (breathing), walk 8 at 16 fps, run 8 at 24 fps, climb 4 at 6 fps. One-shot actions: jump 8 at 12 fps, hit 3 at 10 fps, crouch 3 at 12 fps, die 6 at 8 fps, roll 6 at 20 fps |
-| Part sheet | 50 columns × 5 rows = 1600×160 px |
-| Baked sheet | 50 columns × 8 rows = 1600×256 px |
+| Directions | 8, all in every sheet: NW, W, SW are flipped copies of NE, E, SE, with the weapon arm swapped in NW and SW ("Directions") |
+| Animations | Loops: idle 4 frames at 4 fps (breathing), walk 8 at 16 fps, run 8 at 24 fps, climb 4 at 6 fps, ready 4 at 4 fps (the combat stance). One-shot actions: jump 8 at 12 fps, hit 3 at 10 fps, crouch 3 at 12 fps, die 6 at 8 fps, roll 6 at 20 fps. Gestures over walking: attack and attack_off 4 at 16 fps |
+| Part sheet | 62 columns × 8 rows = 1984×256 px |
+| Baked sheet | the same |
 | Effects | `assets/sprites/effects/`: ground shadow and dust puff, shown by the `GroundShadow` and `DustPuffs` components |
 | Parts folder | `assets/sprites/characters/parts/<slot>/<id>.png` |
 | Equipment folder | `assets/sprites/characters/gear/char_gear_<item id>.png` (worn items, + `_grip.png`), `char_gear_<item id>_held.png` (weapons and shields) |
@@ -79,17 +79,20 @@ Legend: `.` transparent · `o` outline · `h` hair · `l` hair accent · `s` ski
 
 ## Directions
 
-Only five directions are drawn. The west-facing three are flipped copies made by `CharacterSpriteBaker`:
+Every character sheet (parts, worn gear, held weapons) has all 8 rows, in `CharacterSheet.DIRECTIONS` order. Five views are drawn; the generator makes the west three from their east twins:
 
-| Row in part sheet | Facing | Baked row | Mirrored rows |
-|---|---|---|---|
-| 0 | S (front) | 0 | — |
-| 1 | SE | 1 | SW (row 7) |
-| 2 | E (side) | 2 | W (row 6) |
-| 3 | NE | 3 | NW (row 5) |
-| 4 | N (back) | 4 | — |
+| Row | Facing | How it's made |
+|---|---|---|
+| 0 | S (front) | drawn |
+| 1 | SE | drawn |
+| 2 | E (side) | drawn |
+| 3 | NE | drawn |
+| 4 | N (back) | drawn |
+| 5 | NW | NE flipped, with the hands' roles swapped first |
+| 6 | W (side) | E flipped |
+| 7 | SW | SE flipped, with the hands' roles swapped first |
 
-Because of mirroring, anything lopsided (a side parting, an eye patch, a sword on one hip) swaps sides when facing west, and so does the light. That's accepted. If a future item must stay on one side, it needs its own west-facing rows (**TBD**, ask first).
+**Why the west rows are in the sheets** (owner, 2026-12-14, after trying combat: "the weapons change hands depending on what side of the enemy we are on"). Until then the five drawn rows were mirrored by `CharacterSpriteBaker`, so the weapon jumped from the right hand to the left when the character turned west. Now NW and SW are drawn as NE and SE with the weapon in the *other* hand (the weapon arm swings in the attack and stance, the two-handed grip crosses the other way), then flipped, so the weapon stays in the right hand in every direction: left on screen in S, SE and SW, right on screen in N, NE and NW. W stays a plain flip of E: in profile the weapon points forward either way. Everything else that's lopsided (a side parting, the light) still swaps sides when facing west, as before. An artist replacing a sheet draws all 8 rows, but the west ones can be flipped copies except for the hands (`build_parts.py` `MIRROR_BASE`, `HAND_SWAPPED`).
 
 ### How each view is drawn
 
@@ -127,6 +130,9 @@ Every part PNG uses the same grid, so layers line up frame by frame:
 | 34–37 | climb | 4 | 6 fps |
 | 38–43 | die | 6 | 8 fps, once (last frame holds) |
 | 44–49 | roll | 6 | 20 fps, once (added 2026-12-12 at the end, so every older column kept its place) |
+| 50–53 | attack | 4 | 16 fps, once (added 2026-12-13 at the end) |
+| 54–57 | ready | 4 | 4 fps, loops (added 2026-12-14 at the end) |
+| 58–61 | attack_off | 4 | 16 fps, once (added 2026-12-14 at the end): the off hand's attack when dual wielding |
 
 Two steps take 0.5 s walking and about 0.33 s running, which matches the movement speeds in [CharacterController.md](CharacterController.md). Column 0 (the first idle frame) is the still pose used for portraits and the character creator.
 
@@ -143,6 +149,10 @@ The owner shared general animation references (an idle/walk/run/jump/hit/crouch/
 - **Climb:** always the back view (`VIEW_FOR`), one hand reaching up while the opposite foot steps up. Hands show above the head (`HANDS`); the arms are hidden behind it.
 - **Die:** struck, knees buckle, slump, then the standing pose turned on its side with the head behind (`lie_down()`), a small bounce, and still. The last frame holds.
 - **Roll** (added 2026-12-12, owner: "yes add a roll to character sheets"): squat, then a tucked ball that tumbles a full turn clockwise over three frames, a landing squat and a rise. 6 frames at 20 fps is 0.3 s, the dodge's length, and `DodgeComponent` speeds it up or slows it to fit if the duration changes. The ball is the normal tucked pose turned in quarter turns around `ROLL_PIVOT` (`roll_turn()`, a pose's `turn` field) and dropped so it rests on `GROUND_ROW`. In the front and back views a tumble can't turn sideways, so the middle frame shows the *other* view upside down (`turn="flip"`, `view`), which reads as the body going head over heels; `POSES_FOR` holds those per-direction tables. Gear and held weapons turn with the body (`held_finish` uses the same pivot).
+- **Attack** (added 2026-12-13, owner: "Add some animations and a quick slash or stab effect depending on the weapon"): wind up (weapon arm back, body leaning back), strike (arm forward, leaning in; the weapon swung out), follow through (weapon down, head dipped), recover. 4 frames at 16 fps is 0.25 s. It's a *gesture*, not an action: it plays over standing or walking without stopping the character (`GridCharacter.play_gesture()`), like a WoW auto attack. The front views swing with the left-on-screen arm, the back views with the right-on-screen arm (the main hand). Each frame's `weapon` field (`held`, `out`, `down`) tells `build_gear.py` how to hold the weapon there; stabbing weapons (daggers, spears, wand, throwing daggers) thrust out instead of chopping down, and the bow stays as held while the body draws (`ATTACK_STYLES`, `ATTACK_POSE_MAPS`). Unarmed it reads as a punch. *Working choices.*
+- **Ready** (added 2026-12-14, owner: "change the idle animation state into a 'combat ready' half crouch with the weapon drawn when in combat"): knees bent 2 px lower than idle, feet apart, the weapon hand raised a little, breathing low; in the side view leaning in with the weapon arm forward. It replaces idle while the weapons are in hand (`GridCharacter.is_combat_ready`, set by `EquipmentLook`), with or without a weapon. *Working choice* in look.
+- **Attack, off hand** (added 2026-12-14, for dual wielding): the attack's swing with the other arm, moving the off-hand weapon (a pose's `off` field, `ATTACK_OFF_F`). In the side view that arm is behind the body, so only the body leans in. *Working choice.*
+- **The bow** (added 2026-12-14, owner: "the bow ready animation should be drawing the bow and the fire should be shooting it"): in the ready stance it's drawn, an arrow nocked (from the side: the string pulled back to the cheek, the arrow along it; from the front, where the pull is toward the viewer: the string bent in and the arrow's head at the grip). The attack's strike and follow through loose it (the string straight again, the arrow gone); its recovery draws again (`build_gear.py` `BOW_POSES`).
 - Crouching and landing go *below* idle height on purpose (the torso covers more of the legs, which reads as bent knees), and `spread` moves the feet out.
 - Per-frame poses are `F(...)` / `S(...)` entries in `FRONT` and `SIDE`; the comment above them lists every field.
 
@@ -236,6 +246,20 @@ Every character can stand on a soft shadow and kick up dust when it runs. These 
 - **Working choices (Claude, 2026-12-11; change if wanted):** effects break the navy-outline rule (rule 1 in ArtStyle.md) on purpose, and the shadow is see-through. Dust only shows when running and when landing a hop down a ledge, not when walking.
 - In Godot, the `GroundShadow` and `DustPuffs` components show them; see [CharacterController.md](CharacterController.md) → "Shadow and dust".
 
+### Attack effects (added 2026-12-13)
+
+A quick slash or stab for each melee auto attack (owner, 2026-12-13: "a quick slash or stab effect depending on the weapon"), shown by `AttackView` ([Combat.md](Combat.md)) in front of the attacker where the weapon sweeps (since 2026-12-14; it was on the target before). A projectile's landing shows a small stab on the target.
+
+| Sprite | File | Look |
+|---|---|---|
+| Slash | `assets/sprites/effects/fx_attack_slash.png` (128×64) | A crescent arc that sweeps in, flashes brightest, then thins and fades. Blades, clubs, maces, staff. |
+| Stab | `assets/sprites/effects/fx_attack_stab.png` (128×64) | A thrust line that shoots out with a cross-shaped flash at its point, then shrinks back. Daggers, spears, polearm, wand, throwing daggers, bow, and an unarmed punch. |
+
+- 4 frames of 32×32 in two rows: row 0 points east, row 1 south-east. Godot turns them by quarter turns for the other six directions, so a sheet holds all 8. Played at 16 fps (0.25 s), the length of the swing.
+- Colours: core `#fffbf0` (the dust's off-white), edge `#f2d27a` warm gold, fading to see-through. No outline, like the dust (*working choices*).
+- Drawn by `tools/sprite_gen/build_effects.py`.
+- **Projectiles** (added 2026-12-14, owner: "an arrow that flies out for arrows. actual projectiles"): `fx_projectile_arrow.png` (red and white fletching, wooden shaft, steel head), `fx_projectile_dagger.png` (a thrown dagger, point first), `fx_projectile_bolt.png` (a wand's bolt: a bright core in a pulsing purple glow with a short trail; 4 frames). 16×16 frames in the same two rows (east, south-east), navy outline. *Working choices.*
+
 ## Held umbrella
 
 Owner's ask (2026-12-12): NPCs pull out an umbrella when it rains, "an animation to pull it out, then they hold it, and then they put it away when the rain clears." Choices marked *working choice* are Claude's; change them if wanted.
@@ -272,8 +296,8 @@ New equipment art must follow these rules. Choices below marked *working choice*
 
   The orders are `EquipmentLook.DRAW_ORDERS`; change them there.
 - **Hair under a helm.** A helm sheet may paint magenta `#ff00ff` pixels: the baker erases whatever is under them (hair sticking out past the helm) and draws nothing there (`AppearancePart.has_clear_pixels`, set for the helm slot only). The leather cap and warrior helmet clear every hair style's pixels above their rim, the wizard hat everything of the head above its brim, and the archer cloak's hood every hair pixel outside it above the face, so spiky hair and the cowlick don't poke through (`clear_hair_above()`).
-- **Weapons and shields are held, not baked** (owner, 2026-12-12: "we can have slots on the normal character animations… where we slot it into their hands"). Each has **`char_gear_<item id>_held.png`**: 53 columns × 5 rows of **64×64**, with the character's 32×32 frame in the middle (16 pixels from each edge), so long weapons like the greatsword aren't cut off at the frame's edge. Columns 0–49 match the part sheet columns: the generator finds the hand in each of the character's frames and draws the item there, so it swings with the arm while walking and lies down with the body. Columns 50–52 are taking it out, over the idle pose (they were 44–46 until the roll columns were added on 2026-12-12). Sword and dagger: 50 pointing down at the side · 51 swung out · 52 raised with a glint. Shield: edge-on · half turned · facing out with a glint. Played at 10 fps (`EquipmentLook.frames_per_second`); putting away plays them backwards. Taking out is hidden during an action (jump, climb…).
-- **Depth:** held items are drawn over the character in the S, SE and E views, and **behind it in the NE and N views** (`EquipmentLook.BEHIND_ROWS`; owner, 2026-12-12: from behind, the player is in front of the shield). The main hand is the character's right hand (left on screen in S and SE, the near hand in E, right on screen in NE and N); the shield is on the left arm, seen edge-on past the chest in the side view (*working choice*). West views are mirrored, so there the hands swap, like everything lopsided.
+- **Weapons and shields are held, not baked** (owner, 2026-12-12: "we can have slots on the normal character animations… where we slot it into their hands"). Each has **`char_gear_<item id>_held.png`**: 65 columns × 8 rows of **64×64**, with the character's 32×32 frame in the middle (16 pixels from each edge), so long weapons like the greatsword aren't cut off at the frame's edge. Columns 0–61 match the part sheet columns: the generator finds the hand in each of the character's frames and draws the item there, so it swings with the arm while walking and lies down with the body. Columns 62–64 are taking it out, over the idle pose (they were 44–46 until the roll columns were added on 2026-12-12, 50–52 until the attack on 2026-12-13, 54–56 until the ready stance and 58–60 until the off-hand attack, both on 2026-12-14). Sword and dagger: 62 pointing down at the side · 63 swung out · 64 raised with a glint. Shield: edge-on · half turned · facing out with a glint. Played at 10 fps (`EquipmentLook.frames_per_second`); putting away plays them backwards. Taking out is hidden during an action (jump, climb…).
+- **Depth:** held items are drawn over the character in the S, SE and E views, and **behind it in the NE, N and NW views** (`EquipmentLook.BEHIND_ROWS`; owner, 2026-12-12: from behind, the player is in front of the shield). The main hand is the character's right hand (left on screen in S, SE and SW, the near hand in E and W, right on screen in NE, N and NW); the shield is on the left arm, seen edge-on past the chest in the side view (*working choice*). The hands stay the same facing west ("Directions"); `build_gear.py` asks `main_side()` / `off_side()` for the hand in each frame.
 - **Two-handed weapons are held in both hands** (owner, 2026-12-12). The grip pose (`two_hand_grip()` in `build_parts.py`): in the front views the right arm keeps its pose and the left forearm crosses the hips under the belt, its hand next to the right one; in the back views both forearms reach forward out of sight (the weapon is held where the right one goes, behind the body); in the side view the near forearm is raised forward with the far hand just past it. Every part and worn item whose look changes in that pose (the body, tops, boots that show more under the shorter arms, torso armour, gloves, the cloak) has a **`_grip.png`** sheet next to its usual one; while a two-handed weapon is out the character is baked from those (`CharacterSpriteBaker` variant `grip`). Each two-handed weapon is held its own way (`TWO_HANDED_POSES`, *working choices*): greatsword up beside the head; greatspear levelled outward, point a little up; polearm upright at the side; staff nearly upright in front, its head above the shoulder; greatclub and greatmace low, heads down by the feet; bow upright in the fist.
 - **The 2026-12-12 set** (Items.md → "Item set"), all *working choices* in look:
   - **Helmets:** wizard hat (a tall purple cone with a gold band and wide brim, its tip flopping toward the back), archer cloak (a green hood with the face open in the front views, a darker rim round the face, a see-through navy shade over the top of the face (so it works on any skin) as if the hood hides it, a point behind in the side view, a capelet over the shoulders with a gold clasp, and from behind a cloak down the back; all of it in the helm sheet, drawn over the hair), warrior helmet (a steel dome with a dark rim, cheek guards, a nose guard in front, a neck guard behind).
@@ -346,15 +370,16 @@ Each frame is assembled from **labelled pieces**. Each piece is a 32×32 grid of
 
 ## In Godot
 
-- **`CharacterSheet`** (`scripts/characters/character_sheet.gd`): the layout in code: frame size, columns, direction order, mirrored rows, animation frame ranges and speeds, and the grid vector for each direction. Change it together with the generator.
+- **`CharacterSheet`** (`scripts/characters/character_sheet.gd`): the layout in code: frame size, columns, direction order (`get_row()`; the 5-row mirrored layout is only for the umbrella), animation frame ranges and speeds, and the grid vector for each direction. Change it together with the generator.
 - **`CharacterSpriteBaker`** (`scripts/characters/character_sprite_baker.gd`): recolours and stacks the parts. A full bake takes about 20 ms; bake once when a look changes.
 
   | Function | Returns |
   |---|---|
-  | `bake_sprite_frames(appearance, options, extra_parts)` | `SpriteFrames` with 64 animations (8 × 8 directions) named `<anim>_<dir>`, e.g. `walk_ne`, `jump_w`, `idle_s`. Loops as `CharacterSheet.ANIMATIONS` says. Works on an `AnimatedSprite2D` or `AnimatedSprite3D`. `extra_parts` (optional) are stacked with the look's parts: the gear sheets (`EquipmentLook`). `variant` (optional) uses each part's `<sheet>_<variant>.png` where there is one, e.g. `grip`. |
+  | `bake_sprite_frames(appearance, options, extra_parts)` | `SpriteFrames` with 96 animations (12 × 8 directions) named `<anim>_<dir>`, e.g. `walk_ne`, `jump_w`, `idle_s`. Loops as `CharacterSheet.ANIMATIONS` says. Works on an `AnimatedSprite2D` or `AnimatedSprite3D`. `extra_parts` (optional) are stacked with the look's parts: the gear sheets (`EquipmentLook`). `variant` (optional) uses each part's `<sheet>_<variant>.png` where there is one, e.g. `grip`. |
   | `bake_sheet_image()` | The full 8-row sheet as an `Image` |
   | `bake()` / `bake_image()` | The single idle south frame (portraits, the character creator) |
 
+- **`GridCharacter.play_gesture()`**: plays a gesture (the attack) over the gait: the character keeps moving and turning, and a turn mid-swing carries on from the same frame in the new direction. An action or a dodge roll ends it.
 - **Data:**
   - `data/characters/character_options.tres` holds every part and colour. It's generated; don't hand-edit it, or the next `build_options.py` run will undo the change.
   - A player's look is a `CharacterAppearance` of option ids (`default_appearance.tres` is the starting look).
@@ -366,5 +391,5 @@ Each frame is assembled from **labelled pieces**. Each piece is a 32×32 grid of
 - Should hit flash the sprite white, and should a jump really leave the ground (crossing gaps) or stay cosmetic?
 - NPC sprites: hand-made, or built from these parts with fixed looks?
 - Other body types (tall, large, child).
-- Held items: whether they need unmirrored west views. The umbrella ("Held umbrella") and weapons ("Equipment on the character") are mirrored for west, so the hands swap there.
+- The umbrella ("Held umbrella") is still mirrored for west, so it changes hands there; weapons don't since 2026-12-14.
 - An attack animation, and how weapons swing in it.

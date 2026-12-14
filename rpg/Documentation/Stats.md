@@ -86,14 +86,18 @@ Points per level line up with the first grades: 3 points a level in F, 6 in D, 9
 
 Each attribute is handled on its own: with Physical unlocked and Mental locked, an item shows its Physical substats and its Mental total. An item that lists a substat at 0 still shows a line ("+0 Physical", or "+0 Constitution" once unlocked), like before.
 
+## What stats do so far
+
+- **Dexterity speeds up auto attacks** (owner, 2026-12-13). Seconds between attacks = the weapon's `attack_speed` ÷ (1 + 1 % per point of Dexterity, worn bonuses included). *Placeholder rate* (`Stats.DEXTERITY_ATTACK_SPEED`, 0.01; TODO owner to tune): 100 Dexterity attacks twice as fast. Combat.md.
+
 ## In the code
 
 | Piece | Where | What it does |
 |---|---|---|
-| `Stats` | `scripts/characters/stats.gd` | `Stats.Stat` (PHYSICAL, MENTAL), `Stats.Substat` (STRENGTH, CONSTITUTION, DEXTERITY, INTELLIGENCE, WILL, FAITH), their names, `SUBSTATS` (attribute → its substats), `ATTRIBUTE_OF` (substat → attribute), `UNLOCK_THRESHOLD`, `LEVEL_CAP` (150), `sum_attribute()`, `format_bonus()` |
+| `Stats` | `scripts/characters/stats.gd` | `Stats.Stat` (PHYSICAL, MENTAL), `Stats.Substat` (STRENGTH, CONSTITUTION, DEXTERITY, INTELLIGENCE, WILL, FAITH), their names, `SUBSTATS` (attribute → its substats), `ATTRIBUTE_OF` (substat → attribute), `UNLOCK_THRESHOLD`, `LEVEL_CAP` (150), `sum_attribute()`, `format_bonus()`, `get_attack_speed_multiplier(dexterity)` and `DEXTERITY_ATTACK_SPEED` |
 | `ItemData.substat_bonuses` | `scripts/resources/item_data.gd` | `Dictionary[Stats.Substat, int]`: what wearing it adds. `get_bonus(stat)` is the attribute sum, `get_substat_bonus(substat)` one substat, `lists_bonus(stat)` whether the tooltip shows a line for that attribute |
 | `EquipmentComponent` | `scripts/components/inventory/equipment_component.gd` | `get_bonus(stat)` and `get_substat_bonus(substat)`: totals over everything worn |
-| `StatsComponent` | `scripts/components/stats/stats_component.gd` | `base` per substat; `get_base` / `get_total` (attribute) and `get_base_substat` / `get_total_substat`; `add_attribute_points(stat, points)` (even split), `add_substat_points(substat, points)` (only once unlocked; returns false before), `can_assign_substat()`; `set_base_substat()` checks the unlock; `is_unlocked(stat)`; `unlocked_attributes` (saved with the character). Signals: `changed`, `unlocked(stat)` (once per attribute) |
+| `StatsComponent` | `scripts/components/stats/stats_component.gd` | `base` per substat; `get_base` / `get_total` (attribute) and `get_base_substat` / `get_total_substat`; `add_attribute_points(stat, points)` (even split), `add_substat_points(substat, points)` (only once unlocked; returns false before), `can_assign_substat()`; `set_base_substat()` checks the unlock; `is_unlocked(stat)`; `unlocked_attributes` (saved with the character); `get_attack_speed_multiplier()` (from total Dexterity). Signals: `changed`, `unlocked(stat)` (once per attribute) |
 | `ItemTooltip`, `ItemTooltipGroup` | `scripts/ui/` | `stats`: the character the card is shown to. Its unlocked attributes are listed as substats. Null shows attributes only |
 | `CharacterScreen` | `scripts/ui/character_screen.gd` | Builds the stats list once, substat lines included; each attribute's substat lines show once it's unlocked. They're in a scroll list, so the window never changes size (owner, 2026-12-11). A change only updates text, colour and visibility. Health, Mana and Movement speed sit above the attributes, as placeholders (100, 100, 100%) on `StatsComponent` |
 
@@ -107,7 +111,7 @@ The Gym's player starts like any level 1 character: 1 in every substat (Physical
 
 ### Trying it in the Gym
 
-`Mechanics/StatTraining` (debug only, stands in for levelling up): **P** / **M** level up once (the Gym keeps its own level, starting at 1) and put that level's points (3, 6 or 9, from the table above; no class points) into Physical / Mental, split evenly; **Shift+P** / **Shift+M** do ten levels at once, so three Shift+P presses unlock Physical. Once it's unlocked, **1–6** level up once and put the points straight into Strength, Constitution, Dexterity, Intelligence, Will or Faith (they do nothing while it's locked). It works with the character screen (C) open, so you can watch the substats appear. The unlock is permanent, so restart the scene to try it again.
+`Mechanics/StatTraining` (debug only, stands in for levelling up; cheat menu → Stats, Gym.md): **Level up: Physical / Mental** levels up once (the Gym keeps its own level, starting at 1) and puts that level's points (3, 6 or 9, from the table above; no class points) into Physical / Mental, split evenly; **10 levels: Physical / Mental** does ten levels at once, so three clicks unlock Physical. Once it's unlocked, **Level up: Strength … Faith** levels up once and puts the points straight into that substat (they do nothing while it's locked). It works with the character screen (C) open, so you can watch the substats appear. The unlock is permanent, so restart the scene to try it again.
 
 ## Open questions (TBD)
 
